@@ -29,13 +29,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          registry-url: ${{ vars.NPM_REGISTRY_URL || 'https://registry.npmjs.org' }}
-          scope: '@co-company'
-          cache: 'npm'
 
       - name: Install dependencies
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci || npm install --no-audit --no-fund
 
       - name: Enforce Temporal, selector (co-*), and bilingual docs policy
@@ -59,13 +54,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          registry-url: ${{ vars.NPM_REGISTRY_URL || 'https://registry.npmjs.org' }}
-          scope: '@co-company'
-          cache: 'npm'
 
       - name: Install dependencies
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci || npm install --no-audit --no-fund
 
       - name: Build Angular Package Format (partial compilation mode)
@@ -93,13 +83,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          registry-url: ${{ vars.NPM_REGISTRY_URL || 'https://registry.npmjs.org' }}
-          scope: '@co-company'
-          cache: 'npm'
 
       - name: Install dependencies
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci || npm install --no-audit --no-fund
 
       - name: Download compiled APF dist artifact
