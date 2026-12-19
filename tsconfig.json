@@ -1,0 +1,40 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": false,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2024",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@co-company/angular": ["./src/public-api.ts"],
+      "@co-company/angular/directives": ["./directives/public-api.ts"],
+      "@co-company/angular/pipes": ["./pipes/public-api.ts"],
+      "@co-company/angular/guards": ["./guards/public-api.ts"],
+      "@co-company/angular/interceptors": ["./interceptors/public-api.ts"],
+      "@co-company/angular/media": ["./media/public-api.ts"],
+      "@co-company/angular/components/ui": ["./components/ui/public-api.ts"],
+      "@co-company/angular/components/audio": ["./components/audio/public-api.ts"],
+      "@co-company/angular/components/video": ["./components/video/public-api.ts"],
+      "@co-company/angular/components/toast": ["./components/toast/public-api.ts"],
+      "@co-company/angular/components/modals": ["./components/modals/public-api.ts"],
+      "@co-company/angular/components/table": ["./components/table/public-api.ts"],
+      "@co-company/angular/forms": ["./forms/public-api.ts"],
+      "@co-company/angular/services": ["./services/public-api.ts"]
+    }
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  }
+}

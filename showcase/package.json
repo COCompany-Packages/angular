@@ -1,0 +1,31 @@
+{
+  "name": "@co-company/angular-showcase",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight Angular HMR development showcase for @co-company/angular components, CSS/SCSS theming, Temporal forms, and smart Audio/Video players.",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "start": "ng serve --hmr",
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@angular/cdk": "^22.2.0",
+    "@angular/common": "^22.2.0",
+    "@angular/compiler": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/forms": "^22.2.0",
+    "@angular/material": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "@angular/router": "^22.2.0",
+    "@co-company/utils": "^1.0.0",
+    "rxjs": "~7.8.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.2.0",
+    "@angular/cli": "^22.2.0",
+    "@angular/compiler-cli": "^22.2.0",
+    "typescript": "~6.0.2"
+  }
+}

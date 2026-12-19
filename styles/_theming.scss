@@ -1,0 +1,37 @@
+// ============================================================================
+// @co-company/angular — Optional SCSS Theming Helpers
+// Compiled at build time into standard CSS Custom Properties for instant HMR
+// and runtime customization without rebuilding the library.
+// ============================================================================
+
+/// Emits `--co-*` custom properties from a Sass map on the current selector.
+/// Example:
+///   @use '@co-company/angular/styles/theming' as co;
+///   :root {
+///     @include co.theme((
+///       accent: #2563eb,
+///       radius-md: 12px,
+///       player-accent: #1d4ed8,
+///     ));
+///   }
+@mixin theme($tokens) {
+  @each $key, $value in $tokens {
+    --co-#{$key}: #{$value};
+  }
+}
+
+/// Applies light/dark custom property pairs using CSS `light-dark()`.
+@mixin adaptive-theme($pairs) {
+  @each $key, $pair in $pairs {
+    $light: nth($pair, 1);
+    $dark: nth($pair, 2);
+    --co-#{$key}: light-dark(#{$light}, #{$dark});
+  }
+}
+
+/// Scopes dark-mode overrides under `[data-theme='dark']`.
+@mixin dark-theme($tokens) {
+  :root[data-theme='dark'] {
+    @include theme($tokens);
+  }
+}

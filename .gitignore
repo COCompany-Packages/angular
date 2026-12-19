@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out-tsc/
+coverage/
+*.tgz
+.release-notes.md
+.angular/
+showcase/node_modules/
+showcase/dist/
+showcase/out-tsc/
+showcase/.angular/
+.npm/
+.DS_Store
+Thumbs.db

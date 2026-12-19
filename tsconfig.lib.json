@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/lib",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "inlineSources": true,
+    "types": []
+  },
+  "angularCompilerOptions": {
+    "compilationMode": "partial"
+  },
+  "include": [
+    "src/**/*.ts",
+    "directives/**/*.ts",
+    "pipes/**/*.ts",
+    "guards/**/*.ts",
+    "interceptors/**/*.ts",
+    "media/**/*.ts",
+    "components/**/*.ts",
+    "forms/**/*.ts",
+    "services/**/*.ts"
+  ],
+  "exclude": ["tests/**/*.ts", "showcase/**/*.ts", "**/*.spec.ts"]
+}

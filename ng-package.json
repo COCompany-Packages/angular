@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/ng-packagr/ng-package.schema.json",
+  "dest": "./dist",
+  "lib": {
+    "entryFile": "src/public-api.ts"
+  },
+  "assets": [
+    "styles/**/*.css",
+    "styles/**/*.scss",
+    "docs/**/*.md",
+    "README.md",
+    "README.es.md",
+    "CHANGELOG.md",
+    "CHANGELOG.es.md",
+    "LICENSE"
+  ],
+  "allowedNonPeerDependencies": [
+    "tslib"
+  ]
+}

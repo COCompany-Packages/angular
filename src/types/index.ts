@@ -1,0 +1,270 @@
+import type { Type } from '@angular/core';
+import type { ValidationErrors } from '@angular/forms';
+import type { MatSnackBarHorizontalPosition, MatSnackBarVerticalPosition } from '@angular/material/snack-bar';
+
+export type IconFontSet =
+  | 'material-icons'
+  | 'material-icons-outlined'
+  | 'material-icons-round'
+  | 'material-icons-sharp'
+  | 'material-icons-two-tone'
+  | (string & {});
+
+export type MaterialIcon =
+  | 'add'
+  | 'arrow_back'
+  | 'arrow_forward'
+  | 'calendar_today'
+  | 'check'
+  | 'check_circle'
+  | 'chevron_left'
+  | 'chevron_right'
+  | 'close'
+  | 'closed_caption'
+  | 'cloud_upload'
+  | 'content_copy'
+  | 'dark_mode'
+  | 'delete'
+  | 'description'
+  | 'download'
+  | 'edit'
+  | 'error'
+  | 'error_outline'
+  | 'expand_less'
+  | 'expand_more'
+  | 'filter_list'
+  | 'forward_10'
+  | 'fullscreen'
+  | 'fullscreen_exit'
+  | 'graphic_eq'
+  | 'home'
+  | 'inbox'
+  | 'info'
+  | 'light_mode'
+  | 'live_tv'
+  | 'menu'
+  | 'more_vert'
+  | 'open_in_new'
+  | 'pause'
+  | 'play_arrow'
+  | 'radio'
+  | 'refresh'
+  | 'replay_10'
+  | 'search'
+  | 'settings'
+  | 'speed'
+  | 'stop'
+  | 'subtitles'
+  | 'tune'
+  | 'upload_file'
+  | 'visibility'
+  | 'visibility_off'
+  | 'volume_down'
+  | 'volume_mute'
+  | 'volume_off'
+  | 'volume_up'
+  | 'warning'
+  | (string & {});
+
+export type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error' | 'live';
+
+export type StatePanelMode = 'loading' | 'empty' | 'error';
+
+export type CoBrandLogoVariant = 'horizontal' | 'lockup' | 'isotype';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface ThemeTransitionOrigin {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface BreadcrumbItem {
+  readonly label: string;
+  readonly path?: string;
+}
+
+export interface SeoMetadata {
+  readonly title: string;
+  readonly description: string;
+  readonly path?: string;
+  readonly noIndex?: boolean;
+  readonly jsonLd?: Record<string, unknown>;
+}
+
+export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
+
+export interface ToastPosition {
+  readonly horizontal: MatSnackBarHorizontalPosition;
+  readonly vertical: MatSnackBarVerticalPosition;
+}
+
+export interface ToastAction {
+  readonly label: string;
+  readonly callback: () => void;
+}
+
+export interface SimpleToastData {
+  readonly message: string;
+  readonly variant: ToastVariant;
+  readonly closeAriaLabel?: string;
+}
+
+export interface DetailedToastData {
+  readonly title: string;
+  readonly message: string;
+  readonly source?: string;
+  readonly variant: ToastVariant;
+  readonly expandable: boolean;
+  readonly actions?: readonly ToastAction[];
+  readonly closeAriaLabel?: string;
+  readonly sourcePrefix?: string;
+}
+
+export interface ToastServiceDetail {
+  readonly title: string;
+  readonly message: string;
+  readonly source?: string;
+  readonly variant?: ToastVariant;
+  readonly position?: ToastPosition;
+  readonly expandable?: boolean;
+  readonly actions?: readonly ToastAction[];
+  readonly persistent?: boolean;
+}
+
+export type UploadableFileType =
+  | '*/*'
+  | 'image/*'
+  | 'image/png'
+  | 'image/jpeg'
+  | 'image/webp'
+  | 'application/pdf'
+  | 'text/csv'
+  | '.pdf'
+  | '.png'
+  | '.jpg'
+  | '.jpeg'
+  | '.webp'
+  | '.docx'
+  | '.xlsx'
+  | '.csv'
+  | (string & {});
+
+export interface UploadFileModalData {
+  readonly title?: string;
+  readonly accept: readonly UploadableFileType[];
+  readonly maxSizeMb?: number;
+  readonly multiple?: boolean;
+  readonly maxFiles?: number | null;
+}
+
+export interface ConfirmModalData {
+  readonly title: string;
+  readonly message: string;
+  readonly confirmText?: string;
+  readonly cancelText?: string;
+  readonly destructive?: boolean;
+}
+
+export interface DocumentViewerModalData {
+  readonly title: string;
+  readonly filename: string;
+  readonly mimeType?: string | null;
+  readonly blob?: Blob;
+  readonly loadBlob?: () => Promise<Blob>;
+}
+
+// ─── Form Types (Temporal-native) ────────────────────────────────────
+
+export type HTMLInputTypeAttributeText = 'text' | 'email' | 'password' | 'number' | 'tel' | 'url';
+
+export type ErrorMessagesFunction = (errors: ValidationErrors) => string;
+
+export type ErrorMessages = Record<string, string | ErrorMessagesFunction>;
+
+export interface SelectOptionsData {
+  readonly value: string | number;
+  readonly label: string;
+}
+
+export interface TemporalRangeValue {
+  readonly start: Temporal.PlainDateTime | null;
+  readonly end: Temporal.PlainDateTime | null;
+}
+
+export interface DateRangeText {
+  readonly start: string;
+  readonly end: string;
+}
+
+export type PickerTypes = 'date:single' | 'date:range' | 'time';
+
+// ─── Table Types ─────────────────────────────────────────────────────
+
+export interface ColumnTableCell<T> {
+  readonly header: string;
+  readonly cell: (element: T) => string | number;
+}
+
+export interface ComponentTable<T> {
+  readonly type: Type<unknown>;
+  readonly inputs: (element: T) => Record<string, unknown>;
+}
+
+export interface ColumnTableComponent<T> {
+  readonly header: string;
+  readonly component: ComponentTable<T>;
+}
+
+export type ColumnTable<T> = {
+  [K in keyof T]?: ColumnTableCell<T> | ColumnTableComponent<T>;
+} & {
+  [computedKey: string]: ColumnTableCell<T> | ColumnTableComponent<T> | undefined;
+};
+
+export interface ActionTable<T> {
+  readonly name: string | ((element: T) => string);
+  readonly icon: MaterialIcon | ((element: T) => MaterialIcon);
+  readonly action: (element: T) => void;
+  readonly disabled?: (element: T) => boolean;
+  readonly hidden?: (element: T) => boolean;
+}
+
+export interface ServerSideConfig {
+  readonly totalItems: number;
+  readonly loading?: boolean;
+}
+
+export interface TableConfig<T extends object = Record<string, unknown>> {
+  readonly data: readonly T[];
+  readonly sizeOptions?: readonly number[];
+  readonly pageSize?: number;
+  readonly columns?: ColumnTable<T>;
+  readonly actions?: readonly ActionTable<T>[];
+  readonly messageNoData?: string;
+  readonly messageLoading?: string;
+  readonly actionsAriaLabel?: string;
+  readonly selectAllAriaLabel?: string;
+  readonly selectRowAriaLabel?: string;
+  readonly footer?: (ComponentTable<readonly T[]> & { readonly clearBg?: boolean }) | string;
+  readonly stickyLastRow?: boolean;
+  readonly tableLayout?: boolean;
+  readonly trackBy?: (index: number, item: T) => unknown;
+  readonly server?: ServerSideConfig;
+  readonly sortedServer?: boolean;
+  readonly ariaLabel?: string;
+  readonly rowClickable?: boolean;
+  readonly visibleRows?: number;
+  readonly tableMaxHeight?: number;
+  readonly selectable?: boolean;
+}
+
+// ─── App Shell Navigation Types ──────────────────────────────────────
+
+export interface AppShellNavItem {
+  readonly label: string;
+  readonly route: string;
+  readonly icon: MaterialIcon;
+  readonly exact?: boolean;
+  readonly badge?: string | number | null;
+}

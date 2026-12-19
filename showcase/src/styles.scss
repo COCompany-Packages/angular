@@ -1,0 +1,27 @@
+@use '../../styles/theming' as co;
+
+:root {
+  @include co.theme(
+    (
+      accent: #0f6b57,
+      radius-md: 10px,
+      player-accent: #0f6b57,
+    )
+  );
+}
+
+[data-theme='dark'] {
+  @include co.theme(
+    (
+      accent: #10b981,
+      player-accent: #10b981,
+    )
+  );
+}
+
+body {
+  margin: 0;
+  font-family: var(--co-font-sans, system-ui, -apple-system, sans-serif);
+  background: var(--co-surface-canvas, #f4f6f8);
+  color: var(--co-text-primary, #1d1d1b);
+}
