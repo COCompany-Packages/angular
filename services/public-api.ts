@@ -5,14 +5,23 @@ import {
   inject,
   Injectable,
   InjectionToken,
+  makeEnvironmentProviders,
   makeStateKey,
   PLATFORM_ID,
   signal,
   TransferState,
+  type EnvironmentProviders,
   type Provider,
   type StateKey,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
+import {
+  createBrowserLogger,
+  type BrowserLoggerConfig,
+  type Logger,
+  type LogLevelWithSilent,
+  type LogTransport,
+} from '@co-company/logger/browser';
 import {
   CO_CLIPBOARD_NOTIFIER,
   CO_SEO_CONFIG,
@@ -366,4 +375,89 @@ export function createRuntimeConfig<T extends object>(
       return { ...defaults, ...(injected ?? {}) };
     },
   };
+}
+
+/**
+ * Injection token for configuring `@co-company/logger/browser` in Angular >= 22 (<24).
+ */
+export const CO_LOGGER_CONFIG = new InjectionToken<BrowserLoggerConfig>('CO_LOGGER_CONFIG');
+
+/**
+ * Injection token resolving the shared browser-safe `Logger` instance.
+ */
+export const CO_LOGGER = new InjectionToken<Logger>('CO_LOGGER', {
+  providedIn: 'root',
+  factory: () => {
+    const config = inject(CO_LOGGER_CONFIG, { optional: true });
+    return createBrowserLogger({
+      service: 'angular-app',
+      ...(config ?? {}),
+    });
+  },
+});
+
+/**
+ * Provides a custom-configured (or silenced) `@co-company/logger/browser` instance in Angular DI.
+ */
+export function provideCoLogger(config: BrowserLoggerConfig = {}): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    { provide: CO_LOGGER_CONFIG, useValue: config },
+    {
+      provide: CO_LOGGER,
+      useFactory: () =>
+        createBrowserLogger({
+          service: 'angular-app',
+          ...config,
+        }),
+    },
+  ]);
+}
+
+/**
+ * Injectable wrapper around `@co-company/logger/browser` allowing external level,
+ * transport destination, and silencing control in Angular components and services.
+ */
+@Injectable({ providedIn: 'root' })
+export class CoLoggerService {
+  readonly logger: Logger = inject(CO_LOGGER);
+
+  trace(message: string, meta?: Record<string, unknown>): void {
+    this.logger.trace(message, meta);
+  }
+
+  debug(message: string, meta?: Record<string, unknown>): void {
+    this.logger.debug(message, meta);
+  }
+
+  info(message: string, meta?: Record<string, unknown>): void {
+    this.logger.info(message, meta);
+  }
+
+  warn(message: string, meta?: Record<string, unknown>): void {
+    this.logger.warn(message, meta);
+  }
+
+  error(message: string, meta?: Record<string, unknown>): void {
+    this.logger.error(message, meta);
+  }
+
+  fatal(message: string, meta?: Record<string, unknown>): void {
+    this.logger.fatal(message, meta);
+  }
+
+  setLevel(level: LogLevelWithSilent): void {
+    this.logger.setLevel(level);
+  }
+
+  setTransports(transports: readonly LogTransport[]): void {
+    this.logger.setTransports(transports);
+  }
+
+  silence(): void {
+    this.logger.silence();
+  }
+
+  child(module: string, extra?: Record<string, unknown>): Logger {
+    return this.logger.child({ module, ...(extra ?? {}) });
+  }
 }

@@ -54,6 +54,7 @@ typecheck:
   script:
     - npm run typecheck
     - npm run typecheck:showcase
+    - npm run lint
 
 build_apf:
   stage: build

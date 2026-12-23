@@ -1,0 +1,30 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/public-api.ts",
+    "services/public-api.ts",
+    "components/ui/public-api.ts",
+    "components/audio/public-api.ts",
+    "components/video/public-api.ts",
+    "components/table/public-api.ts",
+    "components/modals/public-api.ts",
+    "components/toast/public-api.ts",
+    "components/charts/public-api.ts",
+    "components/pipeline/public-api.ts",
+    "components/background-tasks/public-api.ts",
+    "components/image/public-api.ts",
+    "directives/public-api.ts",
+    "forms/public-api.ts",
+    "guards/public-api.ts",
+    "interceptors/public-api.ts",
+    "media/public-api.ts",
+    "pipes/public-api.ts"
+  ],
+  "tsconfig": "tsconfig.lib.json",
+  "out": "docs/api",
+  "readme": "README.md",
+  "name": "@co-company/angular",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "skipErrorChecking": true
+}

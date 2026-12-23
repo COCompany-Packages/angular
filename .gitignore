@@ -1,6 +1,7 @@
 node_modules/
 dist/
 out-tsc/
+docs/api/
 coverage/
 *.tgz
 .release-notes.md

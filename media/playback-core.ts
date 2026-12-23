@@ -10,7 +10,6 @@ import {
   type MediaProtocolAdapter,
   type MediaSource,
   type PlaybackCapabilities,
-  type PlaybackMode,
   type PlaybackModeConfig,
   type PlaybackState,
 } from './types';

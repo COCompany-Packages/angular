@@ -42,6 +42,9 @@ jobs:
       - name: TypeScript strict typecheck (showcase HMR app)
         run: npm run typecheck:showcase
 
+      - name: ESLint (no-console & strict rules)
+        run: npm run lint
+
   build-and-test:
     name: APF Build & Vitest Suite
     runs-on: ubuntu-latest

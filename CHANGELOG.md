@@ -5,3 +5,16 @@
 All automated npm releases and changes for `@co-company/angular` are recorded in this file.
 
 <!-- releases -->
+
+## Architecture & Feature Summary
+
+- **Angular compatibility:** `@angular/* >= 22.0.0 < 24.0.0` (APF partial compilation, standalone + Signals + `OnPush`).
+- **Internal dependencies:** Uses `"latest"` for `@co-company/logger`, `@co-company/utils`, and optional `@co-company/http`.
+- **18 APF Secondary Entry Points:**
+  - `@co-company/angular/components/charts`: 11 accessible standalone components (`co-line-chart` with LTTB high-volume time-series downsampling, `co-area-chart`, `co-bar-chart` grouped/stacked, `co-pie-chart` pie/donut, `co-heatmap-chart`, `co-histogram-chart`, `co-scatter-chart`, `co-gauge-chart`, `co-sparkline`, `co-kpi-card`, `co-data-table`).
+  - `@co-company/angular/components/pipeline`: `co-pipeline` visual task runner powered by `@co-company/utils/patterns` (`horizontal`/`vertical`, step states, duration, error display, retry).
+  - `@co-company/angular/components/background-tasks`: `CoBackgroundTaskService` (Web Worker + priority queue + concurrency cap + `AbortController` cancellation + retries + Signals) and `co-background-tasks-panel`.
+  - `@co-company/angular/components/image`: `co-fallback-image` (`error`, optional `timeoutMs`, `img.decode()`, secondary image, centered fallback text, fixed aspect ratio, lazy loading).
+  - `@co-company/angular/services`: Added browser-safe `CO_LOGGER`, `CO_LOGGER_CONFIG`, `provideCoLogger()`, and `CoLoggerService` backed by `@co-company/logger/browser`.
+  - Plus existing `@co-company/angular/components/{audio,video,ui,table,modals,toast}`, `forms` (TemporalDateAdapter), `media`, `pipes`, `directives`, `guards`, and `interceptors`.
+- **Tooling:** ESLint with `no-console: "error"`, TypeDoc API generation (`npm run docs:api`), Vitest suites, and strict Node >= 26 / TC39 Temporal policy enforcement.

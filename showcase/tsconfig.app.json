@@ -17,6 +17,10 @@
       "@co-company/angular/components/toast": ["../components/toast/public-api.ts"],
       "@co-company/angular/components/modals": ["../components/modals/public-api.ts"],
       "@co-company/angular/components/table": ["../components/table/public-api.ts"],
+      "@co-company/angular/components/charts": ["../components/charts/public-api.ts"],
+      "@co-company/angular/components/pipeline": ["../components/pipeline/public-api.ts"],
+      "@co-company/angular/components/background-tasks": ["../components/background-tasks/public-api.ts"],
+      "@co-company/angular/components/image": ["../components/image/public-api.ts"],
       "@co-company/angular/forms": ["../forms/public-api.ts"],
       "@co-company/angular/services": ["../services/public-api.ts"]
     }

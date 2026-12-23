@@ -33,7 +33,7 @@ const SELECTOR_REGEX = /selector:\s*['"`]([^'"`]+)['"`]/;
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'out-tsc') continue;
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'out-tsc' || entry.name === 'api') continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
     else out.push(full);

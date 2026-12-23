@@ -5,3 +5,16 @@
 Todas las publicaciones automáticas en npm y cambios de `@co-company/angular` se registran en este archivo.
 
 <!-- releases -->
+
+## Resumen de Arquitectura y Funcionalidades
+
+- **Compatibilidad Angular:** `@angular/* >= 22.0.0 < 24.0.0` (APF en compilación parcial, standalone + Signals + `OnPush`).
+- **Dependencias internas:** Usa `"latest"` para `@co-company/logger`, `@co-company/utils` y la peer opcional `@co-company/http`.
+- **18 puntos de entrada secundarios APF:**
+  - `@co-company/angular/components/charts`: 11 componentes standalone accesibles (`co-line-chart` con LTTB para series de tiempo de alto volumen, `co-area-chart`, `co-bar-chart` agrupado/apilado, `co-pie-chart` pie/donut, `co-heatmap-chart`, `co-histogram-chart`, `co-scatter-chart`, `co-gauge-chart`, `co-sparkline`, `co-kpi-card`, `co-data-table`).
+  - `@co-company/angular/components/pipeline`: `co-pipeline` visual conectado a `@co-company/utils/patterns` (`horizontal`/`vertical`, estados por paso, duración, errores y reintento).
+  - `@co-company/angular/components/background-tasks`: `CoBackgroundTaskService` (Web Workers + cola con prioridad + concurrencia limitada + cancelación `AbortController` + reintentos + Signals) y `co-background-tasks-panel`.
+  - `@co-company/angular/components/image`: `co-fallback-image` (detección por `error`, `timeoutMs` opcional y `img.decode()`, imagen secundaria, texto centrado configurable, proporción fija anti-CLS y carga diferida).
+  - `@co-company/angular/services`: Incorporación de `CO_LOGGER`, `CO_LOGGER_CONFIG`, `provideCoLogger()` y `CoLoggerService` para navegador mediante `@co-company/logger/browser`.
+  - Más los puntos de entrada existentes `@co-company/angular/components/{audio,video,ui,table,modals,toast}`, `forms` (`TemporalDateAdapter`), `media`, `pipes`, `directives`, `guards` e `interceptors`.
+- **Calidad y herramientas:** ESLint con `no-console: "error"`, generación de documentación TypeDoc (`npm run docs:api`), pruebas en Vitest y verificación estricta de Node >= 26 y TC39 Temporal API.

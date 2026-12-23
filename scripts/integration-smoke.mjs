@@ -22,7 +22,7 @@ try {
     'Library must be built in APF partial compilation mode.',
   );
 
-  // 2. Verify all 14 APF entry points exist on disk
+  // 2. Verify all 18 APF entry points exist on disk
   const expectedEntryPoints = [
     '.',
     './components/audio',
@@ -31,6 +31,10 @@ try {
     './components/table',
     './components/modals',
     './components/toast',
+    './components/charts',
+    './components/pipeline',
+    './components/background-tasks',
+    './components/image',
     './directives',
     './forms',
     './guards',
@@ -75,7 +79,7 @@ try {
   const tgzName = packOut.split(/\r?\n/).pop();
   assert.ok(tgzName && existsSync(join(tmp, tgzName)), `Packed APF tarball not found: ${packOut}`);
 
-  console.log(`Integration smoke test passed for @co-company/angular (${tgzName}, 14 APF entry points + showcase verified).`);
+  console.log(`Integration smoke test passed for @co-company/angular (${tgzName}, 18 APF entry points + showcase verified).`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

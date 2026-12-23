@@ -51,10 +51,11 @@ jobs:
       - name: Enforce Temporal, selector (co-*), and bilingual docs policy
         run: npm run check:policy
 
-      - name: TypeScript strict typecheck (library & showcase)
+      - name: TypeScript strict typecheck (library & showcase) & ESLint
         run: |
           npm run typecheck
           npm run typecheck:showcase
+          npm run lint
 
   build-and-test:
     name: APF Build, Vitest & Integration
