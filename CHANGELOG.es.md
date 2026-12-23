@@ -6,6 +6,16 @@ Todas las publicaciones automáticas en npm y cambios de `@co-company/angular` s
 
 <!-- releases -->
 
+## [v1.2.0] - 2026-12-23
+
+- **Paquete npm:** [`@co-company/angular@1.2.0`](https://www.npmjs.com/package/@co-company/angular/v/1.2.0)
+- **Publicado en (UTC):** `2026-12-23T19:48:29.673600098Z`
+- **Tipo de versión:** `minor` | **Pipeline:** GitHub Actions | **Commit:** `eece49d`
+
+### Nuevas funcionalidades
+- feat: integration (`eece49d`)
+- feat: integration (`c35ae2f`)
+
 ## Resumen de Arquitectura y Funcionalidades
 
 - **Compatibilidad Angular:** `@angular/* >= 22.0.0 < 24.0.0` (APF en compilación parcial, standalone + Signals + `OnPush`).
