@@ -46,6 +46,14 @@ export interface MediaQualityLevel {
   readonly bitrate?: number;
 }
 
+export interface MediaDrmConfig {
+  readonly servers: Readonly<Record<string, string>>;
+  readonly advanced?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly licenseHeaders?:
+    | Readonly<Record<string, string>>
+    | (() => Readonly<Record<string, string>>);
+}
+
 export interface MediaSource {
   readonly src: string;
   readonly mimeType?: string;
@@ -55,10 +63,37 @@ export interface MediaSource {
   readonly dvrWindowSeconds?: number;
   readonly allowPause?: boolean;
   readonly allowSeek?: boolean;
+  readonly allowFallbackOnError?: boolean;
   readonly title?: string;
   readonly posterUrl?: string;
   readonly subtitles?: readonly MediaSubtitleTrack[];
   readonly headers?: Readonly<Record<string, string>>;
+  readonly drm?: MediaDrmConfig;
+  readonly transformUrl?: (url: string) => string;
+}
+
+export interface CoPlayerLabels {
+  readonly live?: string;
+  readonly liveDvr?: string;
+  readonly buffering?: string;
+  readonly reconnecting?: string;
+  readonly play?: string;
+  readonly pause?: string;
+  readonly pauseDisabled?: string;
+  readonly stop?: string;
+  readonly rewind?: string;
+  readonly forward?: string;
+  readonly goLive?: string;
+  readonly mute?: string;
+  readonly unmute?: string;
+  readonly volume?: string;
+  readonly playbackSpeed?: string;
+  readonly subtitlesEnable?: string;
+  readonly subtitlesDisable?: string;
+  readonly quality?: string;
+  readonly fullscreenEnter?: string;
+  readonly fullscreenExit?: string;
+  readonly position?: string;
 }
 
 export interface AdapterStreamMetadata {
@@ -113,7 +148,10 @@ export type MediaPlaybackEventName =
   | 'capabilitieschange'
   | 'liveedge'
   | 'reconnecting'
-  | 'reconnected';
+  | 'reconnected'
+  | 'protocolchange'
+  | 'streamdrop'
+  | 'automuted';
 
 export interface MediaPlaybackEvent<TPayload = unknown> {
   readonly type: MediaPlaybackEventName;

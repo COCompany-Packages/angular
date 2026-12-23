@@ -16,6 +16,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { CoBadge, CoIcon } from '@co-company/angular/components/ui';
 import {
   MediaPlaybackCore,
+  type CoPlayerLabels,
   type MediaLiveOptions,
   type MediaPlaybackEvent,
   type MediaProtocolAdapter,
@@ -32,6 +33,8 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
 /**
  * Intelligent standalone Audio Player component supporting VOD, LIVE, and LIVE-DVR.
  * Controls adapt dynamically based on `PlaybackMode`, `PlaybackState`, and `PlaybackCapabilities`.
+ * Switches cleanly between `card` and `bar` layouts without unmounting `<audio>`,
+ * and supports optional header/artwork/metadata/action content projection slots.
  */
 @Component({
   selector: 'co-audio-player',
@@ -43,30 +46,50 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
       [class.co-audio-player--bar]="layout() === 'bar'"
       [attr.aria-label]="title() || 'Audio player'"
     >
-      <audio #audioEl preload="metadata"></audio>
+      <audio #audioEl preload="metadata" [attr.controlsList]="controlsList()"></audio>
+
+      <ng-content select="[coPlayerHeader]" />
 
       <div class="co-audio-header">
         <div class="co-audio-title-group">
-          <co-icon [icon]="snap().detectedMode === 'vod' ? 'graphic_eq' : 'radio'" size="1.4rem" color="var(--co-player-accent, var(--co-accent, #0f6b57))" />
+          <div class="co-audio-artwork">
+            @if (hasCustomArtwork()) {
+              <ng-content select="[coPlayerArtwork]" />
+            } @else {
+              <co-icon
+                [icon]="snap().detectedMode === 'vod' ? 'graphic_eq' : 'radio'"
+                size="1.4rem"
+                color="var(--co-player-accent, var(--co-accent, #0f6b57))"
+              />
+            }
+          </div>
           <div class="co-audio-titles">
-            <strong class="co-audio-title">{{ title() || source()?.title || 'Audio playback' }}</strong>
+            <strong class="co-audio-title">{{
+              title() || activeSource()?.title || 'Audio playback'
+            }}</strong>
             @if (subtitle() || snap().protocolLabel) {
               <small class="co-audio-subtitle">{{ subtitle() || snap().protocolLabel }}</small>
             }
+            <ng-content select="[coPlayerMeta]" />
           </div>
         </div>
 
         <div class="co-audio-badges">
           @if (snap().state === 'reconnecting') {
-            <co-badge text="RECONNECTING" variant="warning" [pulse]="true" />
+            <co-badge [text]="labels().reconnecting || 'RECONNECTING'" variant="warning" [pulse]="true" />
           } @else if (snap().state === 'buffering' || snap().state === 'loading') {
-            <co-badge text="BUFFERING" variant="info" />
+            <co-badge [text]="labels().buffering || 'BUFFERING'" variant="info" />
           } @else if (snap().detectedMode === 'live') {
-            <co-badge text="LIVE" variant="live" />
+            <co-badge [text]="labels().live || 'LIVE'" variant="live" data-testid="player-live-badge" />
           } @else if (snap().detectedMode === 'live-dvr') {
             <co-badge
-              [text]="snap().isAtLiveEdge ? 'LIVE DVR' : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)"
+              [text]="
+                snap().isAtLiveEdge
+                  ? labels().liveDvr || 'LIVE DVR'
+                  : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
+              "
               [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
+              data-testid="player-live-badge"
             />
           }
         </div>
@@ -78,7 +101,7 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
           <input
             type="range"
             class="co-range"
-            aria-label="Playback position"
+            [attr.aria-label]="labels().position || 'Playback position'"
             [min]="snap().seekableStartSeconds"
             [max]="timelineMax()"
             [value]="snap().currentTimeSeconds"
@@ -88,91 +111,124 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
           @if (snap().capabilities.hasDuration && snap().durationSeconds !== null) {
             <span class="co-time-label">{{ formatTime(snap().durationSeconds!) }}</span>
           } @else if (snap().capabilities.hasDvrWindow) {
-            <span class="co-time-label">LIVE</span>
+            <span class="co-time-label">{{ labels().live || 'LIVE' }}</span>
           }
         </div>
       }
 
       @if (showControls()) {
         <div class="co-audio-controls">
-        <div class="co-controls-primary">
-          @if (snap().capabilities.canSeek) {
-            <button mat-icon-button type="button" aria-label="Rewind 10 seconds" (click)="core.seekBy(-10)">
-              <co-icon icon="replay_10" />
-            </button>
-          }
-
-          @if (snap().state === 'playing') {
-            @if (snap().capabilities.canPause) {
-              <button mat-icon-button type="button" aria-label="Pause" (click)="core.pause()">
-                <co-icon icon="pause" />
+          <div class="co-controls-primary">
+            @if (snap().capabilities.canSeek) {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="labels().rewind || 'Rewind 10 seconds'"
+                (click)="core.seekBy(-10)"
+              >
+                <co-icon icon="replay_10" />
               </button>
             }
-          } @else {
-            <button
-              mat-icon-button
-              type="button"
-              aria-label="Play"
-              [disabled]="!snap().capabilities.canPlay"
-              (click)="core.play()"
-            >
-              <co-icon icon="play_arrow" />
-            </button>
-          }
 
-          @if (snap().capabilities.canStop && snap().state !== 'idle') {
-            <button mat-icon-button type="button" aria-label="Stop" (click)="core.stop()">
-              <co-icon icon="stop" />
-            </button>
-          }
+            @if (snap().state === 'playing') {
+              @if (snap().capabilities.canPause) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="labels().pause || 'Pause'"
+                  (click)="core.pause()"
+                >
+                  <co-icon icon="pause" />
+                </button>
+              } @else if (showDisabledPause()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [disabled]="true"
+                  [attr.aria-label]="labels().pauseDisabled || 'Pause disabled during live playback'"
+                >
+                  <co-icon icon="pause" />
+                </button>
+              }
+            } @else {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="labels().play || 'Play'"
+                [disabled]="!snap().capabilities.canPlay"
+                (click)="core.play()"
+              >
+                <co-icon icon="play_arrow" />
+              </button>
+            }
 
-          @if (snap().capabilities.canSeek) {
-            <button mat-icon-button type="button" aria-label="Forward 10 seconds" (click)="core.seekBy(10)">
-              <co-icon icon="forward_10" />
-            </button>
-          }
+            @if (snap().capabilities.canStop && snap().state !== 'idle') {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="labels().stop || 'Stop'"
+                (click)="core.stop()"
+              >
+                <co-icon icon="stop" />
+              </button>
+            }
 
-          @if (snap().capabilities.canGoLive && !snap().isAtLiveEdge) {
-            <button mat-stroked-button type="button" class="co-go-live-btn" (click)="core.goLive()">
-              Go Live
-            </button>
-          }
+            @if (snap().capabilities.canSeek) {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="labels().forward || 'Forward 10 seconds'"
+                (click)="core.seekBy(10)"
+              >
+                <co-icon icon="forward_10" />
+              </button>
+            }
+
+            @if (snap().capabilities.canGoLive && !snap().isAtLiveEdge) {
+              <button mat-stroked-button type="button" class="co-go-live-btn" (click)="core.goLive()">
+                {{ labels().goLive || 'Go Live' }}
+              </button>
+            }
+          </div>
+
+          <div class="co-controls-secondary">
+            @if (snap().capabilities.canChangePlaybackRate) {
+              <button
+                mat-button
+                type="button"
+                [attr.aria-label]="labels().playbackSpeed || 'Playback speed'"
+                (click)="cyclePlaybackRate()"
+              >
+                {{ snap().playbackRate }}x
+              </button>
+            }
+
+            @if (snap().capabilities.hasVolumeControl) {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="
+                  snap().muted ? labels().unmute || 'Unmute' : labels().mute || 'Mute'
+                "
+                (click)="toggleMute()"
+              >
+                <co-icon [icon]="snap().muted || snap().volume === 0 ? 'volume_off' : 'volume_up'" />
+              </button>
+              <input
+                type="range"
+                class="co-volume-range"
+                [attr.aria-label]="labels().volume || 'Volume'"
+                min="0"
+                max="1"
+                step="0.05"
+                [value]="snap().muted ? 0 : snap().volume"
+                (input)="onVolumeInput($event)"
+              />
+            }
+
+            <ng-content select="[coPlayerActions]" />
+          </div>
         </div>
-
-        <div class="co-controls-secondary">
-          @if (snap().capabilities.canChangePlaybackRate) {
-            <button
-              mat-button
-              type="button"
-              aria-label="Playback speed"
-              (click)="cyclePlaybackRate()"
-            >
-              {{ snap().playbackRate }}x
-            </button>
-          }
-
-          @if (snap().capabilities.hasVolumeControl) {
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="snap().muted ? 'Unmute' : 'Mute'"
-              (click)="toggleMute()"
-            >
-              <co-icon [icon]="snap().muted || snap().volume === 0 ? 'volume_off' : 'volume_up'" />
-            </button>
-            <input
-              type="range"
-              class="co-volume-range"
-              aria-label="Volume"
-              min="0"
-              max="1"
-              step="0.05"
-              [value]="snap().muted ? 0 : snap().volume"
-              (input)="onVolumeInput($event)"
-            />
-          }
-        </div>
-      </div>
       }
 
       @if (snap().state === 'error' && snap().errorMessage) {
@@ -182,6 +238,10 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+      }
       .co-audio-player {
         display: flex;
         flex-direction: column;
@@ -206,6 +266,12 @@ export type CoAudioPlayerLayout = 'card' | 'bar';
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
         min-width: 0;
+      }
+      .co-audio-artwork {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
       }
       .co-audio-titles {
         display: flex;
@@ -271,14 +337,20 @@ export class CoAudioPlayerComponent {
   private readonly audioEl = viewChild<ElementRef<HTMLAudioElement>>('audioEl');
 
   readonly source = input<MediaSource | null>(null);
+  readonly sources = input<readonly MediaSource[] | null>(null);
   readonly mode = input<PlaybackModeConfig>('auto');
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly layout = input<CoAudioPlayerLayout>('card');
   readonly autoplay = input<boolean>(false);
   readonly showControls = input<boolean>(true);
+  readonly hasCustomArtwork = input<boolean>(false);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
+  readonly controlsList = input<string | null>(null);
+  readonly showDisabledPause = input<boolean>(false);
+  readonly reconnectKey = input<number>(0);
+  readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
   readonly playbackRates = input<readonly number[]>([0.75, 1, 1.25, 1.5, 2]);
@@ -288,9 +360,23 @@ export class CoAudioPlayerComponent {
   readonly modeChange = output<PlaybackMode>();
   readonly capabilitiesChange = output<PlaybackCapabilities>();
   readonly playbackError = output<string>();
+  readonly protocolChange = output<string>();
+  readonly streamDropped = output<void>();
+  readonly playingChange = output<boolean>();
 
   readonly core: MediaPlaybackCore;
   protected readonly snap = computed(() => this.core.snapshot());
+
+  protected readonly resolvedSources = computed<readonly MediaSource[]>(() => {
+    const list = this.sources();
+    if (list && list.length > 0) return list;
+    const single = this.source();
+    return single ? [single] : [];
+  });
+
+  protected readonly activeSource = computed<MediaSource | null>(
+    () => this.resolvedSources()[0] ?? null,
+  );
 
   protected readonly timelineMax = computed(() => {
     const s = this.snap();
@@ -302,7 +388,9 @@ export class CoAudioPlayerComponent {
   protected readonly currentTimeLabel = computed(() => {
     const s = this.snap();
     if (s.detectedMode === 'live-dvr') {
-      return s.isAtLiveEdge ? 'LIVE' : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
+      return s.isAtLiveEdge
+        ? this.labels().live || 'LIVE'
+        : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
     }
     return formatDuration(s.currentTimeSeconds);
   });
@@ -313,7 +401,12 @@ export class CoAudioPlayerComponent {
       onEvent: (event) => {
         this.mediaEvent.emit(event);
         if (event.type === 'statechange') {
-          this.stateChange.emit((event.payload as { current: PlaybackState }).current);
+          const next = (event.payload as { current: PlaybackState }).current;
+          this.stateChange.emit(next);
+          if (next === 'playing') this.playingChange.emit(true);
+          else if (next === 'paused' || next === 'ended' || next === 'idle' || next === 'error') {
+            this.playingChange.emit(false);
+          }
         } else if (event.type === 'modechange') {
           this.modeChange.emit((event.payload as { current: PlaybackMode }).current);
         } else if (event.type === 'capabilitieschange') {
@@ -322,6 +415,10 @@ export class CoAudioPlayerComponent {
           );
         } else if (event.type === 'error') {
           this.playbackError.emit((event.payload as { message: string }).message);
+        } else if (event.type === 'protocolchange') {
+          this.protocolChange.emit((event.payload as { protocolLabel: string }).protocolLabel);
+        } else if (event.type === 'streamdrop') {
+          this.streamDropped.emit();
         }
       },
     });
@@ -344,17 +441,23 @@ export class CoAudioPlayerComponent {
 
     effect(() => {
       const el = this.audioEl()?.nativeElement;
-      const src = this.source();
+      const list = this.resolvedSources();
       const modeCfg = this.mode();
       const shouldAutoplay = this.autoplay();
       const customAdapters = this.adapters();
+      this.reconnectKey();
       if (!this.isBrowser || !el) return;
       untracked(() => {
         this.core.setAdapters(customAdapters);
         this.core.attachElement(el);
-        void this.core.load(src, { mode: modeCfg, autoplay: shouldAutoplay });
+        void this.core.loadSources(list, { mode: modeCfg, autoplay: shouldAutoplay });
       });
     });
+  }
+
+  /** Exposes the underlying `<audio>` element for host integrations. */
+  getMediaElement(): HTMLAudioElement | null {
+    return this.audioEl()?.nativeElement ?? null;
   }
 
   protected formatTime(seconds: number): string {

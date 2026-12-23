@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CoAudioPlayerComponent } from '@co-company/angular/components/audio';
@@ -389,5 +390,112 @@ describe('@co-company/angular/components/video — Smart CoVideoPlayerComponent'
     adapterHooks!.onError('Stream interrupted', false);
     fix.detectChanges();
     expect(fix.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Stream interrupted');
+  });
+
+  it('supports ordered multi-source fallback, DRM no-fallback guard, slots, protection attrs, and custom i18n labels', async () => {
+    const attempted: string[] = [];
+    const fallbackAdapter: MediaProtocolAdapter = {
+      name: 'fallback-test',
+      canHandle: () => true,
+      attach: async (_el, source, hooks) => {
+        attempted.push(source.src);
+        if (source.src.includes('fail')) {
+          throw new Error('Primary protocol unreachable');
+        }
+        hooks.onMetadata({ protocolLabel: 'HLS Fallback', isLive: true, supportsPause: false });
+      },
+      detach: () => undefined,
+    };
+
+    const videoEl = document.createElement('video');
+    patchMediaElement(videoEl, {
+      duration: Number.POSITIVE_INFINITY,
+      currentTime: 0,
+      paused: false,
+      seekable: createMockTimeRanges(0, 0),
+    });
+
+    const protocols: string[] = [];
+    const core = new MediaPlaybackCore({
+      mediaKind: 'video',
+      adapters: [fallbackAdapter],
+      maxReconnectAttempts: 0,
+      onEvent: (ev) => {
+        if (ev.type === 'protocolchange') {
+          protocols.push((ev.payload as { protocolLabel: string }).protocolLabel);
+        }
+      },
+    });
+    core.attachElement(videoEl);
+
+    await core.loadSources([
+      { src: 'https://live.example.com/fail-whep', protocol: 'webrtc', isLive: true },
+      { src: 'https://live.example.com/ok.m3u8', protocol: 'hls', isLive: true },
+    ]);
+    expect(attempted).toEqual([
+      'https://live.example.com/fail-whep',
+      'https://live.example.com/ok.m3u8',
+    ]);
+    expect(protocols).toContain('HLS Fallback');
+
+    // When allowFallbackOnError === false (e.g. DRM), never degrade to unencrypted fallback
+    attempted.length = 0;
+    await core.loadSources([
+      {
+        src: 'https://live.example.com/fail-drm.mpd',
+        protocol: 'dash',
+        isLive: true,
+        allowFallbackOnError: false,
+      },
+      { src: 'https://live.example.com/unencrypted.m3u8', protocol: 'hls', isLive: true },
+    ]);
+    expect(attempted).toEqual(['https://live.example.com/fail-drm.mpd']);
+    expect(core.snapshot().state).toBe('error');
+    core.destroy();
+
+    // Test content projection slots, protection attributes, disabled live pause, and Spanish labels
+    @Component({
+      standalone: true,
+      imports: [CoVideoPlayerComponent],
+      template: `
+        <co-video-player
+          title="Canal TV"
+          [source]="src"
+          [disablePictureInPicture]="true"
+          [blurred]="true"
+          controlsList="nodownload noplaybackrate"
+          [showDisabledPause]="true"
+          [labels]="{ live: 'EN VIVO', pauseDisabled: 'Pausa deshabilitada en vivo' }"
+        >
+          <div coPlayerOverlay data-testid="custom-overlay">WM-123</div>
+          <button coPlayerActions type="button" data-testid="custom-action">Tema</button>
+        </co-video-player>
+      `,
+    })
+    class HostComp {
+      readonly src: MediaSource = {
+        src: 'https://live.example.com/whep',
+        protocol: 'webrtc',
+        isLive: true,
+      };
+    }
+
+    const hostFx = TestBed.createComponent(HostComp);
+    hostFx.detectChanges();
+    const el = hostFx.nativeElement as HTMLElement;
+    const vid = el.querySelector('video') as HTMLVideoElement;
+    expect(vid.classList.contains('is-blurred')).toBe(true);
+    expect(vid.getAttribute('controlsList')).toBe('nodownload noplaybackrate');
+    expect(el.querySelector('[data-testid="custom-overlay"]')?.textContent).toContain('WM-123');
+    expect(el.querySelector('[data-testid="custom-action"]')?.textContent).toContain('Tema');
+
+    vid.dispatchEvent(new Event('play'));
+    hostFx.detectChanges();
+    const pauseBtn = el.querySelector(
+      'button[aria-label="Pausa deshabilitada en vivo"]',
+    ) as HTMLButtonElement | null;
+    expect(pauseBtn).not.toBeNull();
+    expect(pauseBtn?.disabled).toBe(true);
+    hostFx.destroy();
   });
 });

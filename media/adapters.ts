@@ -21,6 +21,15 @@ function isWebRtcSource(source: MediaSource): boolean {
   return source.protocol === 'webrtc' || /\/whep(\?|$)/i.test(source.src);
 }
 
+function resolveSourceUrl(
+  url: string,
+  source: MediaSource,
+  fallbackTransform?: (url: string) => string,
+): string {
+  const fn = source.transformUrl ?? fallbackTransform;
+  return fn ? fn(url) : url;
+}
+
 /**
  * Zero-dependency HTML5 native adapter supporting MP4, WebM, MP3, AAC, WAV, OGG,
  * progressive Icecast streams, and native Safari HLS.
@@ -29,7 +38,7 @@ export class NativeHtml5Adapter implements MediaProtocolAdapter {
   readonly name = 'native-html5';
 
   canHandle(source: MediaSource, mediaEl: HTMLMediaElement): boolean {
-    if (isWebRtcSource(source) || isDashSource(source)) return false;
+    if (source.drm || isWebRtcSource(source) || isDashSource(source)) return false;
     if (isHlsSource(source)) {
       return Boolean(mediaEl.canPlayType?.('application/vnd.apple.mpegurl'));
     }
@@ -43,10 +52,16 @@ export class NativeHtml5Adapter implements MediaProtocolAdapter {
   ): Promise<void> {
     const isIcecast = source.protocol === 'icecast';
     hooks.onMetadata({
-      protocolLabel: isIcecast ? 'Live Audio Stream' : isHlsSource(source) ? 'Native HLS' : 'HTML5 Media',
-      ...(isIcecast ? { isLive: true, dvrWindowSeconds: 0, supportsPause: false, supportsSeek: false } : {}),
+      protocolLabel: isIcecast
+        ? 'Live Audio Stream'
+        : isHlsSource(source)
+          ? 'Native HLS'
+          : 'HTML5 Media',
+      ...(isIcecast
+        ? { isLive: true, dvrWindowSeconds: 0, supportsPause: false, supportsSeek: false }
+        : {}),
     });
-    mediaEl.src = source.src;
+    mediaEl.src = resolveSourceUrl(source.src, source);
     if (typeof mediaEl.load === 'function') {
       mediaEl.load();
     }
@@ -69,16 +84,26 @@ export class NativeHtml5Adapter implements MediaProtocolAdapter {
   }
 }
 
+export interface WebRtcWhepAdapterOptions {
+  readonly includeVideo: boolean;
+  /** Maximum milliseconds to wait for media tracks after SDP answer (default: 7500). */
+  readonly trackTimeoutMs?: number;
+}
+
 /**
- * Zero-dependency WebRTC WHEP adapter using standard browser `RTCPeerConnection`.
+ * Zero-dependency WebRTC WHEP adapter using standard browser `RTCPeerConnection`,
+ * with media track watchdog and connection-drop detection.
  */
 export class WebRtcWhepAdapter implements MediaProtocolAdapter {
   readonly name = 'webrtc-whep';
   private pc: RTCPeerConnection | null = null;
+  private trackWatchdog: ReturnType<typeof setTimeout> | null = null;
   private readonly includeVideo: boolean;
+  private readonly trackTimeoutMs: number;
 
-  constructor(options: { readonly includeVideo: boolean }) {
+  constructor(options: WebRtcWhepAdapterOptions) {
     this.includeVideo = options.includeVideo;
+    this.trackTimeoutMs = options.trackTimeoutMs ?? 7_500;
   }
 
   canHandle(source: MediaSource): boolean {
@@ -92,7 +117,7 @@ export class WebRtcWhepAdapter implements MediaProtocolAdapter {
   ): Promise<void> {
     this.detach(mediaEl);
     hooks.onMetadata({
-      protocolLabel: 'WebRTC WHEP',
+      protocolLabel: this.includeVideo ? 'WebRTC WHEP' : 'WebRTC Audio',
       isLive: true,
       dvrWindowSeconds: 0,
       supportsPause: false,
@@ -108,22 +133,35 @@ export class WebRtcWhepAdapter implements MediaProtocolAdapter {
     pc.addTransceiver('audio', { direction: 'recvonly' });
 
     const stream = new MediaStream();
+    let receivedTrack = false;
+
     pc.ontrack = (event) => {
+      receivedTrack = true;
+      this.clearWatchdog();
       stream.addTrack(event.track);
       if (mediaEl.srcObject !== stream) {
         mediaEl.srcObject = stream;
       }
     };
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+
+    const handleDisconnect = () => {
+      if (
+        pc.connectionState === 'failed' ||
+        pc.connectionState === 'disconnected' ||
+        pc.iceConnectionState === 'failed'
+      ) {
+        this.clearWatchdog();
         hooks.onError('WebRTC connection interrupted.', true);
       }
     };
+    pc.onconnectionstatechange = handleDisconnect;
+    pc.oniceconnectionstatechange = handleDisconnect;
 
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
 
-    const response = await fetch(source.src, {
+    const targetUrl = resolveSourceUrl(source.src, source);
+    const response = await fetch(targetUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/sdp',
@@ -134,18 +172,35 @@ export class WebRtcWhepAdapter implements MediaProtocolAdapter {
 
     if (!response.ok) {
       this.detach(mediaEl);
-      hooks.onError(`WHEP signaling failed (HTTP ${response.status}).`, true);
-      return;
+      throw new Error(`WHEP signaling failed (HTTP ${response.status}).`);
     }
 
     const answerSdp = await response.text();
     await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+
+    if (this.trackTimeoutMs > 0) {
+      this.clearWatchdog();
+      this.trackWatchdog = setTimeout(() => {
+        this.trackWatchdog = null;
+        if (!receivedTrack && this.pc === pc) {
+          hooks.onError('WebRTC media track timeout.', true);
+        }
+      }, this.trackTimeoutMs);
+    }
   }
 
   detach(mediaEl: HTMLMediaElement): void {
+    this.clearWatchdog();
     this.pc?.close();
     this.pc = null;
     mediaEl.srcObject = null;
+  }
+
+  private clearWatchdog(): void {
+    if (this.trackWatchdog !== null) {
+      clearTimeout(this.trackWatchdog);
+      this.trackWatchdog = null;
+    }
   }
 }
 
@@ -153,13 +208,21 @@ async function importOptionalPeer(specifier: string): Promise<{ default?: unknow
   return (await import(/* @vite-ignore */ specifier)) as { default?: unknown };
 }
 
+export interface HlsJsAdapterOptions {
+  readonly loader?: () => Promise<{ default?: unknown }>;
+  readonly transformUrl?: (url: string) => string;
+}
+
 /**
- * Optional pluggable HLS.js adapter factory. Only loads `hls.js` dynamically
- * when explicitly registered by a consumer application.
+ * Optional pluggable HLS.js adapter factory. Supports dynamic URL transformation
+ * (e.g., query-string tokens on sub-playlists and segments) and adaptive quality levels.
  */
 export function createHlsJsAdapter(
-  hlsLoader?: () => Promise<{ default?: unknown }>,
+  loaderOrOptions?: (() => Promise<{ default?: unknown }>) | HlsJsAdapterOptions,
 ): MediaProtocolAdapter {
+  const options: HlsJsAdapterOptions =
+    typeof loaderOrOptions === 'function' ? { loader: loaderOrOptions } : (loaderOrOptions ?? {});
+
   let hlsInstance: {
     destroy(): void;
     currentLevel: number;
@@ -169,10 +232,10 @@ export function createHlsJsAdapter(
   return {
     name: 'hls.js',
     canHandle(source: MediaSource): boolean {
-      return isHlsSource(source);
+      return !source.drm && isHlsSource(source);
     },
     async attach(mediaEl, source, hooks) {
-      const mod = hlsLoader ? await hlsLoader() : await importOptionalPeer('hls.js');
+      const mod = options.loader ? await options.loader() : await importOptionalPeer('hls.js');
       const HlsCtor = ((mod as { default?: unknown }).default ?? mod) as {
         isSupported(): boolean;
         Events: Record<string, string>;
@@ -187,13 +250,20 @@ export function createHlsJsAdapter(
       };
 
       if (!HlsCtor.isSupported()) {
-        hooks.onError('HLS playback is not supported in this browser.', false);
-        return;
+        throw new Error('HLS playback is not supported in this browser.');
       }
 
+      const urlTransform = source.transformUrl ?? options.transformUrl;
       const hls = new HlsCtor({
         enableWorker: true,
         lowLatencyMode: source.isLive !== false,
+        ...(urlTransform
+          ? {
+              xhrSetup: (xhr: XMLHttpRequest, url: string) => {
+                xhr.open('GET', urlTransform(url), true);
+              },
+            }
+          : {}),
       });
       hlsInstance = hls;
 
@@ -217,7 +287,8 @@ export function createHlsJsAdapter(
         const isLive = Boolean(details.live);
         const dvrWindowSeconds = isLive ? Math.floor(details.totalduration ?? 0) : 0;
         hooks.onMetadata({
-          protocolLabel: isLive && dvrWindowSeconds >= 15 ? 'HLS DVR' : isLive ? 'HLS Live' : 'HLS VOD',
+          protocolLabel:
+            isLive && dvrWindowSeconds >= 15 ? 'HLS DVR' : isLive ? 'HLS Live' : 'HLS VOD',
           isLive,
           dvrWindowSeconds,
           ...(typeof hls.liveSyncPosition === 'number'
@@ -232,7 +303,7 @@ export function createHlsJsAdapter(
         }
       });
 
-      hls.loadSource(source.src);
+      hls.loadSource(resolveSourceUrl(source.src, source, options.transformUrl));
       hls.attachMedia(mediaEl);
     },
     setQuality(qualityId: string) {
@@ -251,12 +322,20 @@ export function createHlsJsAdapter(
   };
 }
 
+export interface ShakaAdapterOptions {
+  readonly loader?: () => Promise<{ default?: unknown }>;
+  readonly transformUrl?: (url: string) => string;
+}
+
 /**
- * Optional pluggable Shaka Player adapter factory for MPEG-DASH / Multi-DRM.
+ * Optional pluggable Shaka Player adapter factory for MPEG-DASH and Multi-DRM (DASH / HLS EME).
  */
 export function createShakaAdapter(
-  shakaLoader?: () => Promise<{ default?: unknown }>,
+  loaderOrOptions?: (() => Promise<{ default?: unknown }>) | ShakaAdapterOptions,
 ): MediaProtocolAdapter {
+  const options: ShakaAdapterOptions =
+    typeof loaderOrOptions === 'function' ? { loader: loaderOrOptions } : (loaderOrOptions ?? {});
+
   let shakaPlayer: {
     destroy(): Promise<void>;
     isLive(): boolean;
@@ -264,17 +343,32 @@ export function createShakaAdapter(
     getVariantTracks(): Array<{ id: number; height?: number; bandwidth?: number }>;
     selectVariantTrack(track: unknown, clearBuffer: boolean): void;
     configure(cfg: Record<string, unknown>): void;
+    getNetworkingEngine?(): {
+      registerRequestFilter(
+        filter: (
+          type: number,
+          request: { uris: string[]; headers: Record<string, string> },
+        ) => void,
+      ): void;
+    } | null;
   } | null = null;
 
   return {
     name: 'shaka-dash',
     canHandle(source: MediaSource): boolean {
-      return isDashSource(source);
+      return isDashSource(source) || Boolean(source.drm);
     },
     async attach(mediaEl, source, hooks) {
-      const mod = shakaLoader ? await shakaLoader() : await importOptionalPeer('shaka-player');
+      const mod = options.loader
+        ? await options.loader()
+        : await importOptionalPeer('shaka-player');
       const shaka = (mod.default ?? mod) as {
         polyfill?: { installAll?: () => void };
+        net?: {
+          NetworkingEngine?: {
+            RequestType?: { LICENSE: number; MANIFEST: number; SEGMENT: number };
+          };
+        };
         Player: {
           isBrowserSupported(): boolean;
           new (): NonNullable<typeof shakaPlayer> & {
@@ -287,18 +381,54 @@ export function createShakaAdapter(
 
       shaka.polyfill?.installAll?.();
       if (!shaka.Player.isBrowserSupported()) {
-        hooks.onError('MPEG-DASH playback is not supported in this browser.', false);
-        return;
+        throw new Error('Protected MPEG-DASH / EME playback is not supported in this browser.');
       }
 
       const player = new shaka.Player();
       await player.attach(mediaEl);
       shakaPlayer = player;
+
+      if (source.drm) {
+        player.configure({
+          drm: {
+            servers: source.drm.servers,
+            ...(source.drm.advanced ? { advanced: source.drm.advanced } : {}),
+          },
+        });
+      }
+
+      const urlTransform = source.transformUrl ?? options.transformUrl;
+      const licenseHeadersProvider = source.drm?.licenseHeaders;
+      const reqTypes = shaka.net?.NetworkingEngine?.RequestType;
+      if ((urlTransform || licenseHeadersProvider) && player.getNetworkingEngine && reqTypes) {
+        player.getNetworkingEngine()?.registerRequestFilter((type, request) => {
+          if (type === reqTypes.LICENSE && licenseHeadersProvider) {
+            const headers =
+              typeof licenseHeadersProvider === 'function'
+                ? licenseHeadersProvider()
+                : licenseHeadersProvider;
+            for (const [k, v] of Object.entries(headers)) {
+              request.headers[k] = v;
+            }
+          } else if (
+            urlTransform &&
+            (type === reqTypes.MANIFEST || type === reqTypes.SEGMENT)
+          ) {
+            request.uris = request.uris.map((u) => urlTransform(u));
+          }
+        });
+      }
+
       player.addEventListener('error', () => {
-        hooks.onError('DASH playback error occurred.', true);
+        hooks.onError(
+          source.drm
+            ? 'DRM license or HDCP validation failed.'
+            : 'DASH playback error occurred.',
+          !source.drm,
+        );
       });
 
-      await player.load(source.src);
+      await player.load(resolveSourceUrl(source.src, source, options.transformUrl));
       const isLive = player.isLive();
       const range = player.seekRange();
       const dvrWindowSeconds = isLive ? Math.max(0, Math.floor(range.end - range.start)) : 0;
@@ -313,8 +443,16 @@ export function createShakaAdapter(
         })),
       ];
 
+      const protocolLabel = source.drm
+        ? isHlsSource(source)
+          ? 'Multi-DRM HLS'
+          : 'Multi-DRM DASH'
+        : isLive
+          ? 'DASH Live'
+          : 'DASH VOD';
+
       hooks.onMetadata({
-        protocolLabel: isLive ? 'DASH Live' : 'DASH VOD',
+        protocolLabel,
         isLive,
         dvrWindowSeconds,
         qualities,

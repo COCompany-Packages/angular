@@ -19,6 +19,8 @@ export interface MediaLiveOptions {
   readonly reconnectBaseDelayMs?: number;
   readonly liveEdgeThresholdSeconds?: number;
   readonly minDvrWindowSeconds?: number;
+  /** Automatically mute and retry play() if browser blocks unmuted autoplay (default: true for video). */
+  readonly mutedFallbackOnAutoplay?: boolean;
 }
 
 export interface MediaPlaybackCoreOptions extends MediaLiveOptions {
@@ -53,7 +55,8 @@ function capabilitiesEqual(a: PlaybackCapabilities, b: PlaybackCapabilities): bo
 /**
  * Shared smart playback core powering both `CoAudioPlayerComponent` and `CoVideoPlayerComponent`.
  * Separates `PlaybackMode`, `PlaybackState`, and `PlaybackCapabilities`, computes all timestamps
- * and durations via TC39 `Temporal`, and adapts controls dynamically to real source behavior.
+ * and durations via TC39 `Temporal`, supports ordered multi-source fallback, and adapts controls
+ * dynamically to real source behavior.
  */
 export class MediaPlaybackCore {
   private readonly mediaKind: 'audio' | 'video';
@@ -62,12 +65,15 @@ export class MediaPlaybackCore {
   private reconnectBaseDelayMs: number;
   private liveEdgeThresholdSeconds: number;
   private minDvrWindowSeconds: number;
+  private mutedFallbackOnAutoplay: boolean;
   private readonly onEvent?: (event: MediaPlaybackEvent) => void;
 
   private mediaEl: HTMLMediaElement | null = null;
   private activeAdapter: MediaProtocolAdapter | null = null;
   private activeSource: MediaSource | null = null;
+  private candidateSources: readonly MediaSource[] = [];
   private requestedMode: PlaybackModeConfig = 'auto';
+  private lastAutoplay = false;
   private adapterMeta: AdapterStreamMetadata = {};
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
@@ -85,6 +91,8 @@ export class MediaPlaybackCore {
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1500;
     this.liveEdgeThresholdSeconds = options.liveEdgeThresholdSeconds ?? 6;
     this.minDvrWindowSeconds = options.minDvrWindowSeconds ?? 15;
+    this.mutedFallbackOnAutoplay =
+      options.mutedFallbackOnAutoplay ?? options.mediaKind === 'video';
     if (options.onEvent) {
       this.onEvent = options.onEvent;
     }
@@ -117,6 +125,9 @@ export class MediaPlaybackCore {
     if (options.minDvrWindowSeconds !== undefined) {
       this.minDvrWindowSeconds = Math.max(1, options.minDvrWindowSeconds);
     }
+    if (options.mutedFallbackOnAutoplay !== undefined) {
+      this.mutedFallbackOnAutoplay = options.mutedFallbackOnAutoplay;
+    }
     if (this.activeSource) {
       this.recomputeMetricsAndCapabilities();
     }
@@ -134,6 +145,17 @@ export class MediaPlaybackCore {
     this.detachElement();
     this.mediaEl = mediaEl;
 
+    const markPlaying = () => {
+      if (this.snapshotState().state === 'reconnecting' || this.isReconnecting) {
+        this.isReconnecting = false;
+        this.reconnectAttempt = 0;
+        this.emit('reconnected', { source: this.activeSource });
+      }
+      this.recomputeMetricsAndCapabilities();
+      this.transitionState('playing');
+      this.emit('play', { currentTime: this.snapshotState().currentTime });
+    };
+
     const listeners: Array<[string, EventListener]> = [
       ['loadstart', () => this.transitionState('loading')],
       [
@@ -150,7 +172,12 @@ export class MediaPlaybackCore {
         () => {
           this.recomputeMetricsAndCapabilities();
           const cur = this.snapshotState().state;
-          if (cur === 'loading' || cur === 'buffering' || cur === 'reconnecting' || this.isReconnecting) {
+          if (
+            cur === 'loading' ||
+            cur === 'buffering' ||
+            cur === 'reconnecting' ||
+            this.isReconnecting
+          ) {
             if (cur === 'reconnecting' || this.isReconnecting) {
               this.isReconnecting = false;
               this.reconnectAttempt = 0;
@@ -160,19 +187,8 @@ export class MediaPlaybackCore {
           }
         },
       ],
-      [
-        'playing',
-        () => {
-          if (this.snapshotState().state === 'reconnecting' || this.isReconnecting) {
-            this.isReconnecting = false;
-            this.reconnectAttempt = 0;
-            this.emit('reconnected', { source: this.activeSource });
-          }
-          this.recomputeMetricsAndCapabilities();
-          this.transitionState('playing');
-          this.emit('play', { currentTime: this.snapshotState().currentTime });
-        },
-      ],
+      ['play', markPlaying],
+      ['playing', markPlaying],
       [
         'pause',
         () => {
@@ -210,13 +226,14 @@ export class MediaPlaybackCore {
         },
       ],
       ['progress', () => this.recomputeMetricsAndCapabilities()],
-      [
-        'ratechange',
-        () => this.patchSnapshot({ playbackRate: mediaEl.playbackRate || 1 }),
-      ],
+      ['ratechange', () => this.patchSnapshot({ playbackRate: mediaEl.playbackRate || 1 })],
       [
         'volumechange',
-        () => this.patchSnapshot({ volume: mediaEl.volume, muted: mediaEl.muted }),
+        () => {
+          const cur = this.snapshotState();
+          if (cur.volume === mediaEl.volume && cur.muted === mediaEl.muted) return;
+          this.patchSnapshot({ volume: mediaEl.volume, muted: mediaEl.muted });
+        },
       ],
       [
         'error',
@@ -238,8 +255,26 @@ export class MediaPlaybackCore {
     };
   }
 
+  /**
+   * Loads a single media source. Equivalent to `loadSources(source ? [source] : [], options)`.
+   */
   async load(
     source: MediaSource | null,
+    options?: {
+      readonly mode?: PlaybackModeConfig;
+      readonly autoplay?: boolean;
+      readonly isReconnect?: boolean;
+    },
+  ): Promise<void> {
+    await this.loadSources(source ? [source] : [], options);
+  }
+
+  /**
+   * Loads an ordered list of candidate sources (e.g., WebRTC -> HLS, or Multi-DRM DASH -> Multi-DRM HLS),
+   * automatically falling back to the next candidate on attach failure unless `allowFallbackOnError === false`.
+   */
+  async loadSources(
+    sources: readonly MediaSource[],
     options?: {
       readonly mode?: PlaybackModeConfig;
       readonly autoplay?: boolean;
@@ -253,24 +288,31 @@ export class MediaPlaybackCore {
     if (options?.mode !== undefined) {
       this.requestedMode = options.mode;
     }
+    if (options?.autoplay !== undefined) {
+      this.lastAutoplay = options.autoplay;
+    }
+
+    const validSources = sources.filter((s) => Boolean(s?.src?.trim()));
+    this.candidateSources = validSources;
 
     if (this.activeAdapter && this.mediaEl) {
       this.activeAdapter.detach(this.mediaEl);
       this.activeAdapter = null;
     }
 
-    this.activeSource = source;
+    this.activeSource = validSources[0] ?? null;
     this.adapterMeta = {};
     if (!isReconnect) {
       this.reconnectAttempt = 0;
       this.isReconnecting = false;
     }
 
-    this.emit('sourcechange', { source });
+    this.emit('sourcechange', { source: this.activeSource, sources: validSources });
 
-    if (!source || !source.src.trim()) {
+    if (validSources.length === 0) {
       this.patchSnapshot({
         requestedMode: this.requestedMode,
+        detectedMode: this.requestedMode === 'auto' ? 'vod' : this.requestedMode,
         state: 'idle',
         capabilities: createIdleCapabilities(this.mediaKind),
         protocolLabel: '',
@@ -294,43 +336,78 @@ export class MediaPlaybackCore {
       return;
     }
 
-    const adapter = this.adapters.find((candidate) => candidate.canHandle(source, this.mediaEl!));
-    if (!adapter) {
-      this.handleRecoverableOrFatalError('No compatible playback adapter found for this source.', false);
-      return;
-    }
+    let lastError = 'No compatible playback adapter found for the provided sources.';
+    let lastRecoverable = this.snapshotState().detectedMode !== 'vod';
 
-    this.activeAdapter = adapter;
-    try {
-      await adapter.attach(this.mediaEl, source, {
-        onMetadata: (meta) => {
-          if (seq !== this.loadSequence) return;
-          this.adapterMeta = { ...this.adapterMeta, ...meta };
-          this.recomputeMetricsAndCapabilities();
-        },
-        onBuffering: (buffering) => {
-          if (seq !== this.loadSequence) return;
-          if (buffering) {
-            this.transitionState('buffering');
-            this.emit('buffering', { buffering: true });
-          }
-        },
-        onError: (message, recoverable) => {
-          if (seq !== this.loadSequence) return;
-          this.handleRecoverableOrFatalError(message, recoverable);
-        },
-      });
+    for (const candidate of validSources) {
       if (seq !== this.loadSequence) return;
-      this.recomputeMetricsAndCapabilities();
+      this.activeSource = candidate;
+      this.adapterMeta = {};
 
-      if (options?.autoplay) {
-        await this.play();
+      const adapter = this.adapters.find((a) => a.canHandle(candidate, this.mediaEl!));
+      if (!adapter) {
+        if (candidate.allowFallbackOnError === false) {
+          lastRecoverable = false;
+          break;
+        }
+        continue;
       }
-    } catch (err) {
-      if (seq !== this.loadSequence) return;
-      const msg = err instanceof Error ? err.message : 'Failed to initialize media source.';
-      this.handleRecoverableOrFatalError(msg, this.snapshotState().detectedMode !== 'vod');
+
+      this.activeAdapter = adapter;
+      try {
+        await adapter.attach(this.mediaEl, candidate, {
+          onMetadata: (meta) => {
+            if (seq !== this.loadSequence) return;
+            this.adapterMeta = { ...this.adapterMeta, ...meta };
+            this.recomputeMetricsAndCapabilities();
+          },
+          onBuffering: (buffering) => {
+            if (seq !== this.loadSequence) return;
+            if (buffering) {
+              this.transitionState('buffering');
+              this.emit('buffering', { buffering: true });
+            }
+          },
+          onError: (message, recoverable) => {
+            if (seq !== this.loadSequence) return;
+            this.handleRecoverableOrFatalError(message, recoverable);
+          },
+        });
+        if (seq !== this.loadSequence) return;
+        this.recomputeMetricsAndCapabilities();
+
+        if (options?.autoplay) {
+          await this.play({ allowMutedFallback: this.mutedFallbackOnAutoplay });
+        }
+        return;
+      } catch (err) {
+        if (seq !== this.loadSequence) return;
+        adapter.detach(this.mediaEl);
+        if (this.activeAdapter === adapter) {
+          this.activeAdapter = null;
+        }
+        lastError = err instanceof Error ? err.message : 'Failed to initialize media source.';
+        if (candidate.allowFallbackOnError === false) {
+          lastRecoverable = false;
+          break;
+        }
+      }
     }
+
+    if (seq !== this.loadSequence) return;
+    this.emit('streamdrop', { sources: validSources, reason: lastError });
+    this.handleRecoverableOrFatalError(lastError, lastRecoverable);
+  }
+
+  /**
+   * Reloads the current candidate sources from scratch.
+   */
+  async reload(): Promise<void> {
+    if (this.candidateSources.length === 0) return;
+    await this.loadSources(this.candidateSources, {
+      mode: this.requestedMode,
+      autoplay: this.lastAutoplay,
+    });
   }
 
   setMode(mode: PlaybackModeConfig): void {
@@ -338,18 +415,31 @@ export class MediaPlaybackCore {
     this.recomputeMetricsAndCapabilities();
   }
 
-  async play(): Promise<boolean> {
+  async play(options?: { readonly allowMutedFallback?: boolean }): Promise<boolean> {
     const mediaEl = this.mediaEl;
     if (!mediaEl || !this.snapshotState().capabilities.canPlay) return false;
-    try {
-      const res: unknown = mediaEl.play();
-      if (res && typeof (res as Promise<unknown>).then === 'function') {
-        await (res as Promise<unknown>);
+    const attempt = async (): Promise<boolean> => {
+      try {
+        const res: unknown = mediaEl.play();
+        if (res && typeof (res as Promise<unknown>).then === 'function') {
+          await (res as Promise<unknown>);
+        }
+        return !mediaEl.paused;
+      } catch {
+        return false;
       }
-      return !mediaEl.paused;
-    } catch {
-      return false;
+    };
+
+    const started = await attempt();
+    if (started) return true;
+
+    if (options?.allowMutedFallback && !mediaEl.muted) {
+      mediaEl.muted = true;
+      this.patchSnapshot({ muted: true });
+      this.emit('automuted', { reason: 'autoplay-policy' });
+      return attempt();
     }
+    return false;
   }
 
   pause(): void {
@@ -381,7 +471,10 @@ export class MediaPlaybackCore {
     const snap = this.snapshotState();
     if (!mediaEl || !snap.capabilities.canSeek) return;
     const min = snap.seekableStartSeconds;
-    const max = snap.seekableEndSeconds > min ? snap.seekableEndSeconds : snap.durationSeconds ?? targetSeconds;
+    const max =
+      snap.seekableEndSeconds > min
+        ? snap.seekableEndSeconds
+        : (snap.durationSeconds ?? targetSeconds);
     const clamped = Math.min(max, Math.max(min, targetSeconds));
     mediaEl.currentTime = clamped;
     this.recomputeMetricsAndCapabilities();
@@ -496,21 +589,29 @@ export class MediaPlaybackCore {
       capabilities.hasDuration && Number.isFinite(rawDuration) && rawDuration > 0
         ? rawDuration
         : null;
-    const dvrSpan =
-      capabilities.hasDvrWindow
-        ? Math.max(seekableEnd - seekableStart, this.adapterMeta.dvrWindowSeconds ?? this.activeSource?.dvrWindowSeconds ?? 0)
-        : 0;
+    const dvrSpan = capabilities.hasDvrWindow
+      ? Math.max(
+          seekableEnd - seekableStart,
+          this.adapterMeta.dvrWindowSeconds ?? this.activeSource?.dvrWindowSeconds ?? 0,
+        )
+      : 0;
     const liveEdgeRef =
       this.adapterMeta.liveSyncPositionSeconds ??
       (seekableEnd > 0 ? seekableEnd : currentTimeSeconds);
     const liveEdgeOffsetSeconds =
-      detectedMode === 'live-dvr' ? Math.max(0, liveEdgeRef - currentTimeSeconds) : detectedMode === 'live' ? 0 : null;
+      detectedMode === 'live-dvr'
+        ? Math.max(0, liveEdgeRef - currentTimeSeconds)
+        : detectedMode === 'live'
+          ? 0
+          : null;
     const isAtLiveEdge =
       detectedMode === 'live'
         ? true
         : detectedMode === 'live-dvr'
           ? (liveEdgeOffsetSeconds ?? 0) <= this.liveEdgeThresholdSeconds
           : false;
+
+    const nextProtocolLabel = this.adapterMeta.protocolLabel ?? prev.protocolLabel;
 
     this.patchSnapshot({
       requestedMode: this.requestedMode,
@@ -527,10 +628,13 @@ export class MediaPlaybackCore {
       liveEdgeOffset:
         liveEdgeOffsetSeconds !== null ? secondsToTemporalDuration(liveEdgeOffsetSeconds) : null,
       isAtLiveEdge,
-      protocolLabel: this.adapterMeta.protocolLabel ?? prev.protocolLabel,
+      protocolLabel: nextProtocolLabel,
       qualities: this.adapterMeta.qualities ?? prev.qualities,
     });
 
+    if (prev.protocolLabel !== nextProtocolLabel && nextProtocolLabel) {
+      this.emit('protocolchange', { protocolLabel: nextProtocolLabel });
+    }
     if (prev.detectedMode !== detectedMode) {
       this.emit('modechange', { previous: prev.detectedMode, current: detectedMode });
     }
@@ -545,7 +649,11 @@ export class MediaPlaybackCore {
   private handleRecoverableOrFatalError(message: string, recoverable: boolean): void {
     this.emit('error', { message, recoverable });
 
-    if (recoverable && this.activeSource && this.reconnectAttempt < this.maxReconnectAttempts) {
+    if (
+      recoverable &&
+      this.candidateSources.length > 0 &&
+      this.reconnectAttempt < this.maxReconnectAttempts
+    ) {
       this.isReconnecting = true;
       this.reconnectAttempt += 1;
       const delayMs = this.reconnectBaseDelayMs * Math.pow(2, this.reconnectAttempt - 1);
@@ -556,8 +664,8 @@ export class MediaPlaybackCore {
       this.clearReconnectTimer();
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
-        if (this.activeSource) {
-          void this.load(this.activeSource, {
+        if (this.candidateSources.length > 0) {
+          void this.loadSources(this.candidateSources, {
             mode: this.requestedMode,
             autoplay: true,
             isReconnect: true,
@@ -570,6 +678,9 @@ export class MediaPlaybackCore {
     this.isReconnecting = false;
     this.patchSnapshot({ errorMessage: message });
     this.transitionState('error');
+    if (recoverable) {
+      this.emit('streamdrop', { sources: this.candidateSources, reason: message });
+    }
   }
 
   private transitionState(next: PlaybackState): void {

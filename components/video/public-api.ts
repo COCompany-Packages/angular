@@ -18,6 +18,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { CoBadge, CoIcon } from '@co-company/angular/components/ui';
 import {
   MediaPlaybackCore,
+  type CoPlayerLabels,
   type MediaLiveOptions,
   type MediaPlaybackEvent,
   type MediaProtocolAdapter,
@@ -32,6 +33,8 @@ import { formatDuration } from '@co-company/utils';
 /**
  * Intelligent standalone Video Player component supporting VOD, LIVE, and LIVE-DVR.
  * Controls adapt dynamically based on `PlaybackMode`, `PlaybackState`, and `PlaybackCapabilities`.
+ * Supports optional overlay/action content projection slots, multi-source fallback,
+ * standard HTML5 protection attributes, and customizable i18n labels.
  */
 @Component({
   selector: 'co-video-player',
@@ -41,17 +44,22 @@ import { formatDuration } from '@co-company/utils';
     <section
       #stageEl
       class="co-video-player"
+      [class.co-video-player--full]="fullViewport()"
       [attr.aria-label]="title() || 'Video player'"
     >
       <div class="co-video-stage">
         <video
           #videoEl
           class="co-video-element"
+          [class.is-blurred]="blurred()"
           playsinline
           preload="metadata"
-          [poster]="posterUrl() || source()?.posterUrl || ''"
+          [disablePictureInPicture]="disablePictureInPicture()"
+          [attr.disableRemotePlayback]="disableRemotePlayback() ? '' : null"
+          [attr.controlsList]="controlsList()"
+          [poster]="posterUrl() || activeSource()?.posterUrl || ''"
         >
-          @for (track of source()?.subtitles ?? []; track track.id) {
+          @for (track of activeSource()?.subtitles ?? []; track track.id) {
             <track
               kind="subtitles"
               [src]="track.src || ''"
@@ -62,10 +70,12 @@ import { formatDuration } from '@co-company/utils';
           }
         </video>
 
+        <ng-content select="[coPlayerOverlay]" />
+
         <div class="co-video-overlay-top">
           <div class="co-video-meta">
-            @if (title() || source()?.title) {
-              <strong class="co-video-title">{{ title() || source()?.title }}</strong>
+            @if (title() || activeSource()?.title) {
+              <strong class="co-video-title">{{ title() || activeSource()?.title }}</strong>
             }
             @if (snap().protocolLabel) {
               <span class="co-video-proto">{{ snap().protocolLabel }}</span>
@@ -74,15 +84,20 @@ import { formatDuration } from '@co-company/utils';
 
           <div class="co-video-status">
             @if (snap().state === 'reconnecting') {
-              <co-badge text="RECONNECTING" variant="warning" [pulse]="true" />
+              <co-badge [text]="labels().reconnecting || 'RECONNECTING'" variant="warning" [pulse]="true" />
             } @else if (snap().state === 'buffering' || snap().state === 'loading') {
-              <co-badge text="BUFFERING" variant="info" />
+              <co-badge [text]="labels().buffering || 'BUFFERING'" variant="info" />
             } @else if (snap().detectedMode === 'live') {
-              <co-badge text="LIVE" variant="live" />
+              <co-badge [text]="labels().live || 'LIVE'" variant="live" data-testid="player-live-badge" />
             } @else if (snap().detectedMode === 'live-dvr') {
               <co-badge
-                [text]="snap().isAtLiveEdge ? 'LIVE DVR' : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)"
+                [text]="
+                  snap().isAtLiveEdge
+                    ? labels().liveDvr || 'LIVE DVR'
+                    : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
+                "
                 [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
+                data-testid="player-live-badge"
               />
             }
           </div>
@@ -97,143 +112,198 @@ import { formatDuration } from '@co-company/utils';
       </div>
 
       @if (showControls()) {
-      <div class="co-video-controls-bar">
-        @if (snap().capabilities.hasTimeline) {
-          <div class="co-video-timeline">
-            <span class="co-time-label">{{ currentTimeLabel() }}</span>
-            <input
-              type="range"
-              class="co-range"
-              aria-label="Video playback position"
-              [min]="snap().seekableStartSeconds"
-              [max]="timelineMax()"
-              [value]="snap().currentTimeSeconds"
-              [disabled]="!snap().capabilities.canSeek"
-              (input)="onSeekInput($event)"
-            />
-            @if (snap().capabilities.hasDuration && snap().durationSeconds !== null) {
-              <span class="co-time-label">{{ formatTime(snap().durationSeconds!) }}</span>
-            } @else if (snap().capabilities.hasDvrWindow) {
-              <span class="co-time-label">LIVE</span>
-            }
-          </div>
-        }
-
-        <div class="co-controls-row">
-          <div class="co-controls-group">
-            @if (snap().capabilities.canSeek) {
-              <button mat-icon-button type="button" aria-label="Rewind 10 seconds" (click)="core.seekBy(-10)">
-                <co-icon icon="replay_10" />
-              </button>
-            }
-
-            @if (snap().state === 'playing') {
-              @if (snap().capabilities.canPause) {
-                <button mat-icon-button type="button" aria-label="Pause" (click)="core.pause()">
-                  <co-icon icon="pause" />
-                </button>
-              }
-            } @else {
-              <button
-                mat-icon-button
-                type="button"
-                aria-label="Play"
-                [disabled]="!snap().capabilities.canPlay"
-                (click)="core.play()"
-              >
-                <co-icon icon="play_arrow" />
-              </button>
-            }
-
-            @if (snap().capabilities.canStop && snap().state !== 'idle') {
-              <button mat-icon-button type="button" aria-label="Stop" (click)="core.stop()">
-                <co-icon icon="stop" />
-              </button>
-            }
-
-            @if (snap().capabilities.canSeek) {
-              <button mat-icon-button type="button" aria-label="Forward 10 seconds" (click)="core.seekBy(10)">
-                <co-icon icon="forward_10" />
-              </button>
-            }
-
-            @if (snap().capabilities.canGoLive && !snap().isAtLiveEdge) {
-              <button mat-stroked-button type="button" class="co-go-live-btn" (click)="core.goLive()">
-                Go Live
-              </button>
-            }
-          </div>
-
-          <div class="co-controls-group">
-            @if (snap().capabilities.hasVolumeControl) {
-              <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="snap().muted ? 'Unmute' : 'Mute'"
-                (click)="toggleMute()"
-              >
-                <co-icon [icon]="snap().muted || snap().volume === 0 ? 'volume_off' : 'volume_up'" />
-              </button>
+        <div class="co-video-controls-bar">
+          @if (snap().capabilities.hasTimeline) {
+            <div class="co-video-timeline">
+              <span class="co-time-label">{{ currentTimeLabel() }}</span>
               <input
                 type="range"
-                class="co-volume-range"
-                aria-label="Volume"
-                min="0"
-                max="1"
-                step="0.05"
-                [value]="snap().muted ? 0 : snap().volume"
-                (input)="onVolumeInput($event)"
+                class="co-range"
+                [attr.aria-label]="labels().position || 'Video playback position'"
+                [min]="snap().seekableStartSeconds"
+                [max]="timelineMax()"
+                [value]="snap().currentTimeSeconds"
+                [disabled]="!snap().capabilities.canSeek"
+                (input)="onSeekInput($event)"
               />
-            }
+              @if (snap().capabilities.hasDuration && snap().durationSeconds !== null) {
+                <span class="co-time-label">{{ formatTime(snap().durationSeconds!) }}</span>
+              } @else if (snap().capabilities.hasDvrWindow) {
+                <span class="co-time-label">{{ labels().live || 'LIVE' }}</span>
+              }
+            </div>
+          }
 
-            @if (snap().capabilities.canChangePlaybackRate) {
-              <button mat-button type="button" aria-label="Playback speed" (click)="cyclePlaybackRate()">
-                {{ snap().playbackRate }}x
-              </button>
-            }
+          <div class="co-controls-row">
+            <div class="co-controls-group">
+              @if (snap().capabilities.canSeek) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="labels().rewind || 'Rewind 10 seconds'"
+                  (click)="core.seekBy(-10)"
+                >
+                  <co-icon icon="replay_10" />
+                </button>
+              }
 
-            @if (snap().capabilities.hasSubtitles) {
-              <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="subtitlesEnabled() ? 'Disable subtitles' : 'Enable subtitles'"
-                (click)="toggleSubtitles()"
-              >
-                <co-icon [icon]="subtitlesEnabled() ? 'closed_caption' : 'subtitles'" />
-              </button>
-            }
-
-            @if (snap().capabilities.hasQualitySelection) {
-              <button mat-icon-button type="button" [matMenuTriggerFor]="qualityMenu" aria-label="Video quality">
-                <co-icon icon="tune" />
-              </button>
-              <mat-menu #qualityMenu="matMenu">
-                @for (q of snap().qualities; track q.id) {
-                  <button mat-menu-item type="button" (click)="core.setQuality(q.id)">
-                    {{ q.label }}
+              @if (snap().state === 'playing') {
+                @if (snap().capabilities.canPause) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="labels().pause || 'Pause'"
+                    (click)="core.pause()"
+                  >
+                    <co-icon icon="pause" />
+                  </button>
+                } @else if (showDisabledPause()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [disabled]="true"
+                    [attr.aria-label]="labels().pauseDisabled || 'Pause disabled during live playback'"
+                  >
+                    <co-icon icon="pause" />
                   </button>
                 }
-              </mat-menu>
-            }
+              } @else {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="labels().play || 'Play'"
+                  [disabled]="!snap().capabilities.canPlay"
+                  (click)="core.play()"
+                >
+                  <co-icon icon="play_arrow" />
+                </button>
+              }
 
-            @if (snap().capabilities.hasFullscreen) {
-              <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="isFullscreen() ? 'Exit fullscreen' : 'Enter fullscreen'"
-                (click)="toggleFullscreen()"
-              >
-                <co-icon [icon]="isFullscreen() ? 'fullscreen_exit' : 'fullscreen'" />
-              </button>
-            }
+              @if (snap().capabilities.canStop && snap().state !== 'idle') {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="labels().stop || 'Stop'"
+                  (click)="core.stop()"
+                >
+                  <co-icon icon="stop" />
+                </button>
+              }
+
+              @if (snap().capabilities.canSeek) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="labels().forward || 'Forward 10 seconds'"
+                  (click)="core.seekBy(10)"
+                >
+                  <co-icon icon="forward_10" />
+                </button>
+              }
+
+              @if (snap().capabilities.canGoLive && !snap().isAtLiveEdge) {
+                <button mat-stroked-button type="button" class="co-go-live-btn" (click)="core.goLive()">
+                  {{ labels().goLive || 'Go Live' }}
+                </button>
+              }
+            </div>
+
+            <div class="co-controls-group">
+              @if (snap().capabilities.hasVolumeControl) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="
+                    snap().muted ? labels().unmute || 'Unmute' : labels().mute || 'Mute'
+                  "
+                  (click)="toggleMute()"
+                >
+                  <co-icon [icon]="snap().muted || snap().volume === 0 ? 'volume_off' : 'volume_up'" />
+                </button>
+                <input
+                  type="range"
+                  class="co-volume-range"
+                  [attr.aria-label]="labels().volume || 'Volume'"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  [value]="snap().muted ? 0 : snap().volume"
+                  (input)="onVolumeInput($event)"
+                />
+              }
+
+              @if (snap().capabilities.canChangePlaybackRate) {
+                <button
+                  mat-button
+                  type="button"
+                  [attr.aria-label]="labels().playbackSpeed || 'Playback speed'"
+                  (click)="cyclePlaybackRate()"
+                >
+                  {{ snap().playbackRate }}x
+                </button>
+              }
+
+              @if (snap().capabilities.hasSubtitles) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="
+                    subtitlesEnabled()
+                      ? labels().subtitlesDisable || 'Disable subtitles'
+                      : labels().subtitlesEnable || 'Enable subtitles'
+                  "
+                  (click)="toggleSubtitles()"
+                >
+                  <co-icon [icon]="subtitlesEnabled() ? 'closed_caption' : 'subtitles'" />
+                </button>
+              }
+
+              @if (snap().capabilities.hasQualitySelection) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matMenuTriggerFor]="qualityMenu"
+                  [attr.aria-label]="labels().quality || 'Video quality'"
+                >
+                  <co-icon icon="tune" />
+                </button>
+                <mat-menu #qualityMenu="matMenu">
+                  @for (q of snap().qualities; track q.id) {
+                    <button mat-menu-item type="button" (click)="core.setQuality(q.id)">
+                      {{ q.label }}
+                    </button>
+                  }
+                </mat-menu>
+              }
+
+              <ng-content select="[coPlayerActions]" />
+
+              @if (snap().capabilities.hasFullscreen) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="
+                    isFullscreen()
+                      ? labels().fullscreenExit || 'Exit fullscreen'
+                      : labels().fullscreenEnter || 'Enter fullscreen'
+                  "
+                  (click)="toggleFullscreen()"
+                >
+                  <co-icon [icon]="isFullscreen() ? 'fullscreen_exit' : 'fullscreen'" />
+                </button>
+              }
+            </div>
           </div>
         </div>
-      </div>
       }
     </section>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+      }
       .co-video-player {
         display: flex;
         flex-direction: column;
@@ -243,6 +313,17 @@ import { formatDuration } from '@co-company/utils';
         border-radius: var(--co-player-radius, var(--co-radius-md, 8px));
         overflow: hidden;
       }
+      .co-video-player--full {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+      }
+      .co-video-player--full .co-video-stage {
+        flex: 1;
+        aspect-ratio: auto;
+        min-height: 0;
+      }
       .co-video-stage {
         position: relative;
         aspect-ratio: 16 / 9;
@@ -250,11 +331,16 @@ import { formatDuration } from '@co-company/utils';
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
       }
       .co-video-element {
         width: 100%;
         height: 100%;
         object-fit: contain;
+        transition: filter 180ms ease;
+      }
+      .co-video-element.is-blurred {
+        filter: blur(22px) brightness(0.45);
       }
       .co-video-overlay-top {
         position: absolute;
@@ -274,8 +360,13 @@ import { formatDuration } from '@co-company/utils';
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
       }
-      .co-video-title { font-size: 0.9rem; }
-      .co-video-proto { font-size: 0.725rem; opacity: 0.85; }
+      .co-video-title {
+        font-size: 0.9rem;
+      }
+      .co-video-proto {
+        font-size: 0.725rem;
+        opacity: 0.85;
+      }
       .co-video-error-banner {
         position: absolute;
         inset: auto 1rem 1rem 1rem;
@@ -340,13 +431,22 @@ export class CoVideoPlayerComponent {
   private readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('videoEl');
 
   readonly source = input<MediaSource | null>(null);
+  readonly sources = input<readonly MediaSource[] | null>(null);
   readonly mode = input<PlaybackModeConfig>('auto');
   readonly title = input<string>('');
   readonly posterUrl = input<string>('');
   readonly autoplay = input<boolean>(false);
   readonly showControls = input<boolean>(true);
+  readonly fullViewport = input<boolean>(false);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
+  readonly disablePictureInPicture = input<boolean>(false);
+  readonly disableRemotePlayback = input<boolean>(false);
+  readonly controlsList = input<string | null>(null);
+  readonly blurred = input<boolean>(false);
+  readonly showDisabledPause = input<boolean>(false);
+  readonly reconnectKey = input<number>(0);
+  readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
   readonly playbackRates = input<readonly number[]>([0.75, 1, 1.25, 1.5, 2]);
@@ -356,11 +456,26 @@ export class CoVideoPlayerComponent {
   readonly modeChange = output<PlaybackMode>();
   readonly capabilitiesChange = output<PlaybackCapabilities>();
   readonly playbackError = output<string>();
+  readonly protocolChange = output<string>();
+  readonly streamDropped = output<void>();
+  readonly autoMuted = output<void>();
+  readonly playingChange = output<boolean>();
 
   readonly core: MediaPlaybackCore;
   protected readonly snap = computed(() => this.core.snapshot());
   protected readonly isFullscreen = signal<boolean>(false);
   protected readonly subtitlesEnabled = signal<boolean>(false);
+
+  protected readonly resolvedSources = computed<readonly MediaSource[]>(() => {
+    const list = this.sources();
+    if (list && list.length > 0) return list;
+    const single = this.source();
+    return single ? [single] : [];
+  });
+
+  protected readonly activeSource = computed<MediaSource | null>(
+    () => this.resolvedSources()[0] ?? null,
+  );
 
   protected readonly timelineMax = computed(() => {
     const s = this.snap();
@@ -372,7 +487,9 @@ export class CoVideoPlayerComponent {
   protected readonly currentTimeLabel = computed(() => {
     const s = this.snap();
     if (s.detectedMode === 'live-dvr') {
-      return s.isAtLiveEdge ? 'LIVE' : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
+      return s.isAtLiveEdge
+        ? this.labels().live || 'LIVE'
+        : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
     }
     return formatDuration(s.currentTimeSeconds);
   });
@@ -383,7 +500,12 @@ export class CoVideoPlayerComponent {
       onEvent: (event) => {
         this.mediaEvent.emit(event);
         if (event.type === 'statechange') {
-          this.stateChange.emit((event.payload as { current: PlaybackState }).current);
+          const next = (event.payload as { current: PlaybackState }).current;
+          this.stateChange.emit(next);
+          if (next === 'playing') this.playingChange.emit(true);
+          else if (next === 'paused' || next === 'ended' || next === 'idle' || next === 'error') {
+            this.playingChange.emit(false);
+          }
         } else if (event.type === 'modechange') {
           this.modeChange.emit((event.payload as { current: PlaybackMode }).current);
         } else if (event.type === 'capabilitieschange') {
@@ -392,6 +514,12 @@ export class CoVideoPlayerComponent {
           );
         } else if (event.type === 'error') {
           this.playbackError.emit((event.payload as { message: string }).message);
+        } else if (event.type === 'protocolchange') {
+          this.protocolChange.emit((event.payload as { protocolLabel: string }).protocolLabel);
+        } else if (event.type === 'streamdrop') {
+          this.streamDropped.emit();
+        } else if (event.type === 'automuted') {
+          this.autoMuted.emit();
         }
       },
     });
@@ -422,17 +550,34 @@ export class CoVideoPlayerComponent {
 
     effect(() => {
       const el = this.videoEl()?.nativeElement;
-      const src = this.source();
+      const isBlurred = this.blurred();
+      const isMuted = this.snap().muted;
+      if (!el) return;
+      const targetMuted = isMuted || isBlurred;
+      if (el.muted !== targetMuted) {
+        el.muted = targetMuted;
+      }
+    });
+
+    effect(() => {
+      const el = this.videoEl()?.nativeElement;
+      const list = this.resolvedSources();
       const modeCfg = this.mode();
       const shouldAutoplay = this.autoplay();
       const customAdapters = this.adapters();
+      this.reconnectKey();
       if (!this.isBrowser || !el) return;
       untracked(() => {
         this.core.setAdapters(customAdapters);
         this.core.attachElement(el);
-        void this.core.load(src, { mode: modeCfg, autoplay: shouldAutoplay });
+        void this.core.loadSources(list, { mode: modeCfg, autoplay: shouldAutoplay });
       });
     });
+  }
+
+  /** Exposes the underlying `<video>` element for host integrations (e.g. PiP / focus guards). */
+  getMediaElement(): HTMLVideoElement | null {
+    return this.videoEl()?.nativeElement ?? null;
   }
 
   protected formatTime(seconds: number): string {
