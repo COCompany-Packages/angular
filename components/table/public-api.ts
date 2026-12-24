@@ -164,14 +164,102 @@ function isComponentColumn<T>(
   `,
   styles: [
     `
-      .co-table-wrapper { background: var(--co-surface-layer-1, #ffffff); border: 1px solid var(--co-border-subtle, #e2e6ea); border-radius: var(--co-radius-md, 8px); overflow: hidden; }
-      .co-table-scroll { overflow: auto; }
-      table { width: 100%; }
-      .co-select-col { width: 48px; }
-      .co-actions-col { width: 56px; text-align: right; }
-      .co-row-clickable { cursor: pointer; }
-      .co-row-clickable:hover { background: var(--co-surface-layer-2, #f1f3f5); }
-      .co-no-data { padding: var(--co-space-5, 1.5rem); text-align: center; color: var(--co-text-helper, #6b7280); }
+      :host {
+        display: block;
+        width: 100%;
+      }
+      .co-table-wrapper {
+        width: 100%;
+        box-sizing: border-box;
+        padding: var(--co-space-3, 0.75rem) var(--co-space-4, 1rem) var(--co-space-2, 0.5rem);
+        background: var(--co-surface-layer-1, #ffffff);
+        border: 1px solid var(--co-border-subtle, #deded9);
+        border-radius: var(--co-radius-lg, 10px);
+        overflow: hidden;
+        --mat-table-background-color: transparent;
+        --mat-table-row-item-outline-width: 0px;
+        --mat-table-row-item-outline-color: transparent;
+        --mat-paginator-container-background-color: transparent;
+      }
+      .co-table-scroll {
+        overflow-x: auto;
+        overflow-y: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        background: transparent;
+      }
+      tr.mat-mdc-header-row {
+        height: 44px;
+        background: var(--co-table-header-bg, var(--co-surface-layer-2, #1b1b19));
+      }
+      th.mat-mdc-header-cell {
+        vertical-align: middle;
+        border-bottom: 0;
+        background: var(--co-table-header-bg, var(--co-surface-layer-2, #1b1b19));
+        color: var(--co-text-secondary, #ccccc7);
+        font-size: 0.82rem;
+        font-weight: 500;
+        padding: 0 14px;
+      }
+      th.mat-mdc-header-cell:first-child {
+        border-top-left-radius: var(--co-radius-md, 6px);
+        border-bottom-left-radius: var(--co-radius-md, 6px);
+      }
+      th.mat-mdc-header-cell:last-child {
+        border-top-right-radius: var(--co-radius-md, 6px);
+        border-bottom-right-radius: var(--co-radius-md, 6px);
+      }
+      tr.mat-mdc-row {
+        height: 54px;
+        transition: background-color 140ms ease;
+      }
+      td.mat-mdc-cell {
+        vertical-align: middle;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--co-table-divider, rgba(128, 128, 128, 0.14));
+      }
+      tr.mat-mdc-row:last-child td.mat-mdc-cell {
+        border-bottom: 0;
+      }
+      .co-select-col {
+        width: 48px;
+      }
+      .co-actions-col {
+        width: 56px;
+        text-align: center;
+      }
+      .co-actions-col button[mat-icon-button] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+      }
+      .co-row-clickable {
+        cursor: pointer;
+      }
+      .co-row-clickable:hover td.mat-mdc-cell {
+        background: var(--co-table-row-hover, rgba(128, 128, 128, 0.06));
+      }
+      .co-row-clickable:hover td.mat-mdc-cell:first-child {
+        border-top-left-radius: var(--co-radius-sm, 4px);
+        border-bottom-left-radius: var(--co-radius-sm, 4px);
+      }
+      .co-row-clickable:hover td.mat-mdc-cell:last-child {
+        border-top-right-radius: var(--co-radius-sm, 4px);
+        border-bottom-right-radius: var(--co-radius-sm, 4px);
+      }
+      .co-no-data {
+        padding: var(--co-space-5, 1.5rem);
+        text-align: center;
+        color: var(--co-text-helper, #6b7280);
+      }
+      mat-paginator {
+        margin-top: var(--co-space-1, 0.25rem);
+        border-top: 1px solid var(--co-table-divider, rgba(128, 128, 128, 0.14));
+      }
     `,
   ],
 })
@@ -286,13 +374,27 @@ export interface DataButtonTable<T> {
     <button
       mat-stroked-button
       type="button"
+      class="co-table-action-btn"
       [disabled]="data().disabled ?? false"
       (click)="$event.stopPropagation(); data().onClick(data().element)"
     >
-      @if (data().icon) { <co-icon [icon]="data().icon!" size="1rem" /> }
-      @if (data().label) { <span>{{ data().label }}</span> }
+      <span class="co-btn-inner">
+        @if (data().icon) { <co-icon [icon]="data().icon!" size="1.05rem" /> }
+        @if (data().label) { <span>{{ data().label }}</span> }
+      </span>
     </button>
   `,
+  styles: [
+    `
+      .co-btn-inner {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        line-height: 1.25;
+      }
+    `,
+  ],
 })
 export class CoButtonTable<T = unknown> {
   readonly data = input.required<DataButtonTable<T>>();
@@ -369,7 +471,7 @@ export class CoConditionalTableCell<T = unknown> {
       }
     </div>
   `,
-  styles: [`.co-parallel { display: inline-flex; align-items: center; gap: var(--co-space-2, 0.5rem); }`],
+  styles: [`.co-parallel { display: inline-flex; align-items: center; gap: var(--co-space-2, 0.5rem); line-height: 1.35; vertical-align: middle; }`],
 })
 export class CoParallelCell<T = unknown> {
   readonly label = input<string>('');
@@ -467,7 +569,12 @@ export interface FilterTableEvent<T = Record<string, unknown>> {
       <button mat-flat-button type="button" (click)="apply()">Apply</button>
     </mat-dialog-actions>
   `,
-  styles: [`.co-filter-grid { display: flex; flex-direction: column; gap: var(--co-space-3, 0.75rem); padding-top: var(--co-space-3, 0.75rem); min-width: min(420px, 82vw); }`],
+  styles: [
+    `
+      .co-filter-grid { display: flex; flex-direction: column; gap: var(--co-space-3, 0.75rem); padding-top: var(--co-space-3, 0.75rem); min-width: min(440px, 86vw); }
+      mat-dialog-actions { gap: var(--co-space-2, 0.5rem); }
+    `,
+  ],
 })
 export class CoModalFilter {
   readonly dialogRef = inject(MatDialogRef<CoModalFilter, FilterTableEvent | undefined>);
@@ -504,10 +611,23 @@ export class CoModalFilter {
   imports: [MatButtonModule, CoIcon],
   template: `
     <button mat-stroked-button type="button" (click)="open()">
-      <co-icon icon="filter_list" size="1.1rem" />
-      <span>{{ label() }}</span>
+      <span class="co-btn-inner">
+        <co-icon icon="filter_list" size="1.1rem" />
+        <span>{{ label() }}</span>
+      </span>
     </button>
   `,
+  styles: [
+    `
+      .co-btn-inner {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        line-height: 1.25;
+      }
+    `,
+  ],
 })
 export class CoFilterTable<T = Record<string, unknown>> {
   private readonly dialog = inject(MatDialog);

@@ -1,15 +1,18 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, signal, viewChild } from '@angular/core';
 import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
 
 /**
  * Shared accessible container frame for all `@co-company/angular/components/charts` components.
- * Handles header, legend, active tooltip live readout, and loading/empty/error states with
- * runtime CSS custom properties for light and dark themes.
+ * Handles header, legend, smart floating pointer-tip tooltip (auto right/left flip),
+ * and loading/empty/error states with runtime CSS custom properties for light and dark themes.
  */
 @Component({
   selector: 'co-chart-frame',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[attr.title]': 'null',
+  },
   template: `
     <figure
       class="co-chart-card"
@@ -55,18 +58,31 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
           <span>{{ emptyMessage() }}</span>
         </div>
       } @else {
-        <div class="co-chart-canvas">
+        <div
+          #canvasEl
+          class="co-chart-canvas"
+          (pointermove)="onCanvasPointerMove($event)"
+          (mousemove)="onCanvasPointerMove($event)"
+          (focusin)="onCanvasFocusIn($event)"
+        >
           <ng-content />
-        </div>
 
-        @if (tooltipEnabled() && activeTooltip(); as tip) {
-          <div class="co-chart-tooltip" role="status" aria-live="polite">
-            <span class="co-chart-swatch" [style.background]="tip.color" aria-hidden="true"></span>
-            <strong>{{ tip.seriesName }}</strong>
-            <span>{{ tip.label }}:</span>
-            <span class="co-chart-tooltip-val">{{ tip.value }}</span>
-          </div>
-        }
+          @if (tooltipEnabled() && activeTooltip(); as tip) {
+            <div
+              class="co-chart-tooltip"
+              [class.co-chart-tooltip--left]="tooltipFlipLeft()"
+              [style.left.px]="tooltipX()"
+              [style.top.px]="tooltipY()"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="co-chart-swatch" [style.background]="tip.color" aria-hidden="true"></span>
+              <strong class="co-chart-tooltip-series">{{ tip.seriesName }}</strong>
+              <span class="co-chart-tooltip-label">{{ tip.label }}:</span>
+              <span class="co-chart-tooltip-val">{{ tip.value }}</span>
+            </div>
+          }
+        </div>
       }
 
       @if (!loading() && !error() && !empty() && showLegend() && legendPosition() === 'bottom' && legend().length > 0) {
@@ -85,9 +101,13 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
     `
       :host {
         display: block;
+        width: 100%;
+        height: 100%;
       }
 
       .co-chart-card {
+        box-sizing: border-box;
+        height: 100%;
         margin: 0;
         padding: var(--co-space-4, 1rem);
         background: var(--co-surface-layer-1, #ffffff);
@@ -126,6 +146,7 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
         padding: 0;
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--co-space-3, 0.75rem);
         font-size: 0.78rem;
         color: var(--co-text-secondary, #4a525a);
@@ -146,8 +167,13 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
       }
 
       .co-chart-canvas {
+        position: relative;
+        flex: 1;
         width: 100%;
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        overflow: visible;
       }
 
       .co-chart-state {
@@ -173,24 +199,45 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
         height: 16px;
         border-radius: 50%;
         border: 2px solid var(--co-border-strong, #cbd2d9);
-        border-top-color: var(--co-accent, #0f6b57);
+        border-top-color: var(--co-accent, #1652cc);
         animation: co-chart-spin 0.8s linear infinite;
       }
 
       .co-chart-tooltip {
+        position: absolute;
+        z-index: 25;
+        pointer-events: none;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        align-self: flex-start;
-        padding: 4px 10px;
+        padding: 6px 10px;
         font-size: 0.78rem;
-        border-radius: var(--co-radius-sm, 4px);
-        background: var(--co-surface-layer-2, #f1f3f5);
-        border: 1px solid var(--co-border-subtle, #e2e6ea);
+        line-height: 1.3;
+        white-space: nowrap;
+        border-radius: var(--co-radius-md, 6px);
+        background: var(--co-surface-layer-2, #2f2f2b);
+        color: var(--co-text-primary, #f6f6f6);
+        border: 1px solid var(--co-border-strong, #6c6c66);
+        box-shadow: var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.28));
+        transform: translate(14px, -50%);
+        transition: opacity 120ms ease;
+      }
+
+      .co-chart-tooltip--left {
+        transform: translate(calc(-100% - 14px), -50%);
+      }
+
+      .co-chart-tooltip-series {
+        font-weight: 500;
+      }
+
+      .co-chart-tooltip-label {
+        color: var(--co-text-secondary, #ccccc7);
       }
 
       .co-chart-tooltip-val {
-        font-family: var(--co-font-mono, monospace);
+        font-family: var(--co-font-sans, 'Poppins', system-ui, sans-serif);
+        font-variant-numeric: tabular-nums;
         font-weight: 600;
       }
 
@@ -216,4 +263,41 @@ export class CoChartFrame {
   readonly legendPosition = input<'top' | 'bottom'>('top');
   readonly tooltipEnabled = input<boolean>(true);
   readonly activeTooltip = input<CoChartTooltipItem | null>(null);
+
+  private readonly canvasEl = viewChild<ElementRef<HTMLElement>>('canvasEl');
+
+  protected readonly tooltipX = signal<number>(16);
+  protected readonly tooltipY = signal<number>(24);
+  protected readonly tooltipFlipLeft = signal<boolean>(false);
+
+  protected onCanvasPointerMove(event: MouseEvent): void {
+    const canvas = this.canvasEl()?.nativeElement;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    this.updateTooltipPosition(event.clientX - rect.left, event.clientY - rect.top, rect);
+  }
+
+  protected onCanvasFocusIn(event: FocusEvent): void {
+    const canvas = this.canvasEl()?.nativeElement;
+    const target = event.target as Element | null;
+    if (!canvas || !target || target === canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const relX = targetRect.left + targetRect.width / 2 - rect.left;
+    const relY = targetRect.top + targetRect.height / 2 - rect.top;
+    this.updateTooltipPosition(relX, relY, rect);
+  }
+
+  private updateTooltipPosition(rawX: number, rawY: number, rect: DOMRect): void {
+    const clampedX = Math.max(8, Math.min(rect.width - 8, rawX));
+    const clampedY = Math.max(22, Math.min(rect.height - 22, rawY));
+    const spaceRight = rect.width - clampedX;
+    const shouldFlipLeft = spaceRight < 185 && clampedX > rect.width * 0.42;
+
+    this.tooltipX.set(Math.round(clampedX));
+    this.tooltipY.set(Math.round(clampedY));
+    this.tooltipFlipLeft.set(shouldFlipLeft);
+  }
 }

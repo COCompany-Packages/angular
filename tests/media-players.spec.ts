@@ -1,11 +1,23 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CoAudioPlayerComponent } from '@co-company/angular/components/audio';
-import { CoVideoPlayerComponent } from '@co-company/angular/components/video';
 import {
+  CoAudioPlayerComponent,
+  type CoAudioPlaylistItem,
+} from '@co-company/angular/components/audio';
+import {
+  CoVideoPlayerComponent,
+  CoVideoPlaylistComponent,
+  type CoVideoPlaylistItem,
+} from '@co-company/angular/components/video';
+import {
+  buildYouTubeEmbedUrl,
+  createMpegTsAdapter,
+  describeMediaError,
+  detectMediaFormat,
   detectPlaybackModeAndCapabilities,
   MediaPlaybackCore,
+  parseYouTubeUrl,
   type AdapterHooks,
   type MediaPlaybackEvent,
   type MediaProtocolAdapter,
@@ -314,8 +326,194 @@ describe('@co-company/angular/components/audio — Smart CoAudioPlayerComponent'
 
     expect(fix.componentInstance.core.snapshot().detectedMode).toBe('live-dvr');
     expect(fix.nativeElement.querySelector('.co-audio-timeline')).not.toBeNull();
+    expect(fix.nativeElement.querySelector('.co-audio-waveform')).not.toBeNull();
+    expect(fix.nativeElement.querySelector('.co-audio-scrubber--live-wave')).not.toBeNull();
     expect(fix.nativeElement.querySelector('button[aria-label="Pause"]')).not.toBeNull();
     expect(fix.nativeElement.querySelector('.co-go-live-btn')).not.toBeNull();
+  });
+
+  it('docks at the bottom with Spotify-style transport controls in bar layout', async () => {
+    const fix = TestBed.createComponent(CoAudioPlayerComponent);
+    const audioEl = fix.nativeElement.querySelector('audio') as HTMLAudioElement;
+    patchMediaElement(audioEl, {
+      duration: 240,
+      currentTime: 30,
+      paused: true,
+      seekable: createMockTimeRanges(0, 240),
+    });
+
+    fix.componentRef.setInput('title', 'He Reigns');
+    fix.componentRef.setInput('subtitle', 'Kirk Franklin');
+    fix.componentRef.setInput('layout', 'bar');
+    fix.componentRef.setInput('source', { src: 'https://cdn.example.com/track.mp3', mode: 'vod' });
+    fix.detectChanges();
+    await Promise.resolve();
+    audioEl.dispatchEvent(new Event('loadedmetadata'));
+    fix.detectChanges();
+
+    const section = fix.nativeElement.querySelector('.co-audio-player') as HTMLElement;
+    expect(section.classList.contains('co-audio-player--bar')).toBe(true);
+    expect(section.classList.contains('co-audio-player--docked')).toBe(true);
+
+    // Shuffle and Previous/Next MUST NOT appear in single-track mode
+    expect(fix.nativeElement.querySelector('button[aria-label="Shuffle"]')).toBeNull();
+    expect(fix.nativeElement.querySelector('button[aria-label="Previous track"]')).toBeNull();
+    expect(fix.nativeElement.querySelector('button[aria-label="Next track"]')).toBeNull();
+    const repeatBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Repeat"]',
+    ) as HTMLButtonElement | null;
+    expect(repeatBtn).not.toBeNull();
+
+    // Cycling repeat off -> all -> one enables native audio.loop
+    repeatBtn!.click();
+    fix.detectChanges();
+    expect(audioEl.loop).toBe(false);
+    repeatBtn!.click();
+    fix.detectChanges();
+    expect(audioEl.loop).toBe(true);
+
+    // Explicit docked=false allows inline bar usage
+    fix.componentRef.setInput('docked', false);
+    fix.detectChanges();
+    expect(section.classList.contains('co-audio-player--docked')).toBe(false);
+
+    // Built-in pin button toggles docked state back to fixed bottom
+    const pinBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Pin bar to bottom"]',
+    ) as HTMLButtonElement | null;
+    expect(pinBtn).not.toBeNull();
+    pinBtn!.click();
+    fix.detectChanges();
+    expect(section.classList.contains('co-audio-player--docked')).toBe(true);
+
+    // Built-in layout toggle switches dynamically between bar and card
+    const collapseBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Switch to card view"]',
+    ) as HTMLButtonElement | null;
+    expect(collapseBtn).not.toBeNull();
+    collapseBtn!.click();
+    fix.detectChanges();
+    expect(section.classList.contains('co-audio-player--bar')).toBe(false);
+
+    const expandBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Switch to bar view"]',
+    ) as HTMLButtonElement | null;
+    expect(expandBtn).not.toBeNull();
+    expandBtn!.click();
+    fix.detectChanges();
+    expect(section.classList.contains('co-audio-player--bar')).toBe(true);
+
+    // Disabling allowLayoutToggle hides the expand/collapse button
+    fix.componentRef.setInput('allowLayoutToggle', false);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('button[aria-label="Switch to card view"]')).toBeNull();
+    fix.destroy();
+  });
+
+  it('supports audio playlist extension: shows shuffle only in playlist mode, dims played tracks, and allows reordering played tracks', async () => {
+    const noopAdapter: MediaProtocolAdapter = {
+      name: 'noop',
+      canHandle: () => true,
+      attach: async (_el, _src, hooks) => {
+        hooks.onMetadata({ protocolLabel: 'MP3', isLive: false });
+      },
+      detach: () => undefined,
+    };
+
+    const tracks: CoAudioPlaylistItem[] = [
+      { id: 't1', title: 'Track One', source: { src: 'https://cdn.example.com/1.mp3', mode: 'vod' } },
+      { id: 't2', title: 'Track Two', source: { src: 'https://cdn.example.com/2.mp3', mode: 'vod' } },
+      { id: 't3', title: 'Track Three', source: { src: 'https://cdn.example.com/3.mp3', mode: 'vod' } },
+    ];
+
+    const fix = TestBed.createComponent(CoAudioPlayerComponent);
+    const audioEl = fix.nativeElement.querySelector('audio') as HTMLAudioElement;
+    patchMediaElement(audioEl, {
+      duration: 180,
+      currentTime: 10,
+      paused: false,
+      seekable: createMockTimeRanges(0, 180),
+    });
+
+    fix.componentRef.setInput('adapters', [noopAdapter]);
+    fix.componentRef.setInput('playlist', tracks);
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    // Shuffle and Previous/Next MUST appear in playlist mode; Previous disabled on first item
+    expect(fix.nativeElement.querySelector('button[aria-label="Shuffle"]')).not.toBeNull();
+    const prevBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Previous track"]',
+    ) as HTMLButtonElement | null;
+    const nextBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Next track"]',
+    ) as HTMLButtonElement | null;
+    expect(prevBtn?.disabled).toBe(true);
+    expect(nextBtn?.disabled).toBe(false);
+    expect(fix.componentInstance.activeTrackId()).toBe('t1');
+
+    // Track 1 ends -> marked played (dimmed opacity class) & advances to Track 2 (middle: both enabled)
+    audioEl.dispatchEvent(new Event('ended'));
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    expect(fix.componentInstance.activeTrackId()).toBe('t2');
+    expect(prevBtn?.disabled).toBe(false);
+    expect(nextBtn?.disabled).toBe(false);
+
+    // Selecting last track disables Next and enables Previous
+    fix.componentInstance.selectTrack('t3', false);
+    fix.detectChanges();
+    expect(prevBtn?.disabled).toBe(false);
+    expect(nextBtn?.disabled).toBe(true);
+
+    // Move back to Track 2 for reorder verification
+    fix.componentInstance.selectTrack('t2', false);
+    fix.detectChanges();
+    const itemsAfterEnd = Array.from(
+      fix.nativeElement.querySelectorAll('.co-queue-item'),
+    ) as HTMLElement[];
+    expect(itemsAfterEnd[0]?.classList.contains('co-queue-item--played')).toBe(true);
+    expect(itemsAfterEnd[0]?.getAttribute('draggable')).toBe('true');
+
+    // Played track (index 0) can STILL be reordered to index 2
+    fix.componentInstance.moveTrack(0, 2);
+    fix.detectChanges();
+    expect(fix.componentInstance.playlist().map((t) => t.id)).toEqual(['t2', 't3', 't1']);
+
+    // Adding a new song appends cleanly
+    fix.componentInstance.addTrack({
+      id: 't4',
+      title: 'Track Four',
+      source: { src: 'https://cdn.example.com/4.mp3', mode: 'vod' },
+    });
+    fix.detectChanges();
+    expect(fix.componentInstance.playlist().map((t) => t.id)).toEqual(['t2', 't3', 't1', 't4']);
+
+    // Configuring allowPlaylistSkip=false locks unplayed future tracks and disables Next until finished
+    fix.componentInstance.clearPlayedHistory();
+    fix.componentRef.setInput('allowPlaylistSkip', false);
+    fix.componentRef.setInput('allowPlaylistAdd', false);
+    fix.componentRef.setInput('allowPlaylistReorder', false);
+    fix.detectChanges();
+
+    expect(fix.nativeElement.querySelector('.co-queue-add')).toBeNull();
+    expect(fix.nativeElement.querySelector('button[aria-label="Shuffle"]')).toBeNull();
+    expect(nextBtn?.disabled).toBe(true); // t2 has not finished yet
+    // Attempting to skip directly to unplayed t3 is blocked
+    fix.componentInstance.selectTrack('t3', false);
+    expect(fix.componentInstance.activeTrackId()).toBe('t2');
+    // Reordering is blocked when allowPlaylistReorder=false
+    fix.componentInstance.moveTrack(0, 1);
+    expect(fix.componentInstance.playlist().map((t) => t.id)).toEqual(['t2', 't3', 't1', 't4']);
+
+    // Finishing t2 unlocks & advances to t3 automatically
+    audioEl.dispatchEvent(new Event('ended'));
+    fix.detectChanges();
+    expect(fix.componentInstance.activeTrackId()).toBe('t3');
+    fix.destroy();
   });
 });
 
@@ -497,5 +695,323 @@ describe('@co-company/angular/components/video — Smart CoVideoPlayerComponent'
     expect(pauseBtn).not.toBeNull();
     expect(pauseBtn?.disabled).toBe(true);
     hostFx.destroy();
+  });
+
+  it('detects MKV, MP4, WebM, MOV, MPEG-TS, FLV, AVI, WMV formats and supports fallbackSrc recovery', async () => {
+    expect(detectMediaFormat({ src: '/movies/avatar.mkv' }).family).toBe('mkv');
+    expect(detectMediaFormat({ src: '/movies/clip.mov' }).family).toBe('mov');
+    expect(detectMediaFormat({ src: '/live/stream.ts' }).family).toBe('mpeg-ts');
+    expect(detectMediaFormat({ src: '/live/stream.flv' }).family).toBe('flv');
+    expect(detectMediaFormat({ src: '/archive/old.avi' }).family).toBe('avi');
+    expect(detectMediaFormat({ src: '/archive/old.wmv' }).family).toBe('wmv');
+    expect(detectMediaFormat({ src: '/audio/song.flac' }).family).toBe('flac');
+
+    const errMsg = describeMediaError(
+      { code: 4, message: '' } as MediaError,
+      { src: '/movies/avatar.mkv' },
+    );
+    expect(errMsg).toContain('MKV');
+
+    const mpegTs = createMpegTsAdapter();
+    expect(mpegTs.canHandle({ src: 'https://cdn.example.com/live.ts' }, document.createElement('video'))).toBe(true);
+    expect(mpegTs.canHandle({ src: 'https://cdn.example.com/live.flv' }, document.createElement('video'))).toBe(true);
+    expect(mpegTs.canHandle({ src: 'https://cdn.example.com/video.mp4' }, document.createElement('video'))).toBe(false);
+
+    // Verify automatic fallbackSrc recovery on native media element decode error
+    const attachedUrls: string[] = [];
+    const mockAdapter: MediaProtocolAdapter = {
+      name: 'mock-native',
+      canHandle: () => true,
+      attach: async (_el, source) => {
+        attachedUrls.push(source.src);
+      },
+      detach: () => undefined,
+    };
+
+    const videoEl = document.createElement('video');
+    const core = new MediaPlaybackCore({ mediaKind: 'video', adapters: [mockAdapter] });
+    core.attachElement(videoEl);
+    await core.load({
+      src: '/dev/media/video',
+      fallbackSrc: '/dev/media/video?remux=1',
+      mode: 'vod',
+    });
+    expect(attachedUrls).toEqual(['/dev/media/video']);
+
+    videoEl.dispatchEvent(new Event('error'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachedUrls).toEqual(['/dev/media/video', '/dev/media/video?remux=1']);
+    core.destroy();
+  });
+
+  it('parses all YouTube URL formats and renders an official YouTube iframe inside CoVideoPlayerComponent', () => {
+    const watch = parseYouTubeUrl(
+      'https://www.youtube.com/watch?v=C2aq-ADZILk&list=RDC2aq-ADZILk&t=1m30s',
+    );
+    expect(watch).toEqual({
+      videoId: 'C2aq-ADZILk',
+      listId: 'RDC2aq-ADZILk',
+      startSeconds: 90,
+      isLiveUrl: false,
+    });
+    expect(parseYouTubeUrl('https://youtu.be/C2aq-ADZILk')?.videoId).toBe('C2aq-ADZILk');
+    expect(parseYouTubeUrl('https://www.youtube.com/shorts/C2aq-ADZILk')?.videoId).toBe(
+      'C2aq-ADZILk',
+    );
+    expect(parseYouTubeUrl('https://www.youtube.com/live/C2aq-ADZILk')?.isLiveUrl).toBe(true);
+    expect(detectMediaFormat({ src: 'https://youtu.be/C2aq-ADZILk' }).family).toBe('youtube');
+    expect(buildYouTubeEmbedUrl(watch!)).toContain(
+      'https://www.youtube-nocookie.com/embed/C2aq-ADZILk',
+    );
+
+    const fix = TestBed.createComponent(CoVideoPlayerComponent);
+    fix.componentRef.setInput('title', 'YouTube Demo');
+    fix.componentRef.setInput('source', {
+      src: 'https://www.youtube.com/watch?v=C2aq-ADZILk&list=RDC2aq-ADZILk',
+    });
+    fix.detectChanges();
+
+    const iframe = fix.nativeElement.querySelector(
+      'iframe.co-video-youtube-frame',
+    ) as HTMLIFrameElement | null;
+    expect(iframe).not.toBeNull();
+    expect(iframe?.src).toContain('youtube-nocookie.com/embed/C2aq-ADZILk');
+    expect((fix.nativeElement.querySelector('video') as HTMLVideoElement).hidden).toBe(true);
+    expect(fix.nativeElement.querySelector('.co-video-controls-bar')).toBeNull();
+    fix.destroy();
+  });
+
+  it('omits stop/rewind/forward buttons, seeks via keyboard arrow keys, and hides persistent center play button on pause', async () => {
+    const fix = TestBed.createComponent(CoVideoPlayerComponent);
+    const videoEl = fix.nativeElement.querySelector('video') as HTMLVideoElement;
+    patchMediaElement(videoEl, {
+      duration: 120,
+      currentTime: 30,
+      paused: false,
+      seekable: createMockTimeRanges(0, 120),
+    });
+
+    fix.componentRef.setInput('source', { src: 'https://cdn.example.com/movie.mp4', mode: 'vod' });
+    fix.detectChanges();
+    await Promise.resolve();
+
+    expect(fix.nativeElement.querySelector('button[aria-label="Stop"]')).toBeNull();
+    expect(fix.nativeElement.querySelector('button[aria-label="Rewind 10 seconds"]')).toBeNull();
+    expect(fix.nativeElement.querySelector('button[aria-label="Forward 10 seconds"]')).toBeNull();
+
+    const seekSpy = vi.spyOn(fix.componentInstance.core, 'seekBy');
+    const stage = fix.nativeElement.querySelector('.co-video-player') as HTMLElement;
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(seekSpy).toHaveBeenNthCalledWith(1, 5);
+    expect(seekSpy).toHaveBeenNthCalledWith(2, -5);
+
+    videoEl.dispatchEvent(new Event('pause'));
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-video-center-play')).toBeNull();
+    fix.destroy();
+  });
+
+  it('disables the subtitles button when no subtitles exist or when all tracks fail to load', async () => {
+    const fix = TestBed.createComponent(CoVideoPlayerComponent);
+    const videoEl = fix.nativeElement.querySelector('video') as HTMLVideoElement;
+    patchMediaElement(videoEl, {
+      duration: 180,
+      currentTime: 0,
+      paused: true,
+      seekable: createMockTimeRanges(0, 180),
+    });
+
+    // 1. Source without subtitles -> button rendered and disabled
+    fix.componentRef.setInput('source', { src: 'https://cdn.example.com/no-subs.mp4', mode: 'vod' });
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    const disabledBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Subtitles unavailable"]',
+    ) as HTMLButtonElement | null;
+    expect(disabledBtn).not.toBeNull();
+    expect(disabledBtn?.disabled).toBe(true);
+
+    // 2. Source with subtitle track -> button enabled
+    fix.componentRef.setInput('source', {
+      src: 'https://cdn.example.com/with-subs.mp4',
+      mode: 'vod',
+      subtitles: [{ id: 'es', label: 'Español', language: 'es', src: '/subs/es.vtt' }],
+    });
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    const enabledBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Enable subtitles"]',
+    ) as HTMLButtonElement | null;
+    expect(enabledBtn).not.toBeNull();
+    expect(enabledBtn?.disabled).toBe(false);
+
+    // 3. If the <track> fails to load (e.g. 404), button automatically disables
+    const trackEl = fix.nativeElement.querySelector('track') as HTMLTrackElement | null;
+    expect(trackEl).not.toBeNull();
+    trackEl!.dispatchEvent(new Event('error'));
+    fix.detectChanges();
+
+    const disabledAfterError = fix.nativeElement.querySelector(
+      'button[aria-label="Subtitles unavailable"]',
+    ) as HTMLButtonElement | null;
+    expect(disabledAfterError).not.toBeNull();
+    expect(disabledAfterError?.disabled).toBe(true);
+    fix.destroy();
+  });
+});
+
+describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponent', () => {
+  it('plays mixed VOD, LIVE, and YouTube items, skips offline LIVE streams, and only repeats LIVE items when online', async () => {
+    let liveHooks: AdapterHooks | null = null;
+    const mixedAdapter: MediaProtocolAdapter = {
+      name: 'mixed-test',
+      canHandle: () => true,
+      attach: async (_el, src, hooks) => {
+        if (src.isLive) {
+          liveHooks = hooks;
+          hooks.onMetadata({ protocolLabel: 'Live Stream', isLive: true, dvrWindowSeconds: 0 });
+        } else {
+          hooks.onMetadata({ protocolLabel: 'VOD', isLive: false });
+        }
+      },
+      detach: () => undefined,
+    };
+
+    let liveIsOnline = false;
+    const connectivitySpy = vi.fn(async () => liveIsOnline);
+
+    const items: CoVideoPlaylistItem[] = [
+      {
+        id: 'live-1',
+        title: 'Main Live Feed',
+        source: { src: 'https://live.example.com/channel.m3u8', mode: 'live', isLive: true },
+      },
+      {
+        id: 'vod-1',
+        title: 'Product Keynote',
+        source: { src: 'https://cdn.example.com/keynote.mp4', mode: 'vod' },
+      },
+      {
+        id: 'yt-1',
+        title: 'YouTube Feature',
+        source: { src: 'https://www.youtube.com/watch?v=C2aq-ADZILk' },
+      },
+    ];
+
+    const fix = TestBed.createComponent(CoVideoPlaylistComponent);
+    fix.componentRef.setInput('adapters', [mixedAdapter]);
+    fix.componentRef.setInput('liveOptions', { maxReconnectAttempts: 0 });
+    fix.componentRef.setInput('liveConnectivityCheck', connectivitySpy);
+    fix.componentRef.setInput('repeatMode', 'all');
+    fix.componentRef.setInput('items', items);
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    expect(fix.componentInstance.activeItemId()).toBe('live-1');
+    const vplPrev = fix.nativeElement.querySelector(
+      'button[aria-label="Previous video"]',
+    ) as HTMLButtonElement | null;
+    const vplNext = fix.nativeElement.querySelector(
+      'button[aria-label="Next video"]',
+    ) as HTMLButtonElement | null;
+    expect(vplPrev?.disabled).toBe(true);
+    expect(vplNext?.disabled).toBe(false);
+
+    // 1. LIVE loses connection -> automatically advances to VOD item ('vod-1')
+    liveHooks!.onError('Stream disconnected', true);
+    await Promise.resolve();
+    await Promise.resolve();
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('vod-1');
+    expect(vplPrev?.disabled).toBe(false);
+    expect(vplNext?.disabled).toBe(false);
+
+    // 2. Advance from VOD to YouTube item ('yt-1' — last item -> Next button disabled)
+    await fix.componentInstance.next(false);
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('yt-1');
+    expect(vplPrev?.disabled).toBe(false);
+    expect(vplNext?.disabled).toBe(true);
+    expect(fix.nativeElement.querySelector('iframe.co-video-youtube-frame')).not.toBeNull();
+
+    // 3. Repeat wraps around: live-1 is OFFLINE -> must be skipped and play vod-1 directly!
+    liveIsOnline = false;
+    await fix.componentInstance.next(false);
+    fix.detectChanges();
+    expect(connectivitySpy).toHaveBeenCalled();
+    expect(fix.componentInstance.activeItemId()).toBe('vod-1');
+
+    // 4. Advance to yt-1 again, then bring live-1 BACK ONLINE -> repeat now includes live-1!
+    await fix.componentInstance.next(false);
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('yt-1');
+
+    liveIsOnline = true;
+    await fix.componentInstance.next(false);
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('live-1');
+
+    // 5. Reordering works even after items were played
+    fix.componentInstance.moveItem(2, 0);
+    fix.detectChanges();
+    expect(fix.componentInstance.items().map((i) => i.id)).toEqual(['yt-1', 'live-1', 'vod-1']);
+
+    // 6. allowAdd defaults to false; readOnly & allowSkip=false lock edits and skipping ahead
+    expect(fix.nativeElement.querySelector('.co-vpl-add')).toBeNull();
+    fix.componentRef.setInput('allowAdd', true);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-vpl-add')).not.toBeNull();
+
+    fix.componentRef.setInput('readOnly', true);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-vpl-add')).toBeNull();
+    fix.componentInstance.moveItem(0, 1);
+    expect(fix.componentInstance.items().map((i) => i.id)).toEqual(['yt-1', 'live-1', 'vod-1']);
+    fix.destroy();
+  });
+
+  it('locks unplayed videos and disables Next/Shuffle when allowSkip=false until active video finishes', async () => {
+    const items: CoVideoPlaylistItem[] = [
+      { id: 'v1', title: 'Lesson 1', source: { src: 'https://cdn.example.com/1.mp4', mode: 'vod' } },
+      { id: 'v2', title: 'Lesson 2', source: { src: 'https://cdn.example.com/2.mp4', mode: 'vod' } },
+      { id: 'v3', title: 'Lesson 3', source: { src: 'https://cdn.example.com/3.mp4', mode: 'vod' } },
+    ];
+
+    const fix = TestBed.createComponent(CoVideoPlaylistComponent);
+    fix.componentRef.setInput('allowSkip', false);
+    fix.componentRef.setInput('items', items);
+    fix.detectChanges();
+    await Promise.resolve();
+    fix.detectChanges();
+
+    expect(fix.nativeElement.querySelector('button[aria-label="Shuffle"]')).toBeNull();
+    const nextBtn = fix.nativeElement.querySelector(
+      'button[aria-label="Next video"]',
+    ) as HTMLButtonElement | null;
+    expect(nextBtn?.disabled).toBe(true);
+
+    // Skipping directly to Lesson 2 is blocked before Lesson 1 finishes
+    fix.componentInstance.selectItem('v2', false);
+    expect(fix.componentInstance.activeItemId()).toBe('v1');
+
+    // Lesson 1 ends -> unlocks and advances to Lesson 2
+    const videoEl = fix.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.dispatchEvent(new Event('ended'));
+    await Promise.resolve();
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('v2');
+    // Going back to watched Lesson 1 is allowed, and from Lesson 1 Next is enabled to return to Lesson 2
+    fix.componentInstance.selectItem('v1', false);
+    fix.detectChanges();
+    expect(fix.componentInstance.activeItemId()).toBe('v1');
+    expect(nextBtn?.disabled).toBe(false);
+    fix.destroy();
   });
 });

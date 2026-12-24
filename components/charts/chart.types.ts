@@ -70,12 +70,12 @@ export interface CoDataTableColumn<TRow = Record<string, unknown>> {
 
 /** Accessible default color palette compatible with light and dark modes. */
 export const DEFAULT_CO_CHART_COLORS: readonly string[] = [
-  'var(--co-chart-color-1, #0f6b57)',
-  'var(--co-chart-color-2, #0284c7)',
-  'var(--co-chart-color-3, #d97706)',
-  'var(--co-chart-color-4, #7c3aed)',
-  'var(--co-chart-color-5, #e11d48)',
-  'var(--co-chart-color-6, #0d9488)',
+  'var(--co-chart-color-1, #1652cc)',
+  'var(--co-chart-color-2, #5b93ff)',
+  'var(--co-chart-color-3, #1d1d1b)',
+  'var(--co-chart-color-4, #0284c7)',
+  'var(--co-chart-color-5, #b45309)',
+  'var(--co-chart-color-6, #c91d26)',
 ];
 
 /** Resolves the series color from series override, custom palette, or default palette. */

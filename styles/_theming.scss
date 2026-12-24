@@ -9,9 +9,9 @@
 ///   @use '@co-company/angular/styles/theming' as co;
 ///   :root {
 ///     @include co.theme((
-///       accent: #2563eb,
-///       radius-md: 12px,
-///       player-accent: #1d4ed8,
+///       accent: #1652cc,
+///       radius-md: 6px,
+///       player-accent: #5b93ff,
 ///     ));
 ///   }
 @mixin theme($tokens) {

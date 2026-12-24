@@ -232,7 +232,7 @@ export class AppComponent {
 
   readonly selectedAudio = signal<DemoSourcePreset>(AUDIO_PRESETS[0]!);
   readonly selectedVideo = signal<DemoSourcePreset>(VIDEO_PRESETS[0]!);
-  readonly accentColor = signal<string>('#0f6b57');
+  readonly accentColor = signal<string>('#1652cc');
   readonly radiusPx = signal<number>(10);
 
   readonly nameControl = new FormControl('Main Broadcast', [Validators.required]);

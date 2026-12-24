@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CoChartFrame } from './chart-frame.component';
 import {
   computeNumericTicks,
@@ -22,6 +30,7 @@ import {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -99,7 +108,7 @@ export class CoHeatmapChart {
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
-  readonly baseColor = input<string>('var(--co-accent, #0f6b57)');
+  readonly baseColor = input<string>('var(--co-accent, #1652cc)');
   readonly tooltip = input<boolean>(true);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
@@ -169,6 +178,7 @@ export class CoHeatmapChart {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -246,7 +256,7 @@ export class CoHeatmapChart {
 export class CoHistogramChart {
   readonly values = input<readonly number[]>([]);
   readonly binCount = input<number>(8);
-  readonly color = input<string>('var(--co-accent, #0f6b57)');
+  readonly color = input<string>('var(--co-accent, #1652cc)');
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
@@ -321,6 +331,7 @@ export class CoHistogramChart {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -496,6 +507,7 @@ export class CoScatterChart {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -579,7 +591,7 @@ export class CoGaugeChart {
   readonly max = input<number>(100);
   readonly unit = input<string>('%');
   readonly thresholds = input<readonly CoGaugeThreshold[]>([]);
-  readonly color = input<string>('var(--co-accent, #0f6b57)');
+  readonly color = input<string>('var(--co-accent, #1652cc)');
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
@@ -618,29 +630,68 @@ export class CoGaugeChart {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg
-      class="co-sparkline-svg"
-      [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
-      role="img"
-      [attr.aria-label]="ariaLabel()"
+    <div
+      #sparkWrap
+      class="co-sparkline-wrap"
+      (pointermove)="onPointerMove($event)"
+      (mousemove)="onPointerMove($event)"
+      (mouseleave)="hoveredPoint.set(null)"
     >
-      @if (fill() && geometry().areaPath) {
-        <path [attr.d]="geometry().areaPath" [attr.fill]="color()" fill-opacity="0.18" />
+      <svg
+        class="co-sparkline-svg"
+        [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+        role="img"
+        [attr.aria-label]="ariaLabel()"
+      >
+        @if (fill() && geometry().areaPath) {
+          <path [attr.d]="geometry().areaPath" [attr.fill]="color()" fill-opacity="0.18" />
+        }
+        @if (geometry().linePath) {
+          <path
+            [attr.d]="geometry().linePath"
+            [attr.stroke]="color()"
+            fill="none"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        }
+        @for (pt of geometry().coords; track $index) {
+          <circle
+            class="co-spark-hit"
+            [attr.cx]="pt.x"
+            [attr.cy]="pt.y"
+            r="6"
+            fill="transparent"
+            tabindex="0"
+            [attr.aria-label]="'Point ' + ($index + 1) + ': ' + pt.value"
+            (mouseenter)="hoveredPoint.set(pt)"
+            (focus)="onPointFocus($event, pt)"
+            (blur)="hoveredPoint.set(null)"
+          />
+          @if (hoveredPoint()?.index === $index) {
+            <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="3.5" [attr.fill]="color()" />
+          }
+        }
+        @if (showEndDot() && !hoveredPoint() && geometry().lastPoint; as last) {
+          <circle [attr.cx]="last.x" [attr.cy]="last.y" r="3" [attr.fill]="color()" />
+        }
+      </svg>
+
+      @if (hoveredPoint(); as tip) {
+        <div
+          class="co-spark-tooltip"
+          [class.co-spark-tooltip--left]="tooltipFlipLeft()"
+          [style.left.px]="tooltipX()"
+          [style.top.px]="tooltipY()"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="co-spark-dot" [style.background]="color()" aria-hidden="true"></span>
+          <span>{{ tip.value }}</span>
+        </div>
       }
-      @if (geometry().linePath) {
-        <path
-          [attr.d]="geometry().linePath"
-          [attr.stroke]="color()"
-          fill="none"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      }
-      @if (showEndDot() && geometry().lastPoint; as last) {
-        <circle [attr.cx]="last.x" [attr.cy]="last.y" r="3" [attr.fill]="color()" />
-      }
-    </svg>
+    </div>
   `,
   styles: [
     `
@@ -648,10 +699,48 @@ export class CoGaugeChart {
         display: inline-block;
         width: 100%;
       }
+      .co-sparkline-wrap {
+        position: relative;
+        width: 100%;
+      }
       .co-sparkline-svg {
         width: 100%;
         height: auto;
         display: block;
+      }
+      .co-spark-hit {
+        cursor: pointer;
+      }
+      .co-spark-hit:focus {
+        outline: none;
+      }
+      .co-spark-tooltip {
+        position: absolute;
+        z-index: 25;
+        pointer-events: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: var(--co-radius-sm, 4px);
+        background: var(--co-surface-layer-2, #2f2f2b);
+        color: var(--co-text-primary, #f6f6f6);
+        border: 1px solid var(--co-border-strong, #6c6c66);
+        box-shadow: var(--co-shadow-md, 0 6px 18px rgba(0, 0, 0, 0.25));
+        font-family: var(--co-font-sans, 'Poppins', system-ui, sans-serif);
+        font-size: 0.74rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        transform: translate(12px, -50%);
+      }
+      .co-spark-tooltip--left {
+        transform: translate(calc(-100% - 12px), -50%);
+      }
+      .co-spark-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
       }
     `,
   ],
@@ -660,10 +749,21 @@ export class CoSparkline {
   readonly data = input<readonly number[]>([]);
   readonly width = input<number>(140);
   readonly height = input<number>(36);
-  readonly color = input<string>('var(--co-accent, #0f6b57)');
+  readonly color = input<string>('var(--co-accent, #1652cc)');
   readonly fill = input<boolean>(true);
   readonly showEndDot = input<boolean>(true);
   readonly ariaLabel = input<string>('Trend sparkline');
+
+  private readonly sparkWrap = viewChild<ElementRef<HTMLElement>>('sparkWrap');
+  protected readonly hoveredPoint = signal<{
+    readonly index: number;
+    readonly x: number;
+    readonly y: number;
+    readonly value: number;
+  } | null>(null);
+  protected readonly tooltipX = signal<number>(12);
+  protected readonly tooltipY = signal<number>(16);
+  protected readonly tooltipFlipLeft = signal<boolean>(false);
 
   protected readonly geometry = computed(() => {
     const pts = this.data();
@@ -671,13 +771,20 @@ export class CoSparkline {
     const h = this.height();
     const pad = 4;
     if (pts.length === 0) {
-      return { linePath: '', areaPath: '', lastPoint: null as { x: number; y: number } | null };
+      return {
+        linePath: '',
+        areaPath: '',
+        coords: [] as readonly { readonly index: number; readonly x: number; readonly y: number; readonly value: number }[],
+        lastPoint: null as { readonly x: number; readonly y: number } | null,
+      };
     }
     const min = Math.min(...pts);
     const max = Math.max(...pts);
     const span = max - min || 1;
 
     const coords = pts.map((v, i) => ({
+      index: i,
+      value: v,
       x: pts.length === 1 ? w / 2 : pad + (i / (pts.length - 1)) * (w - pad * 2),
       y: pad + (h - pad * 2) - ((v - min) / span) * (h - pad * 2),
     }));
@@ -690,8 +797,37 @@ export class CoSparkline {
         ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(h - pad).toFixed(1)} L${coords[0].x.toFixed(1)},${(h - pad).toFixed(1)} Z`
         : '';
 
-    return { linePath, areaPath, lastPoint: coords[coords.length - 1] };
+    return { linePath, areaPath, coords, lastPoint: coords[coords.length - 1] };
   });
+
+  protected onPointerMove(event: MouseEvent): void {
+    const wrap = this.sparkWrap()?.nativeElement;
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = Math.max(4, Math.min(rect.width - 4, event.clientX - rect.left));
+    const relY = Math.max(12, Math.min(rect.height - 12, event.clientY - rect.top));
+    this.tooltipX.set(Math.round(relX));
+    this.tooltipY.set(Math.round(relY));
+    this.tooltipFlipLeft.set(rect.width - relX < 84 && relX > rect.width * 0.45);
+  }
+
+  protected onPointFocus(
+    event: FocusEvent,
+    pt: { readonly index: number; readonly x: number; readonly y: number; readonly value: number },
+  ): void {
+    this.hoveredPoint.set(pt);
+    const wrap = this.sparkWrap()?.nativeElement;
+    const target = event.target as Element | null;
+    if (!wrap || !target) return;
+    const rect = wrap.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    const relX = tRect.left + tRect.width / 2 - rect.left;
+    const relY = tRect.top + tRect.height / 2 - rect.top;
+    this.tooltipX.set(Math.round(relX));
+    this.tooltipY.set(Math.round(relY));
+    this.tooltipFlipLeft.set(rect.width - relX < 84 && relX > rect.width * 0.45);
+  }
 }
 
 /**
@@ -741,8 +877,11 @@ export class CoSparkline {
     `
       :host {
         display: block;
+        height: 100%;
       }
       .co-kpi-card {
+        box-sizing: border-box;
+        height: 100%;
         padding: var(--co-space-4, 1rem);
         border-radius: var(--co-radius-lg, 12px);
         background: var(--co-surface-layer-1, #ffffff);
@@ -776,6 +915,9 @@ export class CoSparkline {
         color: var(--co-text-helper, #6b7280);
       }
       .co-kpi-delta {
+        display: inline-flex;
+        align-items: center;
+        line-height: 1.25;
         font-size: 0.75rem;
         font-weight: 600;
         padding: 2px 8px;
@@ -810,7 +952,7 @@ export class CoKpiCard {
   readonly delta = input<string | null>(null);
   readonly trend = input<'up' | 'down' | 'neutral'>('neutral');
   readonly sparklineData = input<readonly number[]>([]);
-  readonly sparklineColor = input<string>('var(--co-accent, #0f6b57)');
+  readonly sparklineColor = input<string>('var(--co-accent, #1652cc)');
   readonly loading = input<boolean>(false);
   readonly error = input<string | null>(null);
 }
@@ -824,6 +966,7 @@ export class CoKpiCard {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -932,18 +1075,35 @@ export class CoKpiCard {
       }
       .co-dt-table {
         width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 0;
         font-size: 0.85rem;
       }
       .co-dt-table th,
       .co-dt-table td {
-        padding: 8px 10px;
-        border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        padding: 10px 12px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--co-table-divider, rgba(128, 128, 128, 0.14));
+      }
+      .co-dt-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .co-dt-table tbody tr:hover td {
+        background: var(--co-table-row-hover, rgba(128, 128, 128, 0.06));
       }
       .co-dt-table th {
-        font-weight: 600;
+        font-weight: 500;
+        border-bottom: 0;
         color: var(--co-text-secondary, #4a525a);
-        background: var(--co-surface-layer-2, #f1f3f5);
+        background: var(--co-table-header-bg, var(--co-surface-layer-2, #1b1b19));
+      }
+      .co-dt-table th:first-child {
+        border-top-left-radius: var(--co-radius-md, 6px);
+        border-bottom-left-radius: var(--co-radius-md, 6px);
+      }
+      .co-dt-table th:last-child {
+        border-top-right-radius: var(--co-radius-md, 6px);
+        border-bottom-right-radius: var(--co-radius-md, 6px);
       }
       .co-dt-sort-btn {
         cursor: pointer;
@@ -959,11 +1119,15 @@ export class CoKpiCard {
       .co-dt-pager {
         margin-top: var(--co-space-3, 0.75rem);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
         gap: var(--co-space-2, 0.5rem);
       }
       .co-dt-page-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
         border: 1px solid var(--co-border-strong, #cbd2d9);
         background: var(--co-surface-layer-1, #ffffff);

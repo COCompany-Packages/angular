@@ -89,6 +89,7 @@ function describeArcSlice(
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"
@@ -334,6 +335,7 @@ export class CoBarChart {
   standalone: true,
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.title]': 'null' },
   template: `
     <co-chart-frame
       [title]="title()"

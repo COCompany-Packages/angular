@@ -1,3 +1,4 @@
+import { detectMediaFormat } from './format-registry';
 import type {
   MediaProtocolAdapter,
   MediaProtocolAdapterHooks,
@@ -6,19 +7,24 @@ import type {
 } from './types';
 
 function isHlsSource(source: MediaSource): boolean {
-  if (source.protocol === 'hls') return true;
-  if (source.mimeType?.toLowerCase().includes('mpegurl')) return true;
-  return /\.m3u8(\?|$)/i.test(source.src);
+  return detectMediaFormat(source).family === 'hls';
 }
 
 function isDashSource(source: MediaSource): boolean {
-  if (source.protocol === 'dash') return true;
-  if (source.mimeType?.toLowerCase().includes('dash+xml')) return true;
-  return /\.mpd(\?|$)/i.test(source.src);
+  return detectMediaFormat(source).family === 'dash';
 }
 
 function isWebRtcSource(source: MediaSource): boolean {
-  return source.protocol === 'webrtc' || /\/whep(\?|$)/i.test(source.src);
+  return detectMediaFormat(source).family === 'webrtc';
+}
+
+function isMpegTsOrFlvSource(source: MediaSource): boolean {
+  const family = detectMediaFormat(source).family;
+  return family === 'mpeg-ts' || family === 'flv';
+}
+
+function isYouTubeSource(source: MediaSource): boolean {
+  return detectMediaFormat(source).family === 'youtube';
 }
 
 function resolveSourceUrl(
@@ -31,14 +37,22 @@ function resolveSourceUrl(
 }
 
 /**
- * Zero-dependency HTML5 native adapter supporting MP4, WebM, MP3, AAC, WAV, OGG,
- * progressive Icecast streams, and native Safari HLS.
+ * Zero-dependency HTML5 native adapter supporting MP4, M4V, WebM, MKV (Matroska), MOV,
+ * OGV/OGG, 3GP, MP3, AAC/M4A, WAV, FLAC, Opus, progressive Icecast streams, and native Safari HLS.
  */
 export class NativeHtml5Adapter implements MediaProtocolAdapter {
   readonly name = 'native-html5';
 
   canHandle(source: MediaSource, mediaEl: HTMLMediaElement): boolean {
-    if (source.drm || isWebRtcSource(source) || isDashSource(source)) return false;
+    if (
+      source.drm ||
+      isWebRtcSource(source) ||
+      isDashSource(source) ||
+      isMpegTsOrFlvSource(source) ||
+      isYouTubeSource(source)
+    ) {
+      return false;
+    }
     if (isHlsSource(source)) {
       return Boolean(mediaEl.canPlayType?.('application/vnd.apple.mpegurl'));
     }
@@ -51,12 +65,13 @@ export class NativeHtml5Adapter implements MediaProtocolAdapter {
     hooks: MediaProtocolAdapterHooks,
   ): Promise<void> {
     const isIcecast = source.protocol === 'icecast';
+    const format = detectMediaFormat(source);
     hooks.onMetadata({
       protocolLabel: isIcecast
         ? 'Live Audio Stream'
         : isHlsSource(source)
           ? 'Native HLS'
-          : 'HTML5 Media',
+          : format.label,
       ...(isIcecast
         ? { isLive: true, dvrWindowSeconds: 0, supportsPause: false, supportsSeek: false }
         : {}),
@@ -484,6 +499,97 @@ export function createShakaAdapter(
       shakaPlayer = null;
       if (current) {
         void current.destroy().catch(() => undefined);
+      }
+    },
+  };
+}
+
+export interface MpegTsAdapterOptions {
+  readonly loader?: () => Promise<{ default?: unknown }>;
+  readonly transformUrl?: (url: string) => string;
+}
+
+/**
+ * Optional pluggable mpegts.js adapter factory for MPEG-TS (`.ts`, `.m2ts`, `.mts`)
+ * and FLV / HTTP-FLV (`.flv`) VOD and low-latency live streams.
+ */
+export function createMpegTsAdapter(
+  loaderOrOptions?: (() => Promise<{ default?: unknown }>) | MpegTsAdapterOptions,
+): MediaProtocolAdapter {
+  const options: MpegTsAdapterOptions =
+    typeof loaderOrOptions === 'function' ? { loader: loaderOrOptions } : (loaderOrOptions ?? {});
+
+  let player: {
+    attachMediaElement(el: HTMLMediaElement): void;
+    load(): void;
+    unload(): void;
+    detachMediaElement(): void;
+    destroy(): void;
+    on?(event: string, cb: (type: unknown, details: unknown) => void): void;
+  } | null = null;
+
+  return {
+    name: 'mpegts.js',
+    canHandle(source: MediaSource): boolean {
+      return !source.drm && isMpegTsOrFlvSource(source);
+    },
+    async attach(mediaEl, source, hooks) {
+      const mod = options.loader ? await options.loader() : await importOptionalPeer('mpegts.js');
+      const mpegts = (mod.default ?? mod) as {
+        isSupported(): boolean;
+        Events?: { ERROR?: string };
+        createPlayer(
+          mediaDataSource: Record<string, unknown>,
+          config?: Record<string, unknown>,
+        ): NonNullable<typeof player>;
+      };
+
+      if (!mpegts.isSupported()) {
+        throw new Error('MPEG-TS / FLV playback is not supported in this browser.');
+      }
+
+      const format = detectMediaFormat(source);
+      const isFlv = format.family === 'flv';
+      const isLive = source.isLive === true;
+
+      const instance = mpegts.createPlayer(
+        {
+          type: isFlv ? 'flv' : 'mpegts',
+          isLive,
+          url: resolveSourceUrl(source.src, source, options.transformUrl),
+        },
+        {
+          enableWorker: true,
+          enableStashBuffer: !isLive,
+        },
+      );
+      player = instance;
+
+      const errorEvent = mpegts.Events?.ERROR ?? 'error';
+      instance.on?.(errorEvent, () => {
+        hooks.onError(`${format.label} playback error occurred.`, isLive);
+      });
+
+      hooks.onMetadata({
+        protocolLabel: isLive ? `${format.label} Live` : format.label,
+        isLive,
+        ...(isLive ? { dvrWindowSeconds: source.dvrWindowSeconds ?? 0 } : {}),
+      });
+
+      instance.attachMediaElement(mediaEl);
+      instance.load();
+    },
+    detach() {
+      const current = player;
+      player = null;
+      if (current) {
+        try {
+          current.unload();
+          current.detachMediaElement();
+          current.destroy();
+        } catch {
+          // Ignore teardown errors
+        }
       }
     },
   };

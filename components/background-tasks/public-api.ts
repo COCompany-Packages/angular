@@ -652,9 +652,11 @@ export class CoBackgroundTaskService {
     `
       :host {
         display: block;
+        width: 100%;
       }
 
       .co-tasks-panel {
+        box-sizing: border-box;
         background: var(--co-surface-layer-1, #ffffff);
         color: var(--co-text-primary, #1d1d1b);
         border: 1px solid var(--co-border-subtle, #e2e6ea);
@@ -665,9 +667,10 @@ export class CoBackgroundTaskService {
 
       .co-tasks-header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--co-space-3, 0.75rem);
+        gap: var(--co-space-2, 0.5rem) var(--co-space-3, 0.75rem);
         margin-bottom: var(--co-space-3, 0.75rem);
       }
 
@@ -709,6 +712,7 @@ export class CoBackgroundTaskService {
 
       .co-task-row {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
@@ -716,8 +720,10 @@ export class CoBackgroundTaskService {
 
       .co-task-info {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
+        min-width: 0;
       }
 
       .co-task-name {
@@ -759,7 +765,7 @@ export class CoBackgroundTaskService {
 
       .co-task-progress-bar {
         height: 100%;
-        background: var(--co-accent, #0f6b57);
+        background: var(--co-accent, #1652cc);
         transition: width 160ms ease;
       }
 
@@ -781,6 +787,11 @@ export class CoBackgroundTaskService {
       }
 
       .co-tasks-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        line-height: 1.25;
         cursor: pointer;
         border: 1px solid var(--co-border-strong, #cbd2d9);
         background: var(--co-surface-layer-1, #ffffff);
@@ -792,7 +803,7 @@ export class CoBackgroundTaskService {
       }
 
       .co-tasks-btn:focus-visible {
-        outline: 2px solid var(--co-accent, #0f6b57);
+        outline: 2px solid var(--co-accent, #1652cc);
         outline-offset: 2px;
       }
     `,

@@ -29,7 +29,15 @@ export interface PlaybackCapabilities {
   readonly hasQualitySelection: boolean;
 }
 
-export type MediaProtocolHint = 'native' | 'hls' | 'dash' | 'webrtc' | 'icecast';
+export type MediaProtocolHint =
+  | 'native'
+  | 'hls'
+  | 'dash'
+  | 'webrtc'
+  | 'icecast'
+  | 'mpegts'
+  | 'flv'
+  | 'youtube';
 
 export interface MediaSubtitleTrack {
   readonly id: string;
@@ -70,6 +78,37 @@ export interface MediaSource {
   readonly headers?: Readonly<Record<string, string>>;
   readonly drm?: MediaDrmConfig;
   readonly transformUrl?: (url: string) => string;
+  /** Optional fallback source (e.g. a server-remuxed MP4 stream) used if native decoding fails. */
+  readonly fallbackSrc?: string;
+}
+
+export interface CoAudioPlaylistItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly artworkUrl?: string;
+  readonly durationLabel?: string;
+  readonly source: MediaSource;
+  readonly played?: boolean;
+}
+
+export type CoVideoPlaylistItemStatus =
+  | 'idle'
+  | 'playing'
+  | 'played'
+  | 'live-online'
+  | 'live-offline'
+  | 'error';
+
+export interface CoVideoPlaylistItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly thumbnailUrl?: string;
+  readonly durationLabel?: string;
+  readonly source: MediaSource;
+  /** Optional probe URL checked before re-including a LIVE item in a repeat cycle. */
+  readonly healthCheckUrl?: string;
 }
 
 export interface CoPlayerLabels {
@@ -83,6 +122,10 @@ export interface CoPlayerLabels {
   readonly stop?: string;
   readonly rewind?: string;
   readonly forward?: string;
+  readonly previous?: string;
+  readonly next?: string;
+  readonly shuffle?: string;
+  readonly repeat?: string;
   readonly goLive?: string;
   readonly mute?: string;
   readonly unmute?: string;
@@ -90,9 +133,20 @@ export interface CoPlayerLabels {
   readonly playbackSpeed?: string;
   readonly subtitlesEnable?: string;
   readonly subtitlesDisable?: string;
+  readonly subtitlesUnavailable?: string;
   readonly quality?: string;
   readonly fullscreenEnter?: string;
   readonly fullscreenExit?: string;
+  readonly expandToBar?: string;
+  readonly collapseToCard?: string;
+  readonly pinBar?: string;
+  readonly unpinBar?: string;
+  readonly playlist?: string;
+  readonly playlistEmpty?: string;
+  readonly played?: string;
+  readonly moveUp?: string;
+  readonly moveDown?: string;
+  readonly removeItem?: string;
   readonly position?: string;
 }
 
@@ -115,6 +169,7 @@ export interface MediaPlaybackSnapshot {
   readonly capabilities: PlaybackCapabilities;
   readonly currentTimeSeconds: number;
   readonly currentTime: Temporal.Duration;
+  readonly bufferedEndSeconds: number;
   readonly durationSeconds: number | null;
   readonly duration: Temporal.Duration | null;
   readonly seekableStartSeconds: number;

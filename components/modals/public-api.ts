@@ -123,12 +123,16 @@ export class CoUploadFileModal {
         <div class="co-doc-actions">
           @if (blob()) {
             <button mat-stroked-button type="button" (click)="openInNewTab()">
-              <co-icon icon="open_in_new" size="1rem" />
-              Open
+              <span class="co-doc-btn-inner">
+                <co-icon icon="open_in_new" size="1rem" />
+                <span>Open</span>
+              </span>
             </button>
             <button mat-flat-button type="button" (click)="downloadCurrent()">
-              <co-icon icon="download" size="1rem" />
-              Download
+              <span class="co-doc-btn-inner">
+                <co-icon icon="download" size="1rem" />
+                <span>Download</span>
+              </span>
             </button>
           }
           <button mat-icon-button type="button" aria-label="Close" (click)="dialogRef.close()">
@@ -265,10 +269,12 @@ export class CoUploadFileModal {
   styles: [
     `
       .co-doc-modal { display: flex; flex-direction: column; width: min(1000px, 92vw); height: min(82vh, 760px); background: var(--co-surface-layer-1, #ffffff); color: var(--co-text-primary, #1d1d1b); }
-      .co-doc-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--co-border-subtle, #e2e6ea); }
+      .co-doc-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--co-border-subtle, #e2e6ea); }
+      .co-doc-meta { min-width: 0; flex: 1 1 220px; }
       .co-doc-title { margin: 0; font-size: 1.05rem; font-weight: 600; }
-      .co-doc-sub { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.8rem; color: var(--co-text-secondary, #4a525a); }
-      .co-doc-actions { display: flex; align-items: center; gap: 0.5rem; }
+      .co-doc-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.8rem; color: var(--co-text-secondary, #4a525a); }
+      .co-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .co-doc-btn-inner { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; line-height: 1.25; }
       .co-doc-body { flex: 1; overflow: auto; padding: 1rem; }
       .co-doc-iframe { width: 100%; height: 100%; border: 0; }
       .co-doc-image-wrap { display: flex; justify-content: center; }

@@ -65,6 +65,7 @@
     "@co-company/logger": "latest",
     "@co-company/utils": "latest",
     "hls.js": ">=1.5.0",
+    "mpegts.js": ">=1.7.0",
     "rxjs": "^7.8.0",
     "shaka-player": ">=4.10.0"
   },
@@ -73,6 +74,9 @@
       "optional": true
     },
     "hls.js": {
+      "optional": true
+    },
+    "mpegts.js": {
       "optional": true
     },
     "shaka-player": {

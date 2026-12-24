@@ -3,9 +3,9 @@
 :root {
   @include co.theme(
     (
-      accent: #0f6b57,
-      radius-md: 10px,
-      player-accent: #0f6b57,
+      accent: #1652cc,
+      radius-md: 6px,
+      player-accent: #1652cc,
     )
   );
 }
@@ -13,8 +13,8 @@
 [data-theme='dark'] {
   @include co.theme(
     (
-      accent: #10b981,
-      player-accent: #10b981,
+      accent: #5b93ff,
+      player-accent: #5b93ff,
     )
   );
 }

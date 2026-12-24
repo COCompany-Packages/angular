@@ -98,8 +98,10 @@ export interface PipelineRunResult<TOutput = unknown> {
   `,
   styles: [
     `
-      :host { display: block; }
+      :host { display: block; width: 100%; }
       .co-pipeline {
+        container-type: inline-size;
+        box-sizing: border-box;
         padding: var(--co-space-4, 1rem);
         background: var(--co-surface-layer-1, #ffffff);
         color: var(--co-text-primary, #0f172a);
@@ -202,13 +204,17 @@ export interface PipelineRunResult<TOutput = unknown> {
         font-size: 0.82rem;
       }
       .co-pipeline-retry-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
         border: 1px solid currentColor;
         background: transparent;
         color: inherit;
         border-radius: 4px;
-        padding: 2px 8px;
+        padding: 3px 10px;
         font-size: 0.78rem;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
       }
     `,

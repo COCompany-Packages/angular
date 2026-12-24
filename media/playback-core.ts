@@ -1,5 +1,6 @@
 import { signal, type Signal } from '@angular/core';
 import { NativeHtml5Adapter, WebRtcWhepAdapter } from './adapters';
+import { describeMediaError } from './format-registry';
 import {
   createIdleCapabilities,
   detectPlaybackModeAndCapabilities,
@@ -32,6 +33,55 @@ export interface MediaPlaybackCoreOptions extends MediaLiveOptions {
 function secondsToTemporalDuration(seconds: number): Temporal.Duration {
   const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return Temporal.Duration.from({ seconds: safe }).round({ largestUnit: 'hours' });
+}
+
+function hasAvailableSubtitles(el: HTMLMediaElement | null, source: MediaSource | null): boolean {
+  const trackElements = el ? Array.from(el.querySelectorAll('track')) : [];
+  const erroredTrackSrcs = new Set<string>();
+  const erroredTrackObjects = new Set<TextTrack>();
+  let hasValidTrackElement = false;
+
+  for (const trackEl of trackElements) {
+    const isErrored =
+      trackEl.readyState === 3 || trackEl.getAttribute('data-co-track-error') === 'true';
+    if (isErrored) {
+      if (trackEl.src) erroredTrackSrcs.add(trackEl.src);
+      const attrSrc = trackEl.getAttribute('src')?.trim();
+      if (attrSrc) erroredTrackSrcs.add(attrSrc);
+      if (trackEl.track) erroredTrackObjects.add(trackEl.track);
+      continue;
+    }
+    const kind = (trackEl.kind || 'subtitles').toLowerCase();
+    const attrSrc = trackEl.getAttribute('src')?.trim() ?? '';
+    if ((kind === 'subtitles' || kind === 'captions') && attrSrc.length > 0) {
+      hasValidTrackElement = true;
+    }
+  }
+
+  // 1. In-band or attached subtitle/caption tracks (HLS/DASH/WebM/MP4 or loaded <track>)
+  if (el?.textTracks && el.textTracks.length > 0) {
+    for (let i = 0; i < el.textTracks.length; i += 1) {
+      const track = el.textTracks[i];
+      if (!track || erroredTrackObjects.has(track)) continue;
+      const kind = (track.kind || 'subtitles').toLowerCase();
+      if (kind === 'subtitles' || kind === 'captions') {
+        return true;
+      }
+    }
+  }
+
+  // 2. Valid non-errored DOM <track> elements
+  if (hasValidTrackElement) {
+    return true;
+  }
+
+  // 3. Configured source.subtitles when DOM tracks are not yet mounted or still pending
+  const configured = source?.subtitles?.filter((t) => Boolean(t.src?.trim())) ?? [];
+  if (configured.length === 0) return false;
+  if (trackElements.length > 0) {
+    return configured.some((t) => Boolean(t.src && !erroredTrackSrcs.has(t.src)));
+  }
+  return true;
 }
 
 function capabilitiesEqual(a: PlaybackCapabilities, b: PlaybackCapabilities): boolean {
@@ -238,7 +288,20 @@ export class MediaPlaybackCore {
       [
         'error',
         () => {
-          const message = mediaEl.error?.message || 'Media playback error occurred.';
+          const fallbackUrl = this.activeSource?.fallbackSrc?.trim();
+          if (fallbackUrl && this.activeSource && fallbackUrl !== this.activeSource.src) {
+            const nextSource: MediaSource = {
+              ...this.activeSource,
+              src: fallbackUrl,
+              fallbackSrc: undefined,
+            };
+            void this.loadSources([nextSource], {
+              mode: this.requestedMode,
+              autoplay: this.lastAutoplay,
+            });
+            return;
+          }
+          const message = describeMediaError(mediaEl.error, this.activeSource);
           this.handleRecoverableOrFatalError(message, this.snapshotState().detectedMode !== 'vod');
         },
       ],
@@ -248,9 +311,24 @@ export class MediaPlaybackCore {
       mediaEl.addEventListener(eventName, listener);
     }
 
+    const onTextTracksChanged = () => this.recomputeMetricsAndCapabilities();
+    const textTracks = mediaEl.textTracks;
+    const hasTextTrackEvents =
+      Boolean(textTracks) && typeof textTracks.addEventListener === 'function';
+    if (hasTextTrackEvents) {
+      textTracks.addEventListener('addtrack', onTextTracksChanged);
+      textTracks.addEventListener('removetrack', onTextTracksChanged);
+      textTracks.addEventListener('change', onTextTracksChanged);
+    }
+
     this.unbindDomListeners = () => {
       for (const [eventName, listener] of listeners) {
         mediaEl.removeEventListener(eventName, listener);
+      }
+      if (hasTextTrackEvents) {
+        textTracks.removeEventListener('addtrack', onTextTracksChanged);
+        textTracks.removeEventListener('removetrack', onTextTracksChanged);
+        textTracks.removeEventListener('change', onTextTracksChanged);
       }
     };
   }
@@ -565,9 +643,16 @@ export class MediaPlaybackCore {
     }
 
     const currentTimeSeconds = el && Number.isFinite(el.currentTime) ? el.currentTime : 0;
-    const hasSubtitles =
-      (this.activeSource?.subtitles?.length ?? 0) > 0 ||
-      Boolean(el?.textTracks && el.textTracks.length > 0);
+    let bufferedEndSeconds = 0;
+    if (el && el.buffered && el.buffered.length > 0) {
+      for (let i = 0; i < el.buffered.length; i += 1) {
+        const end = el.buffered.end(i);
+        if (Number.isFinite(end) && end > bufferedEndSeconds) {
+          bufferedEndSeconds = end;
+        }
+      }
+    }
+    const hasSubtitles = hasAvailableSubtitles(el, this.activeSource);
     const fullscreenSupported =
       typeof document !== 'undefined' &&
       typeof document.documentElement?.requestFullscreen === 'function';
@@ -619,6 +704,7 @@ export class MediaPlaybackCore {
       capabilities,
       currentTimeSeconds,
       currentTime: secondsToTemporalDuration(currentTimeSeconds),
+      bufferedEndSeconds,
       durationSeconds,
       duration: durationSeconds !== null ? secondsToTemporalDuration(durationSeconds) : null,
       seekableStartSeconds: seekableStart,
@@ -722,6 +808,7 @@ export class MediaPlaybackCore {
       capabilities: createIdleCapabilities(this.mediaKind),
       currentTimeSeconds: 0,
       currentTime: Temporal.Duration.from({ seconds: 0 }),
+      bufferedEndSeconds: 0,
       durationSeconds: null,
       duration: null,
       seekableStartSeconds: 0,

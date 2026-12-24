@@ -139,7 +139,7 @@ export function createControlErrorSignal(
       }
     </mat-form-field>
   `,
-  styles: [`.co-form-field { width: 100%; }`],
+  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
 export class CoInput {
   private readonly destroyRef = inject(DestroyRef);
@@ -216,7 +216,7 @@ export class CoInput {
       }
     </mat-form-field>
   `,
-  styles: [`.co-form-field { width: 100%; }`],
+  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
 export class CoSelect {
   readonly name = input.required<string>();
@@ -362,7 +362,7 @@ export class CoCheckbox {
       }
     </mat-form-field>
   `,
-  styles: [`.co-form-field { width: 100%; }`],
+  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
 export class CoInputChips {
   readonly name = input.required<string>();
@@ -493,7 +493,7 @@ export class CoInputChips {
       </mat-form-field>
     }
   `,
-  styles: [`.co-form-field { width: 100%; }`],
+  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
 export class CoDatePicker {
   private readonly destroyRef = inject(DestroyRef);

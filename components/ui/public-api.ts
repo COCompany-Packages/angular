@@ -54,18 +54,24 @@ import { formatBytes } from '@co-company/utils';
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
+        vertical-align: middle;
         line-height: 1;
       }
       .co-icon-container {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        line-height: 1;
       }
       mat-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         width: var(--co-icon-size, 1.25rem);
         height: var(--co-icon-size, 1.25rem);
         font-size: var(--co-icon-size, 1.25rem);
-        line-height: var(--co-icon-size, 1.25rem);
+        line-height: 1;
         color: var(--co-icon-color, currentColor);
       }
     `,
@@ -193,7 +199,14 @@ export class CoBadge {
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+      }
       .co-card {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
         background-color: var(--co-surface-layer-1, #ffffff);
         border: 1px solid var(--co-border-subtle, #e2e6ea);
         border-radius: var(--co-radius-md, 8px);
@@ -207,6 +220,7 @@ export class CoBadge {
         border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
       }
       .co-card-content {
+        flex: 1;
         padding: var(--co-space-5, 1.5rem);
       }
       .co-card-footer {
@@ -268,16 +282,23 @@ export class CoCard {
         display: flex;
         flex-direction: column;
         gap: var(--co-space-1, 0.25rem);
+        min-width: 0;
+        flex: 1 1 240px;
       }
       .co-breadcrumbs {
         display: inline-flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.3rem;
         font-size: 0.8125rem;
+        line-height: 1.3;
         color: var(--co-text-helper, #6b7280);
       }
       .co-crumb-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        line-height: 1.3;
         color: var(--co-text-secondary, #4a525a);
         text-decoration: none;
       }
@@ -285,6 +306,9 @@ export class CoCard {
         text-decoration: underline;
       }
       .co-crumb-current {
+        display: inline-flex;
+        align-items: center;
+        line-height: 1.3;
         color: var(--co-text-primary, #1d1d1b);
         font-weight: 500;
       }
@@ -329,6 +353,7 @@ export class CoHeaderPage {
   selector: 'co-state-panel',
   standalone: true,
   imports: [MatButtonModule, MatProgressSpinnerModule, CoIcon],
+  host: { '[attr.title]': 'null' },
   template: `
     <section
       class="co-state-panel"
@@ -621,7 +646,7 @@ export class CoThemeToggle {
         width: auto;
       }
       .co-mark-bg {
-        stroke: var(--co-accent, var(--co-text-primary, currentColor));
+        stroke: var(--co-text-primary, currentColor);
       }
       .co-mark-initials {
         fill: var(--co-text-primary, currentColor);
@@ -838,24 +863,31 @@ export class CoBrandBadge {
         text-decoration: none;
         font-size: 0.9rem;
         font-weight: 500;
+        line-height: 1.3;
       }
       .co-shell-nav-item:hover {
         background: var(--co-surface-layer-2, #f1f3f5);
         color: var(--co-text-primary, #1d1d1b);
       }
       .co-shell-nav-item--active {
-        background: var(--co-surface-layer-2, #f1f3f5);
-        color: var(--co-accent, #0f6b57);
+        background: var(--co-surface-layer-2, #ecece9);
+        color: var(--co-accent, #1652cc);
       }
       .co-shell-nav-label {
         flex: 1;
+        min-width: 0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .co-shell-nav-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         font-size: 0.75rem;
-        padding: 0.1rem 0.45rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        padding: 0.14rem 0.48rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: var(--co-status-neutral-bg, #f3f4f6);
       }
@@ -871,19 +903,22 @@ export class CoBrandBadge {
       }
       .co-shell-topbar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: var(--co-space-3, 0.75rem);
         min-height: 60px;
-        padding: 0 var(--co-space-5, 1.5rem);
+        padding: 0.5rem var(--co-space-5, 1.5rem);
         background: var(--co-surface-layer-1, #ffffff);
         border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
       }
       .co-shell-topbar-start,
       .co-shell-topbar-end {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
+        min-width: 0;
       }
       .co-shell-content {
         flex: 1;
@@ -969,7 +1004,7 @@ export class CoAppShell {
           [disabled]="isDisabled()"
           (change)="onFilesChosen($event)"
         />
-        <co-icon icon="cloud_upload" size="2rem" color="var(--co-accent, #0f6b57)" />
+        <co-icon icon="cloud_upload" size="2rem" color="var(--co-accent, #1652cc)" />
         <p class="co-dropzone-title">{{ dropzoneLabel() }}</p>
         <small class="co-dropzone-hint">
           {{ acceptedFormatsLabel() }} · Max {{ maxSizeMb() }} MB
@@ -1034,8 +1069,8 @@ export class CoAppShell {
         text-align: center;
       }
       .co-dropzone--dragging {
-        border-color: var(--co-accent, #0f6b57);
-        background: var(--co-surface-layer-2, #f1f3f5);
+        border-color: var(--co-accent, #1652cc);
+        background: var(--co-surface-layer-2, #ecece9);
       }
       .co-dropzone--disabled {
         opacity: 0.55;
