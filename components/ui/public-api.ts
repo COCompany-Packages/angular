@@ -14,7 +14,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -23,7 +22,6 @@ import {
   type BadgeVariant,
   type BreadcrumbItem,
   type CoBrandLogoVariant,
-  type IconFontSet,
   type MaterialIcon,
   type StatePanelMode,
   type UploadableFileType,
@@ -31,59 +29,33 @@ import {
 import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
 import { CoThemeService } from '@co-company/angular/services';
 import { formatBytes } from '@co-company/utils';
+import { CoIcon } from './icon.component';
 
-@Component({
-  selector: 'co-icon',
-  standalone: true,
-  imports: [MatIconModule],
-  template: `
-    <span class="co-icon-container" [attr.aria-hidden]="ariaLabel() ? null : 'true'">
-      <mat-icon
-        [attr.role]="ariaLabel() ? 'img' : null"
-        [attr.aria-label]="ariaLabel() || null"
-        [fontSet]="fontSet()"
-        [style.--co-icon-size]="size()"
-        [style.--co-icon-color]="color()"
-        >{{ icon() }}</mat-icon
-      >
-    </span>
-  `,
-  styles: [
-    `
-      :host {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        vertical-align: middle;
-        line-height: 1;
-      }
-      .co-icon-container {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        line-height: 1;
-      }
-      mat-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: var(--co-icon-size, 1.25rem);
-        height: var(--co-icon-size, 1.25rem);
-        font-size: var(--co-icon-size, 1.25rem);
-        line-height: 1;
-        color: var(--co-icon-color, currentColor);
-      }
-    `,
-  ],
-})
-export class CoIcon {
-  readonly icon = input.required<MaterialIcon>();
-  readonly color = input<string>('currentColor');
-  readonly size = input<string>('1.25rem');
-  readonly fontSet = input<IconFontSet>('material-icons-outlined');
-  readonly ariaLabel = input<string>('');
-}
+export { CoIcon } from './icon.component';
+export { CoAlert, type CoAlertMode, type CoAlertVariant } from './alert.component';
+export {
+  CoAvatar,
+  CoAvatarGroup,
+  type CoAvatarGroupItem,
+  type CoAvatarPresence,
+  type CoAvatarSize,
+} from './avatar.component';
+export { CoSkeleton, type CoSkeletonVariant } from './skeleton.component';
+export { CoDrawer, type CoDrawerPosition } from './drawer.component';
+export { CoSearchInput } from './search-input.component';
+export { CoCopyButton, type CoCopyVariant } from './copy-button.component';
+export { CoChipFilter, type CoChipFilterOption } from './chip-filter.component';
+export { CoTabs, type CoTabItem, type CoTabsVariant } from './tabs.component';
+export { CoAccordion, type CoAccordionItem } from './accordion.component';
+export { CoStepper, type CoStepperOrientation, type CoStepperStep } from './stepper.component';
+export { CoCommandPalette, type CoCommandItem } from './command-palette.component';
+export { CoColorPicker, type CoColorPickerVariant } from './color-picker.component';
+export {
+  CoProgressBar,
+  type CoProgressMode,
+  type CoProgressSize,
+  type CoProgressVariant,
+} from './progress-bar.component';
 
 @Component({
   selector: 'co-badge',

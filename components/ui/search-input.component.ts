@@ -1,0 +1,239 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  model,
+  output,
+  PLATFORM_ID,
+  viewChild,
+} from '@angular/core';
+import { CoIcon } from './icon.component';
+
+/**
+ * Standalone Search Input (`co-search-input`) with configurable debounce, loading indicator,
+ * clear button, optional keyboard shortcut hint/focus (`/` or `Ctrl+K`), and CSS tokens.
+ */
+@Component({
+  selector: 'co-search-input',
+  standalone: true,
+  imports: [CoIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="co-search" [class.co-search--disabled]="disabled()">
+      <co-icon class="co-search-icon" icon="search" size="1.15rem" />
+      <input
+        #inputEl
+        type="search"
+        class="co-search-field"
+        [value]="value()"
+        [placeholder]="placeholder()"
+        [disabled]="disabled()"
+        [attr.aria-label]="ariaLabel()"
+        (input)="onInput($event)"
+        (keydown.enter)="onEnter()"
+      />
+      @if (loading()) {
+        <span class="co-search-spinner" role="status" aria-label="Searching"></span>
+      } @else if (value()) {
+        <button
+          type="button"
+          class="co-search-clear"
+          [attr.aria-label]="clearAriaLabel()"
+          (click)="clear()"
+        >
+          <co-icon icon="close" size="1rem" />
+        </button>
+      } @else if (shortcutHint()) {
+        <kbd class="co-search-kbd">{{ shortcutHint() }}</kbd>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+        width: 100%;
+      }
+      .co-search {
+        box-sizing: border-box;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: var(--co-search-radius, var(--co-radius-pill, 9999px));
+        border: 1px solid var(--co-search-border, var(--co-border-subtle, #deded9));
+        background: var(--co-search-bg, var(--co-surface-layer-1, #ffffff));
+        color: var(--co-search-text, var(--co-text-primary, #1d1d1b));
+        font-family: var(--co-search-font, var(--co-font-sans, system-ui, sans-serif));
+        transition: border-color 150ms ease, box-shadow 150ms ease;
+      }
+      .co-search:focus-within {
+        border-color: var(--co-search-border-focus, var(--co-accent, #1652cc));
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--co-accent, #1652cc) 20%, transparent);
+      }
+      .co-search--disabled {
+        opacity: 0.55;
+        pointer-events: none;
+      }
+      .co-search-icon {
+        color: var(--co-search-placeholder, var(--co-text-helper, #61615c));
+      }
+      .co-search-field {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: inherit;
+        font-family: inherit;
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      .co-search-field::placeholder {
+        color: var(--co-search-placeholder, var(--co-text-helper, #61615c));
+      }
+      .co-search-field::-webkit-search-cancel-button {
+        display: none;
+      }
+      .co-search-clear {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--co-text-secondary, #4a4a46);
+        cursor: pointer;
+        transition: background-color 140ms ease, transform 140ms ease;
+        animation: co-search-pop 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-search-clear:hover {
+        background: var(--co-surface-layer-2, #ecece9);
+      }
+      .co-search-clear:active {
+        transform: scale(0.9);
+      }
+      @keyframes co-search-pop {
+        from {
+          opacity: 0;
+          transform: scale(0.75);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .co-search-kbd {
+        padding: 0.1rem 0.45rem;
+        border-radius: var(--co-radius-sm, 4px);
+        border: 1px solid var(--co-border-subtle, #deded9);
+        background: var(--co-surface-layer-2, #ecece9);
+        color: var(--co-text-secondary, #4a4a46);
+        font-family: var(--co-font-sans, system-ui, sans-serif);
+        font-size: 0.72rem;
+        line-height: 1.3;
+        flex-shrink: 0;
+      }
+      .co-search-spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 2px solid var(--co-border-strong, #8a8a84);
+        border-top-color: var(--co-accent, #1652cc);
+        animation: co-search-spin 700ms linear infinite;
+        flex-shrink: 0;
+      }
+      @keyframes co-search-spin {
+        to { transform: rotate(360deg); }
+      }
+    `,
+  ],
+})
+export class CoSearchInput {
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
+
+  readonly value = model<string>('');
+  readonly placeholder = input<string>('Search…');
+  readonly ariaLabel = input<string>('Search');
+  readonly clearAriaLabel = input<string>('Clear search');
+  readonly debounceMs = input<number>(250);
+  readonly loading = input<boolean>(false);
+  readonly disabled = input<boolean>(false);
+  readonly shortcutHint = input<string>('');
+  /** Optional key that focuses the input (e.g. `'/'` when not typing in another field). */
+  readonly focusKey = input<string>('');
+
+  readonly searchChange = output<string>();
+  readonly submitted = output<string>();
+
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    if (this.isBrowser) {
+      const onKey = (ev: KeyboardEvent) => {
+        const key = this.focusKey();
+        if (!key || this.disabled()) return;
+        const target = ev.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+          return;
+        }
+        if (ev.key === key && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          ev.preventDefault();
+          this.focus();
+        }
+      };
+      this.document.addEventListener('keydown', onKey);
+      this.destroyRef.onDestroy(() => this.document.removeEventListener('keydown', onKey));
+    }
+
+    this.destroyRef.onDestroy(() => this.clearTimer());
+  }
+
+  focus(): void {
+    this.inputEl()?.nativeElement.focus();
+  }
+
+  clear(): void {
+    this.clearTimer();
+    this.value.set('');
+    this.searchChange.emit('');
+    this.focus();
+  }
+
+  protected onInput(event: Event): void {
+    const next = (event.target as HTMLInputElement).value;
+    this.value.set(next);
+    this.clearTimer();
+    const delay = Math.max(0, this.debounceMs());
+    if (delay === 0) {
+      this.searchChange.emit(next);
+      return;
+    }
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      this.searchChange.emit(next);
+    }, delay);
+  }
+
+  protected onEnter(): void {
+    this.clearTimer();
+    this.submitted.emit(this.value());
+  }
+
+  private clearTimer(): void {
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+  }
+}

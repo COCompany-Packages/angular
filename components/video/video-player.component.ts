@@ -37,6 +37,8 @@ import { formatDuration } from '@co-company/utils';
 
 const CONTROLS_HIDE_DELAY_MS = 2_600;
 
+export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
+
 /**
  * Intelligent standalone Video Player component supporting VOD, LIVE, and LIVE-DVR.
  * Features a modern YouTube-inspired transparent floating overlay over the video stage,
@@ -56,6 +58,8 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
       [class.co-video-player--fullscreen]="isFullscreen()"
       [class.co-video-player--youtube]="!!youtubeInfo()"
       [class.co-video-player--chrome-hidden]="!chromeVisible()"
+      [style.--co-player-live-color]="liveColor() || null"
+      [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Video player'"
       tabindex="0"
       (pointermove)="onPointerActivity()"
@@ -120,13 +124,37 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
         <ng-content select="[coPlayerOverlay]" />
 
         <!-- Top transparent scrim -->
-        @if (!youtubeInfo()) {
-          <div class="co-video-overlay-top">
+        @if (!youtubeInfo() && showTopOverlay()) {
+          <div
+            class="co-video-overlay-top"
+            [class.co-video-overlay-top--live-left]="livePosition() === 'top-left'"
+          >
             <div class="co-video-meta">
-              @if (title() || activeSource()?.title) {
+              @if (livePosition() === 'top-left' && hasLiveStatusBadge()) {
+                <span class="co-video-live-badge" data-live-pos="top-left">
+                  @if (snap().detectedMode === 'live') {
+                    <co-badge
+                      [text]="labels().live || 'LIVE'"
+                      variant="live"
+                      data-testid="player-live-badge"
+                    />
+                  } @else if (snap().detectedMode === 'live-dvr') {
+                    <co-badge
+                      [text]="
+                        snap().isAtLiveEdge
+                          ? labels().liveDvr || 'LIVE DVR'
+                          : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
+                      "
+                      [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
+                      data-testid="player-live-badge"
+                    />
+                  }
+                </span>
+              }
+              @if (showTitle() && (title() || activeSource()?.title)) {
                 <strong class="co-video-title">{{ title() || activeSource()?.title }}</strong>
               }
-              @if (snap().protocolLabel) {
+              @if (showTitle() && snap().protocolLabel) {
                 <span class="co-video-proto">{{ snap().protocolLabel }}</span>
               }
             </div>
@@ -140,25 +168,32 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
                 />
               } @else if (snap().state === 'buffering' || snap().state === 'loading') {
                 <co-badge [text]="labels().buffering || 'BUFFERING'" variant="info" />
-              } @else if (snap().detectedMode === 'live') {
-                <co-badge
-                  [text]="labels().live || 'LIVE'"
-                  variant="live"
-                  data-testid="player-live-badge"
-                />
-              } @else if (snap().detectedMode === 'live-dvr') {
-                <co-badge
-                  [text]="
-                    snap().isAtLiveEdge
-                      ? labels().liveDvr || 'LIVE DVR'
-                      : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
-                  "
-                  [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
-                  data-testid="player-live-badge"
-                />
+              } @else if (livePosition() === 'top-right' && snap().detectedMode === 'live') {
+                <span class="co-video-live-badge" data-live-pos="top-right">
+                  <co-badge
+                    [text]="labels().live || 'LIVE'"
+                    variant="live"
+                    data-testid="player-live-badge"
+                  />
+                </span>
+              } @else if (livePosition() === 'top-right' && snap().detectedMode === 'live-dvr') {
+                <span class="co-video-live-badge" data-live-pos="top-right">
+                  <co-badge
+                    [text]="
+                      snap().isAtLiveEdge
+                        ? labels().liveDvr || 'LIVE DVR'
+                        : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
+                    "
+                    [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
+                    data-testid="player-live-badge"
+                  />
+                </span>
               }
             </div>
           </div>
+        }
+
+        @if (!youtubeInfo()) {
 
           <!-- Center indicator: buffering ring, initial/ended play button, or brief YouTube-style flash -->
           @if (!blurred() && snap().state !== 'error') {
@@ -340,6 +375,31 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
               </div>
 
               <div class="co-controls-group">
+                @if (livePosition() === 'bottom-controls' && hasLiveStatusBadge()) {
+                  <span
+                    class="co-video-live-badge co-video-live-badge--bottom"
+                    data-live-pos="bottom-controls"
+                  >
+                    @if (snap().detectedMode === 'live') {
+                      <co-badge
+                        [text]="labels().live || 'LIVE'"
+                        variant="live"
+                        data-testid="player-live-badge"
+                      />
+                    } @else if (snap().detectedMode === 'live-dvr') {
+                      <co-badge
+                        [text]="
+                          snap().isAtLiveEdge
+                            ? labels().liveDvr || 'LIVE DVR'
+                            : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
+                        "
+                        [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
+                        data-testid="player-live-badge"
+                      />
+                    }
+                  </span>
+                }
+
                 @if (snap().capabilities.canChangePlaybackRate) {
                   <button
                     type="button"
@@ -585,6 +645,22 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
         border: 1px solid rgba(246, 246, 246, 0.2);
         color: #f6f6f6;
         flex-shrink: 0;
+      }
+      .co-video-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+      .co-video-live-badge {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        --co-status-live: var(--co-player-live-color, #fb7185);
+        --co-status-live-bg: var(--co-player-live-bg, rgba(251, 113, 133, 0.2));
+      }
+      .co-video-live-badge--bottom {
+        margin-right: 0.2rem;
       }
 
       /* Center glass play trigger & buffering spinner */
@@ -926,22 +1002,24 @@ const CONTROLS_HIDE_DELAY_MS = 2_600;
         margin-left: 0.35rem;
         padding: 0.22rem 0.6rem;
         border-radius: 999px;
-        border: 1px solid rgba(251, 113, 133, 0.55);
-        background: rgba(225, 29, 72, 0.24);
+        border: 1px solid
+          color-mix(in srgb, var(--co-player-live-color, #fb7185) 55%, transparent);
+        background: var(--co-player-live-bg, rgba(225, 29, 72, 0.24));
         backdrop-filter: blur(8px);
         color: #f6f6f6;
         font-size: 0.74rem;
         font-weight: 500;
         cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease;
       }
       .co-go-live-btn:hover {
-        background: rgba(225, 29, 72, 0.45);
+        background: color-mix(in srgb, var(--co-player-live-color, #e11d48) 42%, transparent);
       }
       .co-live-dot {
         width: 7px;
         height: 7px;
         border-radius: 999px;
-        background: #fb7185;
+        background: var(--co-player-live-color, #fb7185);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -974,6 +1052,12 @@ export class CoVideoPlayerComponent {
   readonly sources = input<readonly MediaSource[] | null>(null);
   readonly mode = input<PlaybackModeConfig>('auto');
   readonly title = input<string>('');
+  /** Shows or hides the video title and protocol pill in the top overlay bar. */
+  readonly showTitle = input<boolean>(true);
+  /** Placement of the LIVE / LIVE DVR badge: top-right (default), top-left, or bottom-controls. */
+  readonly livePosition = input<CoVideoLivePosition>('top-right');
+  /** Optional custom CSS color for the LIVE badge and Go Live indicator. */
+  readonly liveColor = input<string | null>(null);
   readonly posterUrl = input<string>('');
   readonly autoplay = input<boolean>(false);
   readonly showControls = input<boolean>(true);
@@ -1015,6 +1099,26 @@ export class CoVideoPlayerComponent {
     const state = this.snap().state;
     if (state !== 'playing') return true;
     return this.pointerActive() || this.controlsHovered();
+  });
+
+  protected readonly liveBgStyle = computed(() => {
+    const c = this.liveColor()?.trim();
+    return c ? `color-mix(in srgb, ${c} 22%, transparent)` : null;
+  });
+
+  protected readonly hasLiveStatusBadge = computed(() => {
+    const mode = this.snap().detectedMode;
+    return mode === 'live' || mode === 'live-dvr';
+  });
+
+  protected readonly showTopOverlay = computed(() => {
+    const s = this.snap();
+    const hasTitle =
+      this.showTitle() && Boolean(this.title() || this.activeSource()?.title || s.protocolLabel);
+    const hasTransient =
+      s.state === 'reconnecting' || s.state === 'buffering' || s.state === 'loading';
+    const hasTopLive = this.hasLiveStatusBadge() && this.livePosition() !== 'bottom-controls';
+    return hasTitle || hasTransient || hasTopLive;
   });
 
   protected readonly canPip = computed(() => {

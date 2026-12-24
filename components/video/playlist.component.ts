@@ -24,7 +24,7 @@ import {
   type MediaProtocolAdapter,
   type PlaybackModeConfig,
 } from '@co-company/angular/media';
-import { CoVideoPlayerComponent } from './video-player.component';
+import { CoVideoPlayerComponent, type CoVideoLivePosition } from './video-player.component';
 
 export type CoVideoRepeatMode = 'off' | 'all' | 'one';
 
@@ -74,17 +74,31 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
   imports: [MatButtonModule, CoBadge, CoIcon, CoVideoPlayerComponent],
   host: { '[attr.title]': 'null' },
   template: `
-    <section class="co-vpl" [attr.aria-label]="title() || 'Video playlist'">
+    <section
+      class="co-vpl"
+      [style.--co-player-live-color]="liveColor() || null"
+      [style.--co-player-live-bg]="liveBgStyle()"
+      [attr.aria-label]="title() || 'Video playlist'"
+    >
       <div class="co-vpl-stage">
         <co-video-player
           [title]="activeItem()?.title || title()"
+          [showTitle]="showTitle()"
+          [livePosition]="livePosition()"
+          [liveColor]="liveColor()"
           [source]="activeItem()?.source ?? null"
           [mode]="activeItem()?.source?.mode ?? 'auto'"
+          [posterUrl]="posterUrl()"
           [autoplay]="effectiveAutoplay()"
           [showControls]="showControls()"
           [volume]="volume()"
           [muted]="muted()"
+          [disablePictureInPicture]="disablePictureInPicture()"
+          [disableRemotePlayback]="disableRemotePlayback()"
+          [controlsList]="controlsList()"
+          [blurred]="blurred()"
           [showDisabledPause]="showDisabledPause()"
+          [playbackRates]="playbackRates()"
           [labels]="labels()"
           [liveOptions]="effectiveLiveOptions()"
           [adapters]="adapters()"
@@ -583,6 +597,8 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
         align-items: center;
         gap: 0.35rem;
         flex-wrap: wrap;
+        --co-status-live: var(--co-player-live-color, #fb7185);
+        --co-status-live-bg: var(--co-player-live-bg, rgba(251, 113, 133, 0.18));
       }
       .co-vpl-dur {
         font-size: 0.72rem;
@@ -629,6 +645,9 @@ export class CoVideoPlaylistComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly title = input<string>('Video Playlist');
+  readonly showTitle = input<boolean>(true);
+  readonly livePosition = input<CoVideoLivePosition>('top-right');
+  readonly liveColor = input<string | null>(null);
   /** Mixed list of VOD, LIVE, LIVE-DVR, and YouTube items. Supports `[(items)]`. */
   readonly items = model<readonly CoVideoPlaylistItem[]>([]);
   /** Active video item ID. Supports `[(activeItemId)]`. */
@@ -656,7 +675,13 @@ export class CoVideoPlaylistComponent {
   readonly maxVisibleItems = input<number>(5);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
+  readonly posterUrl = input<string>('');
+  readonly disablePictureInPicture = input<boolean>(false);
+  readonly disableRemotePlayback = input<boolean>(false);
+  readonly controlsList = input<string | null>(null);
+  readonly blurred = input<boolean>(false);
   readonly showDisabledPause = input<boolean>(false);
+  readonly playbackRates = input<readonly number[]>([0.5, 0.75, 1, 1.25, 1.5, 2]);
   readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
@@ -688,6 +713,11 @@ export class CoVideoPlaylistComponent {
   protected readonly effectiveAutoplay = computed(
     () => this.autoplay() || this.pendingAutoplay(),
   );
+
+  protected readonly liveBgStyle = computed(() => {
+    const c = this.liveColor()?.trim();
+    return c ? `color-mix(in srgb, ${c} 20%, transparent)` : null;
+  });
 
   /** Fail over quickly to the next playlist item when a LIVE stream drops. */
   protected readonly effectiveLiveOptions = computed<MediaLiveOptions>(() => ({

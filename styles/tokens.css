@@ -24,6 +24,14 @@
   --co-font-weight-light: 300;
   --co-font-weight-regular: 400;
   --co-font-weight-medium: 500;
+  --co-font-weight-semibold: 600;
+  --co-font-size-xs: 0.75rem;
+  --co-font-size-sm: 0.875rem;
+  --co-font-size-md: 1rem;
+  --co-font-size-lg: 1.15rem;
+  --co-font-size-xl: 1.5rem;
+  --co-line-height-tight: 1.25;
+  --co-line-height-normal: 1.5;
 
   /* Spacing scale */
   --co-space-1: 0.25rem;
@@ -42,6 +50,13 @@
 
   --co-shadow-sm: 0 1px 4px rgba(29, 29, 27, 0.06);
   --co-shadow-md: 0 8px 24px rgba(29, 29, 27, 0.14);
+  --co-shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.28);
+  --co-backdrop: rgba(15, 15, 14, 0.52);
+  --co-focus-ring: 0 0 0 2px var(--co-accent);
+
+  /* Z-index layers */
+  --co-z-drawer: 1300;
+  --co-z-command: 1400;
 
   /* Monochrome surfaces (Carbon Black #1D1D1B & Smoke White #F6F6F6) */
   --co-bg: light-dark(#f6f6f6, #1d1d1b);
@@ -56,10 +71,11 @@
   --co-text-secondary: light-dark(#4a4a46, #ccccc7);
   --co-text-helper: light-dark(#61615c, #a3a39d);
 
-  /* Accent (Institutional Blue #1652CC in light · Light Blue #5B93FF in dark) */
+  /* Accent (Institutional Blue #1652CC in light · Light Blue #5B93FF in dark)
+   * All derived tokens react dynamically when --co-accent is overridden at runtime. */
   --co-accent: light-dark(#1652cc, #5b93ff);
-  --co-accent-hover: light-dark(#1141a3, #7ca9ff);
-  --co-accent-subtle: light-dark(#e8effc, rgba(91, 147, 255, 0.16));
+  --co-accent-hover: color-mix(in srgb, var(--co-accent) 85%, light-dark(#000000, #ffffff));
+  --co-accent-subtle: color-mix(in srgb, var(--co-accent) 16%, transparent);
   --co-accent-contrast: light-dark(#f6f6f6, #1d1d1b);
   --co-color-primary: var(--co-accent);
 
@@ -77,15 +93,130 @@
   --co-status-live: light-dark(#e11d48, #fb7185);
   --co-status-live-bg: light-dark(#ffe4e6, rgba(251, 113, 133, 0.16));
 
-  /* Chart institutional palette (anchored on C. O. Company blues + monochrome contrast) */
-  --co-chart-color-1: light-dark(#1652cc, #5b93ff);
-  --co-chart-color-2: light-dark(#5b93ff, #93b8ff);
+  /* Chart institutional palette (dynamically anchored on --co-accent + monochrome contrast) */
+  --co-chart-color-1: var(--co-accent);
+  --co-chart-color-2: color-mix(in srgb, var(--co-accent) 62%, light-dark(#ffffff, #e2e8f0));
   --co-chart-color-3: light-dark(#1d1d1b, #e2e2dd);
-  --co-chart-color-4: light-dark(#0284c7, #38bdf8);
+  --co-chart-color-4: color-mix(in srgb, var(--co-accent) 45%, #06b6d4);
   --co-chart-color-5: light-dark(#b45309, #fbbf24);
   --co-chart-color-6: light-dark(#c91d26, #ff8389);
 
-  /* Component-scoped media player & table tokens */
+  /* Component-scoped tokens (override globally or per component instance) */
+  --co-card-bg: var(--co-surface-layer-1);
+  --co-card-border: var(--co-border-subtle);
+  --co-card-radius: var(--co-radius-md);
+  --co-card-text: var(--co-text-primary);
+
+  --co-alert-bg: var(--co-status-info-bg);
+  --co-alert-border: transparent;
+  --co-alert-text: var(--co-text-primary);
+  --co-alert-muted: var(--co-text-secondary);
+  --co-alert-accent: var(--co-accent);
+  --co-alert-radius: var(--co-radius-lg);
+  --co-alert-font: var(--co-font-sans);
+
+  --co-avatar-bg: var(--co-surface-layer-2);
+  --co-avatar-text: var(--co-text-primary);
+  --co-avatar-border: var(--co-surface-layer-1);
+  --co-avatar-font: var(--co-font-sans);
+
+  --co-skeleton-base: var(--co-surface-layer-2);
+  --co-skeleton-highlight: var(--co-surface-layer-3);
+  --co-skeleton-radius: var(--co-radius-sm);
+
+  --co-drawer-bg: var(--co-surface-layer-1);
+  --co-drawer-border: var(--co-border-subtle);
+  --co-drawer-text: var(--co-text-primary);
+  --co-drawer-muted: var(--co-text-secondary);
+  --co-drawer-backdrop: var(--co-backdrop);
+  --co-drawer-shadow: var(--co-shadow-lg);
+  --co-drawer-font: var(--co-font-sans);
+
+  --co-search-bg: var(--co-surface-layer-1);
+  --co-search-border: var(--co-border-subtle);
+  --co-search-border-focus: var(--co-accent);
+  --co-search-text: var(--co-text-primary);
+  --co-search-placeholder: var(--co-text-helper);
+  --co-search-radius: var(--co-radius-pill);
+  --co-search-font: var(--co-font-sans);
+
+  --co-copy-bg: var(--co-surface-layer-2);
+  --co-copy-border: var(--co-border-subtle);
+  --co-copy-text: var(--co-text-primary);
+  --co-copy-success: var(--co-status-success);
+  --co-copy-radius: var(--co-radius-md);
+  --co-copy-font: var(--co-font-mono);
+
+  --co-chip-bg: var(--co-surface-layer-1);
+  --co-chip-hover-bg: var(--co-surface-layer-2);
+  --co-chip-active-bg: var(--co-accent-subtle);
+  --co-chip-border: var(--co-border-subtle);
+  --co-chip-active-border: var(--co-accent);
+  --co-chip-text: var(--co-text-primary);
+  --co-chip-active-text: var(--co-accent);
+  --co-chip-radius: var(--co-radius-md);
+  --co-chip-font: var(--co-font-sans);
+
+  --co-tabs-bg: transparent;
+  --co-tabs-border: var(--co-border-subtle);
+  --co-tabs-text: var(--co-text-secondary);
+  --co-tabs-active-text: var(--co-accent);
+  --co-tabs-active-bg: var(--co-accent-subtle);
+  --co-tabs-indicator: var(--co-accent);
+  --co-tabs-radius: var(--co-radius-md);
+  --co-tabs-font: var(--co-font-sans);
+
+  --co-accordion-bg: var(--co-surface-layer-1);
+  --co-accordion-hover-bg: var(--co-surface-layer-2);
+  --co-accordion-border: var(--co-border-subtle);
+  --co-accordion-text: var(--co-text-primary);
+  --co-accordion-muted: var(--co-text-secondary);
+  --co-accordion-radius: var(--co-radius-md);
+  --co-accordion-font: var(--co-font-sans);
+
+  --co-stepper-bg: var(--co-surface-layer-1);
+  --co-stepper-border: var(--co-border-subtle);
+  --co-stepper-text: var(--co-text-primary);
+  --co-stepper-muted: var(--co-text-secondary);
+  --co-stepper-accent: var(--co-accent);
+  --co-stepper-success: var(--co-status-success);
+  --co-stepper-radius: var(--co-radius-md);
+  --co-stepper-font: var(--co-font-sans);
+
+  --co-cmd-bg: var(--co-surface-layer-1);
+  --co-cmd-surface: var(--co-surface-layer-2);
+  --co-cmd-border: var(--co-border-subtle);
+  --co-cmd-text: var(--co-text-primary);
+  --co-cmd-muted: var(--co-text-secondary);
+  --co-cmd-accent: var(--co-accent);
+  --co-cmd-backdrop: var(--co-backdrop);
+  --co-cmd-radius: var(--co-radius-lg);
+  --co-cmd-font: var(--co-font-sans);
+
+  --co-form-bg: var(--co-surface-layer-1);
+  --co-form-border: var(--co-border-subtle);
+  --co-form-text: var(--co-text-primary);
+  --co-form-muted: var(--co-text-secondary);
+  --co-form-accent: var(--co-accent);
+  --co-form-radius: var(--co-radius-md);
+  --co-form-font: var(--co-font-sans);
+
+  --co-color-picker-bg: var(--co-surface-layer-1);
+  --co-color-picker-border: var(--co-border-subtle);
+  --co-color-picker-text: var(--co-text-primary);
+  --co-color-picker-muted: var(--co-text-secondary);
+  --co-color-picker-radius: var(--co-radius-lg);
+  --co-color-picker-shadow: var(--co-shadow-lg);
+  --co-color-picker-font: var(--co-font-sans);
+
+  --co-progress-bg: var(--co-surface-layer-2);
+  --co-progress-fill: var(--co-accent);
+  --co-progress-buffer: color-mix(in srgb, var(--co-accent) 28%, transparent);
+  --co-progress-text: var(--co-text-primary);
+  --co-progress-muted: var(--co-text-secondary);
+  --co-progress-radius: var(--co-radius-pill);
+  --co-progress-font: var(--co-font-sans);
+
   --co-table-header-bg: light-dark(#e9e9e5, #1b1b19);
   --co-table-divider: light-dark(rgba(29, 29, 27, 0.08), rgba(246, 246, 246, 0.07));
   --co-table-row-hover: light-dark(rgba(29, 29, 27, 0.035), rgba(246, 246, 246, 0.04));
@@ -99,8 +230,16 @@
   --co-player-accent-contrast: var(--co-accent-contrast);
   --co-player-radius: var(--co-radius-md);
   --co-player-video-bg: #1d1d1b;
+  --co-player-artwork-size: 108px;
+  --co-player-artwork-bar-size: 56px;
+  --co-player-live-color: var(--co-status-live);
+  --co-player-live-bg: var(--co-status-live-bg);
 
-  /* Angular Material 3 typography override -> C. O. Company Poppins everywhere */
+  /* Angular Material 3 primary & typography overrides -> C. O. Company tokens everywhere */
+  --mat-sys-primary: var(--co-accent);
+  --mat-sys-on-primary: var(--co-accent-contrast);
+  --mat-sys-primary-container: var(--co-accent-subtle);
+  --mat-sys-on-primary-container: var(--co-accent);
   --mat-sys-plain-font-family: var(--co-font-sans);
   --mat-sys-brand-font-family: var(--co-font-sans);
   --mat-sys-body-large-font: var(--co-font-sans);
@@ -189,6 +328,12 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--co-accent);
 }
 
 /* ============================================================================

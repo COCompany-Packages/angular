@@ -1,4 +1,5 @@
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { TextFieldModule } from '@angular/cdk/text-field';
 import {
   Component,
   computed,
@@ -25,6 +26,7 @@ import { MatChipsModule, type MatChipInputEvent } from '@angular/material/chips'
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule, type MatRadioChange } from '@angular/material/radio';
 import { MatSelectModule, type MatSelectChange } from '@angular/material/select';
 import { MatSlideToggleModule, type MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
@@ -40,6 +42,15 @@ import {
 } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
 import { merge, startWith, switchMap } from 'rxjs';
+export {
+  CoColorPicker,
+  CoProgressBar,
+  type CoColorPickerVariant,
+  type CoProgressMode,
+  type CoProgressSize,
+  type CoProgressVariant,
+} from '@co-company/angular/components/ui';
+export { CoAutocomplete, type CoAutocompleteOption } from './autocomplete.component';
 import {
   provideTemporalDateAdapter,
   TEMPORAL_DATE_FORMATS,
@@ -544,5 +555,299 @@ export class CoDatePicker {
         }
       }
     });
+  }
+}
+
+/**
+ * Multi-line Textarea form control (`co-textarea`) with optional CDK autosize,
+ * character counter (`maxLength`), hints, and reactive error display.
+ */
+@Component({
+  selector: 'co-textarea',
+  standalone: true,
+  imports: [ReactiveFormsModule, TextFieldModule, MatFormFieldModule, MatInputModule],
+  template: `
+    <mat-form-field appearance="outline" class="co-form-field">
+      <mat-label>{{ name() }}</mat-label>
+      <textarea
+        matInput
+        [cdkTextareaAutosize]="autoResize()"
+        [cdkAutosizeMinRows]="rows()"
+        [cdkAutosizeMaxRows]="maxRows()"
+        [rows]="rows()"
+        [placeholder]="placeHolder()"
+        [readonly]="readonly()"
+        [required]="required()"
+        [attr.maxlength]="maxLength()"
+        [formControl]="control()"
+        (input)="valueChange.emit(control().value)"
+      ></textarea>
+      @if (hint()) {
+        <mat-hint>{{ hint() }}</mat-hint>
+      }
+      @if (maxLength() !== null) {
+        <mat-hint align="end">{{ currentLength() }} / {{ maxLength() }}</mat-hint>
+      }
+      @if (errorMessage()) {
+        <mat-error>{{ errorMessage() }}</mat-error>
+      }
+    </mat-form-field>
+  `,
+  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+})
+export class CoTextarea {
+  readonly name = input.required<string>();
+  readonly control = input.required<FormControl<string | null>>();
+  readonly placeHolder = input<string>('');
+  readonly rows = input<number>(3);
+  readonly maxRows = input<number>(8);
+  readonly autoResize = input<boolean>(true);
+  readonly maxLength = input<number | null>(null);
+  readonly required = input<boolean>(false);
+  readonly readonly = input<boolean>(false);
+  readonly hint = input<string>('');
+  readonly errorMessages = input<ErrorMessages>({});
+  readonly valueChange = output<string | null>();
+
+  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
+  private readonly valueTick = toSignal(
+    toObservable(this.control).pipe(
+      switchMap((ctrl) => ctrl.valueChanges.pipe(startWith(ctrl.value))),
+    ),
+    { initialValue: '' as string | null },
+  );
+  protected readonly currentLength = computed(() => String(this.valueTick() ?? '').length);
+}
+
+export interface CoRadioOption<T = string> {
+  readonly value: T;
+  readonly label: string;
+  readonly description?: string;
+  readonly icon?: MaterialIcon;
+  readonly disabled?: boolean;
+}
+
+export type CoRadioVariant = 'standard' | 'cards';
+
+/**
+ * Accessible Radio Group (`co-radio-group`) supporting classic Material radios (`standard`)
+ * and selectable option cards (`cards`) with descriptions, icons, and reactive validation.
+ */
+@Component({
+  selector: 'co-radio-group',
+  standalone: true,
+  imports: [ReactiveFormsModule, MatRadioModule, MatFormFieldModule, CoIcon],
+  template: `
+    <fieldset class="co-radio-fieldset">
+      @if (name()) {
+        <legend class="co-radio-legend">
+          {{ name() }}
+          @if (required()) {
+            <span aria-hidden="true">*</span>
+          }
+        </legend>
+      }
+
+      @if (variant() === 'cards') {
+        <div
+          class="co-radio-cards"
+          [class.co-radio-cards--row]="orientation() === 'horizontal'"
+          role="radiogroup"
+          [attr.aria-label]="name() || 'Options'"
+        >
+          @for (opt of options(); track opt.value) {
+            <button
+              type="button"
+              role="radio"
+              class="co-radio-card"
+              [class.co-radio-card--selected]="control().value === opt.value"
+              [disabled]="opt.disabled ?? false"
+              [attr.aria-checked]="control().value === opt.value"
+              (click)="selectCard(opt)"
+            >
+              @if (opt.icon) {
+                <co-icon class="co-radio-card-icon" [icon]="opt.icon" size="1.25rem" />
+              }
+              <span class="co-radio-card-body">
+                <span class="co-radio-card-label">{{ opt.label }}</span>
+                @if (opt.description) {
+                  <small class="co-radio-card-desc">{{ opt.description }}</small>
+                }
+              </span>
+              <span class="co-radio-dot" aria-hidden="true"></span>
+            </button>
+          }
+        </div>
+      } @else {
+        <mat-radio-group
+          class="co-radio-group"
+          [class.co-radio-group--row]="orientation() === 'horizontal'"
+          [formControl]="control()"
+          [attr.aria-label]="name() || 'Options'"
+          (change)="onMatChange($event)"
+        >
+          @for (opt of options(); track opt.value) {
+            <mat-radio-button [value]="opt.value" [disabled]="opt.disabled ?? false">
+              {{ opt.label }}
+            </mat-radio-button>
+          }
+        </mat-radio-group>
+      }
+
+      @if (hint() && !(control().touched && errorMessage())) {
+        <small class="co-radio-hint">{{ hint() }}</small>
+      }
+      @if (control().touched && errorMessage()) {
+        <mat-error class="co-radio-error">{{ errorMessage() }}</mat-error>
+      }
+    </fieldset>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+        width: 100%;
+      }
+      .co-radio-fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--co-space-2, 0.5rem);
+        font-family: var(--co-form-font, var(--co-font-sans, system-ui, sans-serif));
+      }
+      .co-radio-legend {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--co-form-text, var(--co-text-primary, #1d1d1b));
+        padding: 0;
+      }
+      .co-radio-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .co-radio-group--row {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+      .co-radio-cards {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--co-space-2, 0.5rem);
+      }
+      .co-radio-cards--row {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      }
+      .co-radio-card {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: var(--co-form-radius, var(--co-radius-md, 6px));
+        border: 1px solid var(--co-form-border, var(--co-border-subtle, #deded9));
+        background: var(--co-form-bg, var(--co-surface-layer-1, #ffffff));
+        color: var(--co-form-text, var(--co-text-primary, #1d1d1b));
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          border-color 180ms ease,
+          background-color 180ms ease,
+          box-shadow 180ms ease,
+          transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-radio-card:active:not(:disabled) {
+        transform: scale(0.985);
+      }
+      .co-radio-card:hover:not(:disabled) {
+        background: var(--co-surface-layer-2, #ecece9);
+      }
+      .co-radio-card--selected {
+        border-color: var(--co-form-accent, var(--co-accent, #1652cc));
+        background: var(--co-accent-subtle, #e8effc);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--co-form-accent, var(--co-accent, #1652cc)) 18%, transparent);
+      }
+      .co-radio-card:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .co-radio-card-icon {
+        color: var(--co-form-accent, var(--co-accent, #1652cc));
+      }
+      .co-radio-card-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+      }
+      .co-radio-card-label {
+        font-size: 0.85rem;
+        font-weight: 500;
+      }
+      .co-radio-card-desc {
+        font-size: 0.75rem;
+        color: var(--co-form-muted, var(--co-text-secondary, #4a4a46));
+      }
+      .co-radio-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 2px solid var(--co-border-strong, #8a8a84);
+        flex-shrink: 0;
+        position: relative;
+        transition: border-color 180ms ease;
+      }
+      .co-radio-dot::after {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        border-radius: 999px;
+        background: var(--co-form-accent, var(--co-accent, #1652cc));
+        transform: scale(0);
+        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .co-radio-card--selected .co-radio-dot {
+        border-color: var(--co-form-accent, var(--co-accent, #1652cc));
+      }
+      .co-radio-card--selected .co-radio-dot::after {
+        transform: scale(1);
+      }
+      .co-radio-hint {
+        font-size: 0.75rem;
+        color: var(--co-form-muted, var(--co-text-secondary, #4a4a46));
+      }
+      .co-radio-error {
+        font-size: 0.75rem;
+      }
+    `,
+  ],
+})
+export class CoRadioGroup<T = string> {
+  readonly name = input<string>('');
+  readonly options = input.required<readonly CoRadioOption<T>[]>();
+  readonly control = input.required<FormControl<T | null>>();
+  readonly variant = input<CoRadioVariant>('standard');
+  readonly orientation = input<'vertical' | 'horizontal'>('vertical');
+  readonly required = input<boolean>(false);
+  readonly hint = input<string>('');
+  readonly errorMessages = input<ErrorMessages>({});
+  readonly valueChange = output<T>();
+
+  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
+
+  protected selectCard(opt: CoRadioOption<T>): void {
+    if (opt.disabled) return;
+    this.control().setValue(opt.value);
+    this.control().markAsDirty();
+    this.control().markAsTouched();
+    this.valueChange.emit(opt.value);
+  }
+
+  protected onMatChange(ev: MatRadioChange): void {
+    this.valueChange.emit(ev.value as T);
   }
 }

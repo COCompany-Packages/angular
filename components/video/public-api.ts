@@ -1,4 +1,4 @@
-export { CoVideoPlayerComponent } from './video-player.component';
+export { CoVideoPlayerComponent, type CoVideoLivePosition } from './video-player.component';
 export {
   CoVideoPlaylistComponent,
   type CoVideoLiveConnectivityChecker,

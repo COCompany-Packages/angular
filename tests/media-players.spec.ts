@@ -1014,4 +1014,64 @@ describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponen
     expect(nextBtn?.disabled).toBe(false);
     fix.destroy();
   });
+
+  it('supports livePosition (top-right, top-left, bottom-controls), showTitle toggle, and custom liveColor on video and audio players', async () => {
+    const vFix = TestBed.createComponent(CoVideoPlayerComponent);
+    const vEl = vFix.nativeElement.querySelector('video') as HTMLVideoElement;
+    patchMediaElement(vEl, { duration: Number.POSITIVE_INFINITY, paused: false });
+    vFix.componentRef.setInput('title', 'Live Broadcast');
+    vFix.componentRef.setInput('mode', 'live');
+    vFix.componentRef.setInput('source', {
+      src: 'https://cdn.example.com/live.mp4',
+      mode: 'live',
+      isLive: true,
+    });
+    vFix.componentRef.setInput('liveColor', '#22c55e');
+    vFix.detectChanges();
+    await Promise.resolve();
+    vEl.dispatchEvent(new Event('loadedmetadata'));
+    vEl.dispatchEvent(new Event('canplay'));
+    vFix.detectChanges();
+
+    const vStage = vFix.nativeElement.querySelector('.co-video-player') as HTMLElement;
+    expect(vStage.style.getPropertyValue('--co-player-live-color')).toBe('#22c55e');
+    expect(vFix.nativeElement.querySelector('.co-video-title')?.textContent).toContain('Live Broadcast');
+    expect(
+      vFix.nativeElement.querySelector('[data-live-pos="top-right"] [data-testid="player-live-badge"]'),
+    ).not.toBeNull();
+
+    // Move LIVE badge to top-left
+    vFix.componentRef.setInput('livePosition', 'top-left');
+    vFix.detectChanges();
+    expect(
+      vFix.nativeElement.querySelector('[data-live-pos="top-left"] [data-testid="player-live-badge"]'),
+    ).not.toBeNull();
+
+    // Hide title & move LIVE badge to bottom controls -> top overlay disappears completely
+    vFix.componentRef.setInput('showTitle', false);
+    vFix.componentRef.setInput('livePosition', 'bottom-controls');
+    vFix.detectChanges();
+    expect(vFix.nativeElement.querySelector('.co-video-title')).toBeNull();
+    expect(vFix.nativeElement.querySelector('.co-video-overlay-top')).toBeNull();
+    expect(
+      vFix.nativeElement.querySelector(
+        '.co-video-controls-bar [data-live-pos="bottom-controls"] [data-testid="player-live-badge"]',
+      ),
+    ).not.toBeNull();
+    vFix.destroy();
+
+    // Audio player custom liveColor
+    const aFix = TestBed.createComponent(CoAudioPlayerComponent);
+    aFix.componentRef.setInput('mode', 'live');
+    aFix.componentRef.setInput('liveColor', '#f59e0b');
+    aFix.componentRef.setInput('source', {
+      src: 'https://cdn.example.com/radio.mp3',
+      mode: 'live',
+      isLive: true,
+    });
+    aFix.detectChanges();
+    const aRoot = aFix.nativeElement.querySelector('.co-audio-player') as HTMLElement;
+    expect(aRoot.style.getPropertyValue('--co-player-live-color')).toBe('#f59e0b');
+    aFix.destroy();
+  });
 });

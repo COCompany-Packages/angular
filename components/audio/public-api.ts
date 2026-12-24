@@ -102,6 +102,8 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       [class.co-audio-player--bar]="layout() === 'bar'"
       [class.co-audio-player--docked]="isDocked()"
       [class.co-audio-player--playing]="snap().state === 'playing'"
+      [style.--co-player-live-color]="liveColor() || null"
+      [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Audio player'"
     >
       <audio #audioEl preload="metadata" [attr.controlsList]="controlsList()"></audio>
@@ -858,13 +860,12 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       }
 
       .co-audio-artwork {
+        position: relative;
         grid-area: art;
         align-self: stretch;
-        height: 100%;
-        width: auto;
-        aspect-ratio: 1 / 1;
+        width: var(--co-player-artwork-size, 108px);
+        min-width: var(--co-player-artwork-size, 108px);
         min-height: 96px;
-        min-width: 96px;
         box-sizing: border-box;
         flex-shrink: 0;
         display: flex;
@@ -876,10 +877,15 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         overflow: hidden;
       }
       .co-audio-player--bar .co-audio-artwork {
-        min-height: 52px;
-        min-width: 52px;
+        align-self: center;
+        width: var(--co-player-artwork-bar-size, 56px);
+        height: var(--co-player-artwork-bar-size, 56px);
+        min-width: var(--co-player-artwork-bar-size, 56px);
+        min-height: var(--co-player-artwork-bar-size, 56px);
       }
       .co-audio-artwork-img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -930,7 +936,12 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         text-overflow: ellipsis;
       }
       .co-audio-badges {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
         flex-shrink: 0;
+        --co-status-live: var(--co-player-live-color, #e11d48);
+        --co-status-live-bg: var(--co-player-live-bg, rgba(225, 29, 72, 0.14));
       }
 
       /* Interactive waveform (default) <-> slim precision scrubber (hover/focus) */
@@ -1212,14 +1223,14 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         transition: border-color 140ms ease, background-color 140ms ease;
       }
       .co-go-live-btn:hover {
-        border-color: var(--co-status-live, #e11d48);
-        background: var(--co-status-live-bg, rgba(251, 113, 133, 0.14));
+        border-color: var(--co-player-live-color, var(--co-status-live, #e11d48));
+        background: var(--co-player-live-bg, var(--co-status-live-bg, rgba(251, 113, 133, 0.14)));
       }
       .co-live-dot {
         width: 7px;
         height: 7px;
         border-radius: 999px;
-        background: var(--co-status-live, #e11d48);
+        background: var(--co-player-live-color, var(--co-status-live, #e11d48));
       }
       .co-rate-pill {
         border: 1px solid var(--co-border-subtle, #deded9);
@@ -1532,6 +1543,8 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
           row-gap: 0.4rem;
         }
         .co-audio-player--bar .co-audio-artwork {
+          width: 48px;
+          height: 48px;
           min-height: 48px;
           min-width: 48px;
         }
@@ -1552,6 +1565,9 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
             'primary secondary';
         }
         .co-audio-artwork {
+          align-self: center;
+          width: 56px;
+          height: 56px;
           min-height: 56px;
           min-width: 56px;
         }
@@ -1564,6 +1580,8 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
             'secondary secondary';
         }
         .co-audio-player--bar .co-audio-artwork {
+          width: 44px;
+          height: 44px;
           min-height: 44px;
           min-width: 44px;
         }
@@ -1598,6 +1616,8 @@ export class CoAudioPlayerComponent {
   readonly subtitle = input<string>('');
   readonly artworkUrl = input<string>('');
   readonly artworkAlt = input<string>('');
+  /** Optional custom CSS color for the LIVE badge and Go Live indicator. */
+  readonly liveColor = input<string | null>(null);
   /** Active player presentation (`card` or `bar`). Supports two-way binding via `[(layout)]`. */
   readonly layout = model<CoAudioPlayerLayout>('card');
   /**
@@ -1690,6 +1710,10 @@ export class CoAudioPlayerComponent {
   private readonly ownedBlobUrls: string[] = [];
 
   protected readonly isDocked = computed(() => this.layout() === 'bar' && (this.docked() ?? true));
+  protected readonly liveBgStyle = computed(() => {
+    const c = this.liveColor()?.trim();
+    return c ? `color-mix(in srgb, ${c} 20%, transparent)` : null;
+  });
   protected readonly isPlaylistEnabled = computed(
     () => this.playlistMode() || this.playlist().length > 0,
   );
