@@ -8,6 +8,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import type { BadgeVariant } from '@co-company/angular';
+import { CoBadge, CoButton } from '@co-company/angular/components/ui';
 import {
   executeObservablePipeline,
   type NamedPipelineStage,
@@ -35,6 +37,7 @@ export interface PipelineRunResult<TOutput = unknown> {
   selector: 'co-pipeline',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CoBadge, CoButton],
   template: `
     <section
       class="co-pipeline"
@@ -67,7 +70,12 @@ export interface PipelineRunResult<TOutput = unknown> {
             <div class="co-pipeline-body">
               <div class="co-pipeline-header">
                 <span class="co-pipeline-title">{{ step.label }}</span>
-                <span class="co-pipeline-badge" [attr.data-status]="step.status">{{ step.status }}</span>
+                <co-badge
+                  class="co-pipeline-badge"
+                  [text]="step.status.toUpperCase()"
+                  [variant]="stepBadgeVariant(step.status)"
+                  [pulse]="step.status === 'running'"
+                />
                 @if (step.durationMs !== null) {
                   <span class="co-pipeline-duration">{{ formatMs(step.durationMs) }}</span>
                 }
@@ -79,14 +87,16 @@ export interface PipelineRunResult<TOutput = unknown> {
                 <div class="co-pipeline-error" role="alert">
                   <span>{{ step.error }}</span>
                   @if (allowRetry()) {
-                    <button
-                      type="button"
+                    <co-button
                       class="co-pipeline-retry-btn"
+                      variant="outline"
+                      size="sm"
+                      icon="refresh"
                       [disabled]="running()"
-                      (click)="retryFrom(i)"
+                      (clicked)="retryFrom(i)"
                     >
                       {{ retryLabel() }}
-                    </button>
+                    </co-button>
                   }
                 </div>
               }
@@ -172,15 +182,6 @@ export interface PipelineRunResult<TOutput = unknown> {
         gap: 0.5rem;
       }
       .co-pipeline-title { font-weight: 600; font-size: 0.92rem; }
-      .co-pipeline-badge {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        padding: 2px 6px;
-        border-radius: 999px;
-        background: var(--co-surface-layer-2, #f1f5f9);
-        color: var(--co-text-secondary, #475569);
-      }
       .co-pipeline-duration {
         font-size: 0.78rem;
         font-variant-numeric: tabular-nums;
@@ -204,18 +205,7 @@ export interface PipelineRunResult<TOutput = unknown> {
         font-size: 0.82rem;
       }
       .co-pipeline-retry-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
         flex-shrink: 0;
-        border: 1px solid currentColor;
-        background: transparent;
-        color: inherit;
-        border-radius: 4px;
-        padding: 3px 10px;
-        font-size: 0.78rem;
-        font-weight: 500;
-        cursor: pointer;
       }
     `,
   ],
@@ -265,6 +255,21 @@ export class CoPipeline<TInput = unknown, TOutput = unknown> {
     this.lastOutputs.clear();
     const inputVal = overrideInput !== undefined ? overrideInput : this.initialInput();
     return this.executeFrom(0, inputVal);
+  }
+
+  protected stepBadgeVariant(status: PipelineStepSnapshot['status']): BadgeVariant {
+    switch (status) {
+      case 'running':
+        return 'info';
+      case 'completed':
+        return 'success';
+      case 'error':
+        return 'error';
+      case 'skipped':
+        return 'warning';
+      default:
+        return 'neutral';
+    }
   }
 
   async retryFrom(stepIndex: number): Promise<PipelineRunResult<TOutput>> {

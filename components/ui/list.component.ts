@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { type BadgeVariant, type MaterialIcon } from '@co-company/angular';
+import { CoBadge } from './badge.component';
 import { CoIcon } from './icon.component';
 
 export type CoListMarker =
@@ -73,7 +74,7 @@ function toRoman(num: number): string {
   selector: 'co-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CoIcon],
+  imports: [CoIcon, CoBadge],
   template: `
     @if (isOrdered()) {
       <ol
@@ -108,12 +109,7 @@ function toRoman(num: number): string {
               <div class="co-list-title-row">
                 <span class="co-list-label">{{ item.label }}</span>
                 @if (item.badge) {
-                  <span
-                    class="co-list-badge"
-                    [attr.data-variant]="item.badgeVariant ?? 'neutral'"
-                  >
-                    {{ item.badge }}
-                  </span>
+                  <co-badge [text]="item.badge" [variant]="item.badgeVariant ?? 'neutral'" />
                 }
               </div>
               @if (item.description) {
@@ -168,12 +164,7 @@ function toRoman(num: number): string {
               <div class="co-list-title-row">
                 <span class="co-list-label">{{ item.label }}</span>
                 @if (item.badge) {
-                  <span
-                    class="co-list-badge"
-                    [attr.data-variant]="item.badgeVariant ?? 'neutral'"
-                  >
-                    {{ item.badge }}
-                  </span>
+                  <co-badge [text]="item.badge" [variant]="item.badgeVariant ?? 'neutral'" />
                 }
               </div>
               @if (item.description) {
@@ -351,32 +342,6 @@ function toRoman(num: number): string {
         color: var(--co-list-muted, var(--co-text-secondary, #4a4a46));
         font-variant-numeric: tabular-nums;
         margin-left: auto;
-      }
-      .co-list-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.1rem 0.48rem;
-        border-radius: var(--co-radius-pill, 9999px);
-        font-size: 0.72rem;
-        font-weight: 500;
-        background: var(--co-status-neutral-bg, #ecece9);
-        color: var(--co-status-neutral, #4a4a46);
-      }
-      .co-list-badge[data-variant='info'] {
-        background: var(--co-status-info-bg);
-        color: var(--co-status-info);
-      }
-      .co-list-badge[data-variant='success'] {
-        background: var(--co-status-success-bg);
-        color: var(--co-status-success);
-      }
-      .co-list-badge[data-variant='warning'] {
-        background: var(--co-status-warning-bg);
-        color: var(--co-status-warning);
-      }
-      .co-list-badge[data-variant='error'] {
-        background: var(--co-status-error-bg);
-        color: var(--co-status-error);
       }
       @media (prefers-reduced-motion: reduce) {
         .co-list-item,

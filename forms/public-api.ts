@@ -45,10 +45,15 @@ import { merge, startWith, switchMap } from 'rxjs';
 export {
   CoColorPicker,
   CoProgressBar,
+  CoSlider,
+  type CoColorPickerShape,
+  type CoColorPickerSize,
   type CoColorPickerVariant,
   type CoProgressMode,
   type CoProgressSize,
   type CoProgressVariant,
+  type CoSliderLayout,
+  type CoSliderSize,
 } from '@co-company/angular/components/ui';
 export {
   CoCheckboxGroup,

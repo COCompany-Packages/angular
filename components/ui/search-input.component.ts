@@ -11,6 +11,7 @@ import {
   PLATFORM_ID,
   viewChild,
 } from '@angular/core';
+import { CoBadge } from './badge.component';
 import { CoIcon } from './icon.component';
 
 /**
@@ -20,7 +21,7 @@ import { CoIcon } from './icon.component';
 @Component({
   selector: 'co-search-input',
   standalone: true,
-  imports: [CoIcon],
+  imports: [CoBadge, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="co-search" [class.co-search--disabled]="disabled()">
@@ -48,7 +49,15 @@ import { CoIcon } from './icon.component';
           <co-icon icon="close" size="1rem" />
         </button>
       } @else if (shortcutHint()) {
-        <kbd class="co-search-kbd">{{ shortcutHint() }}</kbd>
+        <co-badge
+          class="co-search-kbd"
+          [text]="shortcutHint()!"
+          variant="neutral"
+          shape="rounded"
+          size="sm"
+          [bordered]="true"
+          [monospace]="true"
+        />
       }
     </div>
   `,
@@ -131,14 +140,6 @@ import { CoIcon } from './icon.component';
         }
       }
       .co-search-kbd {
-        padding: 0.1rem 0.45rem;
-        border-radius: var(--co-radius-sm, 4px);
-        border: 1px solid var(--co-border-subtle, #deded9);
-        background: var(--co-surface-layer-2, #ecece9);
-        color: var(--co-text-secondary, #4a4a46);
-        font-family: var(--co-font-sans, system-ui, sans-serif);
-        font-size: 0.72rem;
-        line-height: 1.3;
         flex-shrink: 0;
       }
       .co-search-spinner {

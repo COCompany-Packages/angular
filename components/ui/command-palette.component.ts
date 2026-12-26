@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
+import { CoBadge } from './badge.component';
 import { CoIcon } from './icon.component';
 
 export interface CoCommandItem {
@@ -38,7 +39,7 @@ const CMD_EXIT_MS = 190;
 @Component({
   selector: 'co-command-palette',
   standalone: true,
-  imports: [CoIcon],
+  imports: [CoBadge, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rendered()) {
@@ -63,7 +64,15 @@ const CMD_EXIT_MS = 190;
               (input)="onQueryInput($event)"
               (keydown)="onInputKeydown($event)"
             />
-            <kbd class="co-cmd-esc">ESC</kbd>
+            <co-badge
+              class="co-cmd-esc"
+              text="ESC"
+              variant="neutral"
+              shape="rounded"
+              size="sm"
+              [bordered]="true"
+              [monospace]="true"
+            />
           </div>
 
           <div class="co-cmd-results" role="listbox">
@@ -91,10 +100,18 @@ const CMD_EXIT_MS = 190;
                     }
                   </span>
                   @if (item.group) {
-                    <span class="co-cmd-group">{{ item.group }}</span>
+                    <co-badge class="co-cmd-group" [text]="item.group" variant="neutral" size="sm" />
                   }
                   @if (item.shortcut) {
-                    <kbd class="co-cmd-shortcut">{{ item.shortcut }}</kbd>
+                    <co-badge
+                      class="co-cmd-shortcut"
+                      [text]="item.shortcut"
+                      variant="neutral"
+                      shape="rounded"
+                      size="sm"
+                      [bordered]="true"
+                      [monospace]="true"
+                    />
                   }
                 </button>
               }
@@ -165,14 +182,8 @@ const CMD_EXIT_MS = 190;
         font-size: 0.94rem;
       }
       .co-cmd-esc,
-      .co-cmd-shortcut {
-        padding: 0.12rem 0.42rem;
-        border-radius: var(--co-radius-sm, 4px);
-        border: 1px solid var(--co-cmd-border, var(--co-border-subtle, #deded9));
-        background: var(--co-cmd-surface, var(--co-surface-layer-2, #ecece9));
-        color: var(--co-cmd-muted, var(--co-text-secondary, #4a4a46));
-        font-family: inherit;
-        font-size: 0.7rem;
+      .co-cmd-shortcut,
+      .co-cmd-group {
         flex-shrink: 0;
       }
       .co-cmd-results {
@@ -210,6 +221,11 @@ const CMD_EXIT_MS = 190;
       .co-cmd-item--active {
         background: var(--co-cmd-surface, var(--co-surface-layer-2, #ecece9));
       }
+      .co-cmd-item--active .co-cmd-shortcut {
+        --co-badge-color: var(--co-cmd-accent, var(--co-accent, #1652cc));
+        --co-badge-bg: color-mix(in srgb, var(--co-cmd-accent, var(--co-accent, #1652cc)) 14%, transparent);
+        --co-badge-border: color-mix(in srgb, var(--co-cmd-accent, var(--co-accent, #1652cc)) 45%, transparent);
+      }
       .co-cmd-item:active:not(:disabled) {
         transform: scale(0.99);
       }
@@ -232,13 +248,6 @@ const CMD_EXIT_MS = 190;
       }
       .co-cmd-item-desc {
         font-size: 0.75rem;
-        color: var(--co-cmd-muted, var(--co-text-secondary, #4a4a46));
-      }
-      .co-cmd-group {
-        font-size: 0.7rem;
-        padding: 0.08rem 0.45rem;
-        border-radius: 999px;
-        background: var(--co-cmd-surface, var(--co-surface-layer-2, #ecece9));
         color: var(--co-cmd-muted, var(--co-text-secondary, #4a4a46));
       }
       @keyframes co-cmd-fade-in {

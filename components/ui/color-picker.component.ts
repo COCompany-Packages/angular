@@ -24,6 +24,8 @@ import type { ErrorMessages } from '@co-company/angular';
 import { CoIcon } from './icon.component';
 
 export type CoColorPickerVariant = 'pill' | 'field';
+export type CoColorPickerSize = 'sm' | 'md' | 'lg';
+export type CoColorPickerShape = 'default' | 'rounded' | 'pill';
 
 interface HsvColor {
   readonly h: number; // 0..360
@@ -203,13 +205,22 @@ function hsvToHex(h: number, s: number, v: number): string {
         <button
           type="button"
           class="co-color-pill"
+          [class.co-color-pill--sm]="size() === 'sm'"
+          [class.co-color-pill--md]="size() === 'md'"
+          [class.co-color-pill--lg]="size() === 'lg'"
+          [class.co-color-pill--rounded]="shape() === 'rounded'"
+          [class.co-color-pill--pill]="shape() === 'pill'"
           [disabled]="isDisabled()"
           [attr.aria-label]="displayLabel() || ariaLabel()"
           [attr.aria-expanded]="open()"
           aria-haspopup="dialog"
           (click)="togglePopover()"
         >
-          <span class="co-color-swatch" [style.background]="resolvedHex()"></span>
+          <span
+            class="co-color-swatch"
+            [class.co-color-swatch--circle]="shape() === 'pill'"
+            [style.background]="resolvedHex()"
+          ></span>
           @if (displayLabel()) {
             <span class="co-color-pill-label">{{ displayLabel() }}</span>
           }
@@ -344,36 +355,58 @@ function hsvToHex(h: number, s: number, v: number): string {
         pointer-events: none;
       }
 
-      /* Pill trigger */
+      /* Compact trigger aligned with CoButton sizes & radius tokens */
       .co-color-pill {
         box-sizing: border-box;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
-        height: 40px;
-        padding: 0 0.78rem 0 0.52rem;
-        border-radius: var(--co-radius-pill, 9999px);
-        border: 1px solid var(--co-color-picker-border, var(--co-border-strong, #8a8a84));
+        gap: 0.45rem;
+        height: 38px;
+        padding: 0 0.72rem 0 0.62rem;
+        border-radius: var(--co-radius-md, 6px);
+        border: 1px solid var(--co-color-picker-border, var(--co-border-subtle, #deded9));
         background: var(--co-color-picker-bg, var(--co-surface-layer-1, #ffffff));
         color: var(--co-color-picker-text, var(--co-text-primary, #1d1d1b));
         font-family: inherit;
-        font-size: 0.82rem;
+        font-size: 0.875rem;
         font-weight: 500;
-        line-height: 1;
+        line-height: 1.25;
         cursor: pointer;
         transition:
           border-color 160ms ease,
           background-color 160ms ease,
+          color 160ms ease,
           box-shadow 160ms ease,
-          transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+          transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-color-pill--sm {
+        height: 32px;
+        padding: 0 0.58rem 0 0.52rem;
+        font-size: 0.8rem;
+        gap: 0.4rem;
+      }
+      .co-color-pill--lg {
+        height: 44px;
+        padding: 0 0.95rem 0 0.78rem;
+        font-size: 0.95rem;
+      }
+      .co-color-pill--rounded {
+        border-radius: var(--co-radius-lg, 12px);
+      }
+      .co-color-pill--pill {
+        border-radius: var(--co-radius-pill, 9999px);
       }
       .co-color-pill:hover {
         border-color: var(--co-accent, #1652cc);
         background: var(--co-surface-layer-2, #ecece9);
+        color: var(--co-accent, #1652cc);
+      }
+      .co-color-pill:hover .co-color-chevron {
+        color: var(--co-accent, #1652cc);
       }
       .co-color-pill:active {
-        transform: scale(0.97);
+        transform: scale(0.975);
       }
       .co-color-root--open .co-color-pill,
       .co-color-root--open .co-color-field {
@@ -387,31 +420,40 @@ function hsvToHex(h: number, s: number, v: number): string {
       .co-color-swatch {
         box-sizing: border-box;
         display: inline-block;
-        width: 20px;
-        height: 20px;
-        border-radius: 999px;
-        border: 2px solid color-mix(in srgb, var(--co-text-primary, #1d1d1b) 16%, transparent);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+        width: 16px;
+        height: 16px;
+        border-radius: var(--co-radius-sm, 4px);
+        border: 1.5px solid color-mix(in srgb, var(--co-text-primary, #1d1d1b) 18%, transparent);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
         flex-shrink: 0;
         transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-color-pill--sm .co-color-swatch {
+        width: 14px;
+        height: 14px;
+      }
+      .co-color-swatch--circle {
+        border-radius: 50%;
       }
       .co-color-pill:hover .co-color-swatch {
         transform: scale(1.08);
       }
       .co-color-pill-label {
-        display: inline-flex;
-        align-items: center;
+        display: inline-block;
         line-height: 1;
         white-space: nowrap;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
       }
       .co-color-pill-hex {
-        display: inline-flex;
-        align-items: center;
+        display: inline-block;
         line-height: 1;
         font-family: var(--co-font-mono, monospace);
         font-size: 0.74rem;
         color: var(--co-color-picker-muted, var(--co-text-secondary, #4a4a46));
         letter-spacing: 0.02em;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
       }
       .co-color-chevron {
         display: inline-flex;
@@ -715,6 +757,10 @@ export class CoColorPicker implements ControlValueAccessor {
   readonly name = input<string>('');
   readonly label = input<string>('');
   readonly variant = input<CoColorPickerVariant>('pill');
+  /** Trigger size for compact mode (`sm`: 32px, `md`: 38px, `lg`: 44px — matches `CoButton`). */
+  readonly size = input<CoColorPickerSize>('md');
+  /** Trigger corner shape (`default` follows `--co-radius-md`, `rounded`, or `pill`). */
+  readonly shape = input<CoColorPickerShape>('default');
   readonly presets = input<readonly string[]>(DEFAULT_COLOR_PRESETS);
   readonly showHex = input<boolean>(true);
   readonly showPresets = input<boolean>(true);

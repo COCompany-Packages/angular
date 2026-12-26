@@ -1,6 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, DestroyRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -15,7 +14,12 @@ import type {
   DocumentViewerModalData,
   UploadFileModalData,
 } from '@co-company/angular';
-import { CoBadge, CoIcon, CoStatePanel, CoUploadFile } from '@co-company/angular/components/ui';
+import {
+  CoBadge,
+  CoButton,
+  CoStatePanel,
+  CoUploadFile,
+} from '@co-company/angular/components/ui';
 import {
   detectDocumentPreviewKind,
   downloadBlob,
@@ -33,29 +37,26 @@ import { firstValueFrom } from 'rxjs';
 @Component({
   selector: 'co-confirm-modal',
   standalone: true,
-  imports: [MatButtonModule, MatDialogTitle, MatDialogContent, MatDialogActions],
+  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, CoButton],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content class="co-confirm-message">{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end" class="co-confirm-actions">
-      <button mat-button type="button" (click)="dialogRef.close()">
+      <co-button variant="ghost" (clicked)="dialogRef.close()">
         {{ data.cancelText || 'Cancel' }}
-      </button>
-      <button
-        mat-flat-button
-        type="button"
-        [class.co-btn-destructive]="data.destructive"
-        (click)="dialogRef.close('confirm')"
+      </co-button>
+      <co-button
+        [variant]="data.destructive ? 'danger' : 'solid'"
+        (clicked)="dialogRef.close('confirm')"
       >
         {{ data.confirmText || 'Confirm' }}
-      </button>
+      </co-button>
     </mat-dialog-actions>
   `,
   styles: [
     `
       .co-confirm-message { color: var(--co-text-secondary, #4a525a); line-height: 1.5; }
       .co-confirm-actions { gap: var(--co-space-2, 0.5rem); }
-      .co-btn-destructive { background-color: var(--co-status-error, #dc2626) !important; color: #ffffff !important; }
     `,
   ],
 })
@@ -81,7 +82,7 @@ export class CoConfirmDialogService {
 @Component({
   selector: 'co-upload-file-modal',
   standalone: true,
-  imports: [MatButtonModule, MatDialogTitle, MatDialogContent, MatDialogActions, CoUploadFile],
+  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, CoButton, CoUploadFile],
   template: `
     <h2 mat-dialog-title>{{ data.title || 'Upload files' }}</h2>
     <mat-dialog-content>
@@ -94,7 +95,7 @@ export class CoConfirmDialogService {
       />
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="dialogRef.close()">Cancel</button>
+      <co-button variant="ghost" (clicked)="dialogRef.close()">Cancel</co-button>
     </mat-dialog-actions>
   `,
 })
@@ -106,7 +107,7 @@ export class CoUploadFileModal {
 @Component({
   selector: 'co-document-viewer',
   standalone: true,
-  imports: [MatButtonModule, CoBadge, CoIcon, CoStatePanel],
+  imports: [CoBadge, CoButton, CoStatePanel],
   template: `
     <div class="co-doc-modal">
       <header class="co-doc-header">
@@ -122,22 +123,22 @@ export class CoUploadFileModal {
         </div>
         <div class="co-doc-actions">
           @if (blob()) {
-            <button mat-stroked-button type="button" (click)="openInNewTab()">
-              <span class="co-doc-btn-inner">
-                <co-icon icon="open_in_new" size="1rem" />
-                <span>Open</span>
-              </span>
-            </button>
-            <button mat-flat-button type="button" (click)="downloadCurrent()">
-              <span class="co-doc-btn-inner">
-                <co-icon icon="download" size="1rem" />
-                <span>Download</span>
-              </span>
-            </button>
+            <co-button variant="outline" size="sm" icon="open_in_new" (clicked)="openInNewTab()">
+              Open
+            </co-button>
+            <co-button variant="solid" size="sm" icon="download" (clicked)="downloadCurrent()">
+              Download
+            </co-button>
           }
-          <button mat-icon-button type="button" aria-label="Close" (click)="dialogRef.close()">
-            <co-icon icon="close" />
-          </button>
+          <co-button
+            variant="ghost"
+            size="sm"
+            icon="close"
+            [iconOnly]="true"
+            [rounded]="true"
+            ariaLabel="Close"
+            (clicked)="dialogRef.close()"
+          />
         </div>
       </header>
       <div class="co-doc-body">
@@ -198,14 +199,14 @@ export class CoUploadFileModal {
               @if (activeSheet()) {
                 <div class="co-sheet-controls">
                   @for (sheet of spreadsheet()!.sheets; track sheet.name) {
-                    <button
-                      mat-stroked-button
-                      type="button"
+                    <co-button
+                      variant="outline"
+                      size="sm"
                       [disabled]="activeSheetIndex() === $index"
-                      (click)="activeSheetIndex.set($index)"
+                      (clicked)="activeSheetIndex.set($index)"
                     >
                       {{ sheet.name }}
-                    </button>
+                    </co-button>
                   }
                 </div>
                 <div class="co-sheet-wrap">
@@ -274,7 +275,6 @@ export class CoUploadFileModal {
       .co-doc-title { margin: 0; font-size: 1.05rem; font-weight: 600; }
       .co-doc-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.8rem; color: var(--co-text-secondary, #4a525a); }
       .co-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-      .co-doc-btn-inner { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; line-height: 1.25; }
       .co-doc-body { flex: 1; overflow: auto; padding: 1rem; }
       .co-doc-iframe { width: 100%; height: 100%; border: 0; }
       .co-doc-image-wrap { display: flex; justify-content: center; }

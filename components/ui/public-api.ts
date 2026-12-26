@@ -1,15 +1,19 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   contentChild,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   linkedSignal,
   output,
+  PLATFORM_ID,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,10 +21,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import {
   type AppShellNavItem,
-  type BadgeVariant,
   type BreadcrumbItem,
   type CoBrandLogoVariant,
   type MaterialIcon,
@@ -30,9 +34,11 @@ import {
 import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
 import { CoThemeService } from '@co-company/angular/services';
 import { formatBytes } from '@co-company/utils';
+import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
 
 export { CoIcon } from './icon.component';
+export { CoBadge, type CoBadgeShape, type CoBadgeSize } from './badge.component';
 export { CoAlert, type CoAlertMode, type CoAlertVariant } from './alert.component';
 export {
   CoAvatar,
@@ -50,7 +56,17 @@ export { CoTabs, type CoTabItem, type CoTabsVariant } from './tabs.component';
 export { CoAccordion, type CoAccordionItem } from './accordion.component';
 export { CoStepper, type CoStepperOrientation, type CoStepperStep } from './stepper.component';
 export { CoCommandPalette, type CoCommandItem } from './command-palette.component';
-export { CoColorPicker, type CoColorPickerVariant } from './color-picker.component';
+export {
+  CoColorPicker,
+  type CoColorPickerShape,
+  type CoColorPickerSize,
+  type CoColorPickerVariant,
+} from './color-picker.component';
+export {
+  CoSlider,
+  type CoSliderLayout,
+  type CoSliderSize,
+} from './slider.component';
 export {
   CoProgressBar,
   type CoProgressMode,
@@ -64,7 +80,12 @@ export {
   type CoMenuPosition,
   type CoMenuTriggerVariant,
 } from './menu.component';
-export { CoButton, type CoButtonSize, type CoButtonVariant } from './button.component';
+export {
+  CoButton,
+  type CoButtonShape,
+  type CoButtonSize,
+  type CoButtonVariant,
+} from './button.component';
 export {
   CoButtonToggle,
   type CoButtonToggleOption,
@@ -79,93 +100,6 @@ export {
   type CoListMarker,
   type CoListVariant,
 } from './list.component';
-
-@Component({
-  selector: 'co-badge',
-  standalone: true,
-  imports: [CoIcon],
-  template: `
-    <span class="co-badge" [class]="'co-badge co-badge--' + variant()">
-      @if (showDot()) {
-        <span class="co-badge-dot" aria-hidden="true"></span>
-      }
-      @if (icon()) {
-        <co-icon [icon]="icon()!" size="0.9rem" />
-      }
-      <span>{{ text() }}</span>
-    </span>
-  `,
-  styles: [
-    `
-      .co-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        padding: 0.175rem 0.625rem;
-        border-radius: var(--co-radius-pill, 9999px);
-        font-size: 0.75rem;
-        font-weight: 500;
-        line-height: 1.4;
-        white-space: nowrap;
-      }
-      .co-badge--neutral {
-        color: var(--co-status-neutral, #4b5563);
-        background: var(--co-status-neutral-bg, #f3f4f6);
-      }
-      .co-badge--info {
-        color: var(--co-status-info, #0284c7);
-        background: var(--co-status-info-bg, #e0f2fe);
-      }
-      .co-badge--success {
-        color: var(--co-status-success, #15803d);
-        background: var(--co-status-success-bg, #dcfce7);
-      }
-      .co-badge--warning {
-        color: var(--co-status-warning, #b45309);
-        background: var(--co-status-warning-bg, #fef3c7);
-      }
-      .co-badge--error {
-        color: var(--co-status-error, #dc2626);
-        background: var(--co-status-error-bg, #fee2e2);
-      }
-      .co-badge--live {
-        color: var(--co-status-live, #e11d48);
-        background: var(--co-status-live-bg, #ffe4e6);
-      }
-      .co-badge-dot {
-        width: 0.45rem;
-        height: 0.45rem;
-        border-radius: 50%;
-        background: currentColor;
-        animation: co-badge-pulse 1.6s ease-in-out infinite;
-      }
-      @keyframes co-badge-pulse {
-        0%,
-        100% {
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.45;
-          transform: scale(0.85);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .co-badge-dot {
-          animation: none;
-        }
-      }
-    `,
-  ],
-})
-export class CoBadge {
-  readonly text = input.required<string>();
-  readonly variant = input<BadgeVariant>('neutral');
-  readonly icon = input<MaterialIcon | null>(null);
-  readonly pulse = input<boolean>(false);
-
-  protected readonly showDot = computed(() => this.variant() === 'live' || this.pulse());
-}
 
 @Component({
   selector: 'co-card',
@@ -290,22 +224,23 @@ export class CoCard {
         color: var(--co-text-helper, #6b7280);
       }
       .co-crumb-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        line-height: 1.3;
+        display: inline-block;
+        line-height: 1;
         color: var(--co-text-secondary, #4a525a);
         text-decoration: none;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
       }
       .co-crumb-link:hover {
         text-decoration: underline;
       }
       .co-crumb-current {
-        display: inline-flex;
-        align-items: center;
-        line-height: 1.3;
+        display: inline-block;
+        line-height: 1;
         color: var(--co-text-primary, #1d1d1b);
         font-weight: 500;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
       }
       .co-header-title {
         margin: 0;
@@ -347,7 +282,7 @@ export class CoPageHeader {
 @Component({
   selector: 'co-state-panel',
   standalone: true,
-  imports: [MatButtonModule, MatProgressSpinnerModule, CoIcon],
+  imports: [MatProgressSpinnerModule, CoButton, CoIcon],
   host: { '[attr.title]': 'null' },
   template: `
     <section
@@ -370,9 +305,9 @@ export class CoPageHeader {
             <p class="co-state-desc">{{ description() }}</p>
           }
           @if (actionLabel()) {
-            <button mat-flat-button type="button" (click)="action.emit()">
+            <co-button variant="solid" (clicked)="action.emit()">
               {{ actionLabel() }}
-            </button>
+            </co-button>
           }
         }
         @case ('error') {
@@ -382,9 +317,9 @@ export class CoPageHeader {
             <p class="co-state-desc">{{ description() }}</p>
           }
           @if (actionLabel()) {
-            <button mat-stroked-button type="button" (click)="action.emit()">
+            <co-button variant="outline" (clicked)="action.emit()">
               {{ actionLabel() }}
-            </button>
+            </co-button>
           }
         }
       }
@@ -660,16 +595,19 @@ export class CoThemeToggle {
           opacity 180ms ease;
       }
       .co-brand-wordmark {
+        display: inline-block;
         font-family: var(--co-font-sans, system-ui, sans-serif);
         font-size: 0.95rem;
         font-weight: 600;
         letter-spacing: 0.04em;
-        line-height: 1.1;
+        line-height: 1;
         color: var(--co-text-primary, currentColor);
         white-space: nowrap;
         overflow: hidden;
         max-width: var(--co-brand-text-max-width, 280px);
         opacity: var(--co-brand-text-opacity, 1);
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
         transition:
           max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
           opacity 180ms ease;
@@ -729,10 +667,95 @@ export class CoBrandBadge {
 
 export type AppShellHoverMode = 'overlay' | 'push';
 
+interface ParsedNavUrl {
+  readonly path: string;
+  readonly fragment: string | null;
+}
+
+interface NavMatchResult {
+  readonly itemKey: string;
+  readonly ancestorKeys: readonly string[];
+  readonly score: number;
+}
+
+function parseNavUrl(rawUrl: string): ParsedNavUrl {
+  const [beforeHash, hash] = rawUrl.split('#');
+  const [rawPath] = (beforeHash ?? '').split('?');
+  const normalized = (rawPath ?? '/').replace(/\/+$/, '') || '/';
+  return {
+    path: normalized.startsWith('/') ? normalized : `/${normalized}`,
+    fragment: hash ? decodeURIComponent(hash) : null,
+  };
+}
+
+function resolveNavItemKey(item: AppShellNavItem, parentKey: string, index: number): string {
+  if (item.id) return item.id;
+  if (item.route) {
+    return item.fragment ? `${item.route}#${item.fragment}` : item.route;
+  }
+  return `${parentKey}/${index}:${item.label}`;
+}
+
+function findBestNavMatch(
+  items: readonly AppShellNavItem[],
+  current: ParsedNavUrl,
+  parentKey = '',
+  ancestors: readonly string[] = [],
+): NavMatchResult | null {
+  let best: NavMatchResult | null = null;
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    const key = resolveNavItemKey(item, parentKey, i);
+
+    if (item.route) {
+      const target = parseNavUrl(item.route);
+      const targetFragment = item.fragment ?? target.fragment;
+      let score = 0;
+      if (targetFragment) {
+        if (current.path === target.path && current.fragment === targetFragment) {
+          score = 1000 + target.path.length + targetFragment.length;
+        }
+      } else if (current.path === target.path) {
+        score = 500 + target.path.length;
+      } else if (!item.exact && target.path !== '/' && current.path.startsWith(`${target.path}/`)) {
+        score = 100 + target.path.length;
+      }
+
+      if (score > 0 && (!best || score > best.score)) {
+        best = { itemKey: key, ancestorKeys: ancestors, score };
+      }
+    }
+
+    if (item.children && item.children.length > 0) {
+      const childBest = findBestNavMatch(item.children, current, key, [...ancestors, key]);
+      if (childBest && (!best || childBest.score > best.score)) {
+        best = childBest;
+      }
+    }
+  }
+  return best;
+}
+
+function collectDefaultExpandedKeys(
+  items: readonly AppShellNavItem[],
+  parentKey = '',
+  acc: string[] = [],
+): string[] {
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    const key = resolveNavItemKey(item, parentKey, i);
+    if (item.children && item.children.length > 0) {
+      if (item.expanded) acc.push(key);
+      collectDefaultExpandedKeys(item.children, key, acc);
+    }
+  }
+  return acc;
+}
+
 @Component({
   selector: 'co-app-shell',
   standalone: true,
-  imports: [MatButtonModule, RouterLink, RouterLinkActive, CoIcon],
+  imports: [MatButtonModule, NgTemplateOutlet, RouterLink, CoIcon],
   template: `
     <div
       class="co-shell"
@@ -776,22 +799,119 @@ export type AppShellHoverMode = 'overlay' | 'push';
           </div>
 
           <nav class="co-shell-nav">
-            @for (item of navItems(); track item.route) {
-              <a
-                class="co-shell-nav-item"
-                [routerLink]="item.route"
-                routerLinkActive="co-shell-nav-item--active"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                [attr.title]="visuallyCollapsed() ? item.label : null"
-                (click)="onNavSelect()"
-              >
-                <co-icon [icon]="item.icon" size="1.25rem" />
-                <span class="co-shell-nav-label">{{ item.label }}</span>
-                @if (item.badge !== undefined && item.badge !== null) {
-                  <span class="co-shell-nav-badge">{{ item.badge }}</span>
+            <ng-template #navTree let-items="items" let-depth="depth" let-parentKey="parentKey">
+              @for (item of items; track (item.id ?? item.route ?? item.label) + '-' + $index) {
+                @let key = itemKey(item, parentKey, $index);
+                @let hasChildren = (item.children?.length ?? 0) > 0;
+                @let expanded = isGroupExpanded(key);
+                @let isActive = isItemActive(key);
+                @let hasActiveChild = isAncestorActive(key);
+
+                @if (hasChildren) {
+                  <div class="co-shell-nav-group" [class.co-shell-nav-group--open]="expanded">
+                    @if (item.route) {
+                      <div
+                        class="co-shell-nav-parent-row"
+                        [class.co-shell-nav-item--active]="isActive"
+                        [class.co-shell-nav-item--ancestor-active]="!isActive && hasActiveChild"
+                      >
+                        <a
+                          class="co-shell-nav-item co-shell-nav-item--split"
+                          [class.co-shell-nav-item--nested]="depth > 0"
+                          [routerLink]="item.route"
+                          [fragment]="item.fragment"
+                          [queryParams]="item.queryParams ?? null"
+                          [attr.aria-current]="isActive ? 'page' : null"
+                          [attr.title]="visuallyCollapsed() ? item.label : null"
+                          (click)="onGroupRouteClick(key)"
+                        >
+                          <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                          <span class="co-shell-nav-label">{{ item.label }}</span>
+                          @if (item.badge !== undefined && item.badge !== null) {
+                            <span class="co-shell-nav-badge">{{ item.badge }}</span>
+                          }
+                        </a>
+                        <button
+                          type="button"
+                          class="co-shell-nav-chevron-btn"
+                          [attr.aria-label]="'Toggle ' + item.label"
+                          [attr.aria-expanded]="expanded"
+                          (click)="toggleGroup(key, depth)"
+                        >
+                          <co-icon
+                            class="co-shell-nav-chevron"
+                            [class.co-shell-nav-chevron--open]="expanded"
+                            icon="expand_more"
+                            size="1.05rem"
+                          />
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        class="co-shell-nav-item co-shell-nav-item--group-btn"
+                        [class.co-shell-nav-item--nested]="depth > 0"
+                        [class.co-shell-nav-item--ancestor-active]="hasActiveChild"
+                        [attr.aria-expanded]="expanded"
+                        [attr.title]="visuallyCollapsed() ? item.label : null"
+                        (click)="toggleGroup(key, depth)"
+                      >
+                        <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                        <span class="co-shell-nav-label">{{ item.label }}</span>
+                        @if (item.badge !== undefined && item.badge !== null) {
+                          <span class="co-shell-nav-badge">{{ item.badge }}</span>
+                        }
+                        <co-icon
+                          class="co-shell-nav-chevron"
+                          [class.co-shell-nav-chevron--open]="expanded"
+                          icon="expand_more"
+                          size="1.05rem"
+                        />
+                      </button>
+                    }
+
+                    <div
+                      class="co-shell-subnav-collapse"
+                      [class.co-shell-subnav-collapse--open]="expanded && !visuallyCollapsed()"
+                      [attr.aria-hidden]="!expanded || visuallyCollapsed()"
+                    >
+                      <div class="co-shell-subnav-inner">
+                        <div class="co-shell-subnav-list">
+                          <ng-container
+                            *ngTemplateOutlet="
+                              navTree;
+                              context: { items: item.children, depth: depth + 1, parentKey: key }
+                            "
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                } @else {
+                  <a
+                    class="co-shell-nav-item"
+                    [class.co-shell-nav-item--nested]="depth > 0"
+                    [class.co-shell-nav-item--active]="isActive"
+                    [routerLink]="item.route ?? null"
+                    [fragment]="item.fragment"
+                    [queryParams]="item.queryParams ?? null"
+                    [attr.aria-current]="isActive ? 'page' : null"
+                    [attr.title]="visuallyCollapsed() ? item.label : null"
+                    (click)="onNavSelect()"
+                  >
+                    <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                    <span class="co-shell-nav-label">{{ item.label }}</span>
+                    @if (item.badge !== undefined && item.badge !== null) {
+                      <span class="co-shell-nav-badge">{{ item.badge }}</span>
+                    }
+                  </a>
                 }
-              </a>
-            }
+              }
+            </ng-template>
+
+            <ng-container
+              *ngTemplateOutlet="navTree; context: { items: navItems(), depth: 0, parentKey: '' }"
+            />
           </nav>
 
           <div class="co-shell-sidebar-footer">
@@ -981,6 +1101,7 @@ export type AppShellHoverMode = 'overlay' | 'push';
         overflow-x: hidden;
       }
       .co-shell-nav-item {
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         height: 40px;
@@ -1003,41 +1124,147 @@ export type AppShellHoverMode = 'overlay' | 'push';
         color: var(--co-text-primary, #1d1d1b);
       }
       .co-shell-nav-item--active {
-        background: var(--co-surface-layer-2, #ecece9);
+        background: color-mix(in srgb, var(--co-accent, #1652cc) 13%, var(--co-surface-layer-2, #ecece9));
         color: var(--co-accent, #1652cc);
       }
+      .co-shell-nav-item--ancestor-active {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-shell-nav-item--group-btn {
+        appearance: none;
+        width: 100%;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .co-shell-nav-parent-row {
+        display: flex;
+        align-items: center;
+        border-radius: var(--co-radius-md, 8px);
+        transition: background 150ms ease, color 150ms ease;
+      }
+      .co-shell-nav-parent-row:hover {
+        background: var(--co-surface-layer-2, #f1f3f5);
+      }
+      .co-shell-nav-item--split {
+        flex: 1;
+        min-width: 0;
+        padding-right: 4px;
+        background: transparent !important;
+      }
+      .co-shell-nav-chevron-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        margin-right: 6px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--co-radius-sm, 4px);
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background 150ms ease, opacity 160ms ease;
+      }
+      .co-shell-nav-chevron-btn:hover {
+        background: color-mix(in srgb, var(--co-text-primary, #1d1d1b) 8%, transparent);
+      }
+      .co-shell-nav-chevron {
+        margin-left: 0.35rem;
+        flex-shrink: 0;
+        opacity: 0.72;
+        transition:
+          transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 160ms ease;
+      }
+      .co-shell-nav-chevron-btn .co-shell-nav-chevron {
+        margin-left: 0;
+      }
+      .co-shell-nav-chevron--open {
+        transform: rotate(180deg);
+        opacity: 1;
+      }
+      .co-shell-nav-group {
+        display: flex;
+        flex-direction: column;
+      }
+      .co-shell-subnav-collapse {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        transition:
+          grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 180ms ease;
+      }
+      .co-shell-subnav-collapse--open {
+        grid-template-rows: 1fr;
+        opacity: 1;
+      }
+      .co-shell-subnav-inner {
+        overflow: hidden;
+      }
+      .co-shell-subnav-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        margin: 0.18rem 0 0.2rem 1.35rem;
+        padding-left: 0.55rem;
+        border-left: 1px solid var(--co-border-subtle, #e2e6ea);
+      }
+      .co-shell-nav-item--nested {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 0.83rem;
+        font-weight: 400;
+      }
+      .co-shell-nav-item--nested.co-shell-nav-item--active {
+        font-weight: 500;
+      }
       .co-shell-nav-label {
+        display: block;
         flex: 1;
         min-width: 0;
         margin-left: 0.75rem;
+        line-height: 1.15;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         opacity: 1;
         transform: translateX(0);
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
         transition:
           opacity 180ms ease,
           transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
           margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-shell-nav-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        box-sizing: border-box;
+        display: inline-block;
         flex-shrink: 0;
+        min-width: 22px;
         margin-left: 0.5rem;
         max-width: 64px;
         overflow: hidden;
-        font-size: 0.75rem;
+        text-align: center;
+        font-size: 0.72rem;
         font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-        padding: 0.14rem 0.48rem;
+        line-height: 1;
+        padding: 0.25rem 0.45rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: var(--co-status-neutral-bg, #f3f4f6);
         opacity: 1;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
         transition:
           opacity 160ms ease,
           max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          min-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
           padding 220ms ease,
           margin-left 220ms ease;
       }
@@ -1047,11 +1274,16 @@ export type AppShellHoverMode = 'overlay' | 'push';
         margin-left: 0;
         pointer-events: none;
       }
-      .co-shell--collapsed .co-shell-nav-badge {
+      .co-shell--collapsed .co-shell-nav-badge,
+      .co-shell--collapsed .co-shell-nav-chevron,
+      .co-shell--collapsed .co-shell-nav-chevron-btn {
         opacity: 0;
         max-width: 0;
+        min-width: 0;
+        width: 0;
         padding-inline: 0;
-        margin-left: 0;
+        margin: 0;
+        overflow: hidden;
         pointer-events: none;
       }
       .co-shell-sidebar-footer {
@@ -1210,6 +1442,8 @@ export type AppShellHoverMode = 'overlay' | 'push';
 export class CoAppShell {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router, { optional: true });
+  private readonly platformId = inject(PLATFORM_ID);
 
   readonly navItems = input<readonly AppShellNavItem[]>([]);
   readonly collapsed = input<boolean>(false);
@@ -1227,20 +1461,42 @@ export class CoAppShell {
   readonly showTopbar = input<boolean>(true);
   /** Fija la barra superior arriba mientras solo el contenido hace scroll. Por defecto es true. */
   readonly stickyTopbar = input<boolean>(true);
+  /** Si es true, al abrir un grupo de navegación cierra los grupos hermanos de primer nivel. */
+  readonly accordionNav = input<boolean>(false);
+  /** Guarda automáticamente la última ruta visitada y grupos expandidos en sessionStorage (SSR-safe). */
+  readonly persistNavState = input<boolean>(true);
+  /** Clave de almacenamiento para el estado de navegación cuando `persistNavState` está activo. */
+  readonly navStorageKey = input<string>('co-app-shell-nav');
+  /** Si es true y el usuario entra a la raíz `'/'`, redirige automáticamente a la última ruta guardada. */
+  readonly autoRestoreLastRoute = input<boolean>(false);
   readonly navAriaLabel = input<string>('Main navigation');
   readonly menuAriaLabel = input<string>('Open menu');
   readonly expandLabel = input<string>('Expand sidebar');
   readonly collapseLabel = input<string>('Collapse sidebar');
   readonly collapsedChange = output<boolean>();
+  readonly activeRouteChange = output<string>();
 
   protected readonly isMobile = signal<boolean>(false);
   protected readonly mobileDrawerOpen = signal<boolean>(false);
   protected readonly pinnedCollapsed = linkedSignal(() => this.collapsed());
   protected readonly hoverExpanded = signal<boolean>(false);
+  protected readonly expandedGroupKeys = signal<ReadonlySet<string>>(new Set());
+
+  /** Current normalized URL tracked by `CoAppShell`. */
+  readonly activeUrl = signal<string>('/');
+  /** Last route persisted in Web Storage (if any). */
+  readonly lastSavedRoute = signal<string | null>(null);
 
   private enterTimer: ReturnType<typeof setTimeout> | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private suppressHoverUntilLeave = false;
+  private hydratedNavKey: string | null = null;
+
+  protected readonly activeNavMatch = computed<NavMatchResult | null>(() => {
+    const items = this.navItems();
+    if (items.length === 0) return null;
+    return findBestNavMatch(items, parseNavUrl(this.activeUrl()));
+  });
 
   protected readonly isPinnedCollapsed = computed(
     () => !this.isMobile() && this.pinnedCollapsed(),
@@ -1278,9 +1534,197 @@ export class CoAppShell {
         }
       });
 
+    if (this.router) {
+      this.activeUrl.set(this.router.url || '/');
+      this.router.events
+        .pipe(
+          filter((ev): ev is NavigationEnd => ev instanceof NavigationEnd),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((ev) => {
+          const url = ev.urlAfterRedirects || ev.url || '/';
+          this.activeUrl.set(url);
+          this.syncActiveAncestors(url, true);
+          this.activeRouteChange.emit(url);
+        });
+    }
+
+    // Hydrate persisted groups + auto-expand active deep-link route on boot or navItems change
+    effect(() => {
+      const items = this.navItems();
+      const key = this.navStorageKey();
+      const persist = this.persistNavState();
+      const url = this.activeUrl();
+
+      if (items.length === 0) return;
+
+      if (this.hydratedNavKey !== key) {
+        this.hydratedNavKey = key;
+        const initial = new Set<string>(collectDefaultExpandedKeys(items));
+        let restoredCollapsed: boolean | undefined;
+        if (persist) {
+          const saved = this.readNavState(key);
+          if (saved) {
+            for (const g of saved.expanded) initial.add(g);
+            if (typeof saved.collapsed === 'boolean') {
+              restoredCollapsed = saved.collapsed;
+              this.pinnedCollapsed.set(saved.collapsed);
+            }
+            if (saved.lastRoute) {
+              this.lastSavedRoute.set(saved.lastRoute);
+            }
+            if (
+              untracked(() => this.autoRestoreLastRoute()) &&
+              saved.lastRoute &&
+              saved.lastRoute !== '/' &&
+              parseNavUrl(url).path === '/' &&
+              this.router
+            ) {
+              void this.router.navigateByUrl(saved.lastRoute);
+            }
+          }
+        }
+        const match = findBestNavMatch(items, parseNavUrl(url));
+        if (match) {
+          for (const anc of match.ancestorKeys) initial.add(anc);
+        }
+        this.expandedGroupKeys.set(initial);
+        if (persist && url) {
+          this.saveNavState(
+            key,
+            url,
+            initial,
+            restoredCollapsed ?? untracked(() => this.pinnedCollapsed()),
+          );
+        }
+        return;
+      }
+
+      this.syncActiveAncestors(url, false);
+    });
+
     this.destroyRef.onDestroy(() => {
       this.clearHoverTimers();
     });
+  }
+
+  protected itemKey(item: AppShellNavItem, parentKey: string, index: number): string {
+    return resolveNavItemKey(item, parentKey, index);
+  }
+
+  protected isGroupExpanded(key: string): boolean {
+    return this.expandedGroupKeys().has(key);
+  }
+
+  protected isItemActive(key: string): boolean {
+    return this.activeNavMatch()?.itemKey === key;
+  }
+
+  protected isAncestorActive(key: string): boolean {
+    return this.activeNavMatch()?.ancestorKeys.includes(key) ?? false;
+  }
+
+  protected toggleGroup(key: string, depth: number): void {
+    const next = new Set(this.expandedGroupKeys());
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      if (this.accordionNav() && depth === 0) {
+        for (let i = 0; i < this.navItems().length; i += 1) {
+          const topKey = resolveNavItemKey(this.navItems()[i]!, '', i);
+          if (topKey !== key) next.delete(topKey);
+        }
+      }
+      next.add(key);
+    }
+    this.expandedGroupKeys.set(next);
+    if (this.persistNavState()) {
+      this.saveNavState(this.navStorageKey(), this.activeUrl(), next);
+    }
+  }
+
+  protected onGroupRouteClick(key: string): void {
+    if (!this.expandedGroupKeys().has(key)) {
+      const next = new Set(this.expandedGroupKeys());
+      next.add(key);
+      this.expandedGroupKeys.set(next);
+      if (this.persistNavState()) {
+        this.saveNavState(this.navStorageKey(), this.activeUrl(), next);
+      }
+    }
+    this.onNavSelect();
+  }
+
+  private syncActiveAncestors(url: string, persistRoute: boolean): void {
+    const items = untracked(() => this.navItems());
+    const match = findBestNavMatch(items, parseNavUrl(url));
+    const currentExpanded = untracked(() => this.expandedGroupKeys());
+    let nextExpanded = currentExpanded;
+    if (match && match.ancestorKeys.length > 0) {
+      let changed = false;
+      const copy = new Set(currentExpanded);
+      for (const anc of match.ancestorKeys) {
+        if (!copy.has(anc)) {
+          copy.add(anc);
+          changed = true;
+        }
+      }
+      if (changed) {
+        nextExpanded = copy;
+        this.expandedGroupKeys.set(copy);
+      }
+    }
+    if (persistRoute && untracked(() => this.persistNavState())) {
+      this.saveNavState(untracked(() => this.navStorageKey()), url, nextExpanded);
+    }
+  }
+
+  private readNavState(
+    key: string,
+  ): { lastRoute?: string; expanded: string[]; collapsed?: boolean } | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try {
+      const raw = window.sessionStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as {
+        lastRoute?: unknown;
+        expanded?: unknown;
+        collapsed?: unknown;
+      };
+      return {
+        lastRoute: typeof parsed.lastRoute === 'string' ? parsed.lastRoute : undefined,
+        expanded: Array.isArray(parsed.expanded)
+          ? parsed.expanded.filter((v): v is string => typeof v === 'string')
+          : [],
+        collapsed: typeof parsed.collapsed === 'boolean' ? parsed.collapsed : undefined,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private saveNavState(
+    key: string,
+    route: string,
+    expanded: ReadonlySet<string>,
+    collapsed?: boolean,
+  ): void {
+    this.lastSavedRoute.set(route);
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      const resolvedCollapsed =
+        collapsed !== undefined ? collapsed : untracked(() => this.pinnedCollapsed());
+      window.sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          lastRoute: route,
+          expanded: [...expanded],
+          collapsed: resolvedCollapsed,
+        }),
+      );
+    } catch {
+      // Ignore storage quota or restricted-mode errors.
+    }
   }
 
   protected toggleCollapse(): void {
@@ -1290,6 +1734,9 @@ export class CoAppShell {
     this.hoverExpanded.set(false);
     // Si el usuario colapsó manualmente, evita re-desplegar por hover hasta que saque el cursor.
     this.suppressHoverUntilLeave = next;
+    if (this.persistNavState()) {
+      this.saveNavState(this.navStorageKey(), this.activeUrl(), this.expandedGroupKeys(), next);
+    }
     this.collapsedChange.emit(next);
   }
 
@@ -1348,6 +1795,12 @@ export class CoAppShell {
   protected onNavSelect(): void {
     if (this.isMobile()) {
       this.mobileDrawerOpen.set(false);
+      return;
+    }
+    if (this.isPinnedCollapsed() && this.hoverExpanded()) {
+      this.clearHoverTimers();
+      this.hoverExpanded.set(false);
+      this.suppressHoverUntilLeave = true;
     }
   }
 
@@ -1366,7 +1819,7 @@ export class CoAppShell {
 @Component({
   selector: 'co-upload-file',
   standalone: true,
-  imports: [MatButtonModule, CoIcon],
+  imports: [CoButton, CoIcon],
   template: `
     <div class="co-upload">
       <div
@@ -1409,14 +1862,15 @@ export class CoAppShell {
               <co-icon icon="description" size="1.15rem" />
               <span class="co-file-name">{{ file.name }}</span>
               <span class="co-file-size">{{ formatFileSize(file.size) }}</span>
-              <button
-                mat-icon-button
-                type="button"
-                aria-label="Remove file"
-                (click)="removeFile($index)"
-              >
-                <co-icon icon="close" size="1rem" />
-              </button>
+              <co-button
+                variant="ghost"
+                size="sm"
+                icon="close"
+                [iconOnly]="true"
+                [rounded]="true"
+                ariaLabel="Remove file"
+                (clicked)="removeFile($index)"
+              />
             </li>
           }
         </ul>
@@ -1424,10 +1878,10 @@ export class CoAppShell {
 
       @if (showConfirmButton() && selectedFiles().length > 0) {
         <div class="co-upload-actions">
-          <button mat-button type="button" (click)="clearAll()">Clear</button>
-          <button mat-flat-button type="button" (click)="confirmUpload()">
+          <co-button variant="ghost" (clicked)="clearAll()">Clear</co-button>
+          <co-button variant="solid" (clicked)="confirmUpload()">
             {{ confirmLabel() }}
-          </button>
+          </co-button>
         </div>
       }
     </div>

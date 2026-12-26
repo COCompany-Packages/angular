@@ -104,7 +104,7 @@ describe('@co-company/angular — CoImage (co-image)', () => {
 
     expect(fixture.componentInstance.stage()).toBe('text');
     const textEl = fixture.nativeElement.querySelector('.co-img-fallback-text') as HTMLElement;
-    expect(textEl.textContent?.trim()).toBe('No preview available');
+    expect(textEl.textContent?.trim()).toBe('No Preview Available');
     const frame = fixture.nativeElement.querySelector('.co-img-frame') as HTMLElement;
     expect(frame.getAttribute('role')).toBe('img');
   });
@@ -123,6 +123,39 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.stage()).toBe('text');
-    expect(fixture.nativeElement.textContent).toContain('Timed out');
+    expect(fixture.nativeElement.textContent).toContain('Timed Out');
+  });
+
+  it('recovers automatically after SSR hydration when an image already failed before listeners attached', async () => {
+    const ImgCtor = window.HTMLImageElement;
+    const origDecode = ImgCtor.prototype.decode;
+    const origCompleteDesc = Object.getOwnPropertyDescriptor(ImgCtor.prototype, 'complete');
+    Object.defineProperty(ImgCtor.prototype, 'decode', {
+      configurable: true,
+      value: vi.fn().mockRejectedValue(new Error('Already failed')),
+    });
+    Object.defineProperty(ImgCtor.prototype, 'complete', {
+      configurable: true,
+      get: () => true,
+    });
+    try {
+      TestBed.configureTestingModule({ imports: [CoImage] });
+      const fixture = TestBed.createComponent(CoImage);
+      fixture.componentRef.setInput('src', '/assets/missing.png');
+      fixture.componentRef.setInput('fallbackText', 'Recovered fallback');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.stage()).toBe('text');
+      expect(fixture.nativeElement.textContent).toContain('Recovered Fallback');
+    } finally {
+      Object.defineProperty(ImgCtor.prototype, 'decode', {
+        configurable: true,
+        value: origDecode,
+      });
+      if (origCompleteDesc) {
+        Object.defineProperty(ImgCtor.prototype, 'complete', origCompleteDesc);
+      }
+    }
   });
 });

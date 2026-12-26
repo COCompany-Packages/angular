@@ -86,6 +86,13 @@ export type CoCopyVariant = 'button' | 'field';
         flex-shrink: 0;
         transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
       }
+      .co-copy-btn > span,
+      .co-copy-trigger > span {
+        display: inline-block;
+        line-height: 1;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
+      }
       .co-copy-btn:hover,
       .co-copy-trigger:hover {
         border-color: var(--co-accent, #1652cc);

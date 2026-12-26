@@ -262,9 +262,20 @@ export interface TableConfig<T extends object = Record<string, unknown>> {
 // ─── App Shell Navigation Types ──────────────────────────────────────
 
 export interface AppShellNavItem {
+  /** Optional stable identifier used for submenu expand persistence (defaults to `route` or `label`). */
+  readonly id?: string;
   readonly label: string;
-  readonly route: string;
+  /** Route path. Optional for folder/group items that only toggle nested `children`. */
+  readonly route?: string;
+  /** Optional URL fragment (e.g. `'sec-forms'`) for section-level navigation. */
+  readonly fragment?: string;
+  /** Optional route query parameters. */
+  readonly queryParams?: Readonly<Record<string, string | number | boolean>>;
   readonly icon: MaterialIcon;
   readonly exact?: boolean;
   readonly badge?: string | number | null;
+  /** Nested child navigation items rendered in a smooth collapsible submenu. */
+  readonly children?: readonly AppShellNavItem[];
+  /** Whether a parent item with `children` starts expanded by default. */
+  readonly expanded?: boolean;
 }

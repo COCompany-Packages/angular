@@ -212,13 +212,23 @@ interface IndicatorRect {
         opacity: 0.45;
         cursor: not-allowed;
       }
+      .co-tab > span {
+        display: inline-block;
+        line-height: 1;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
+      }
       .co-tab-badge {
+        display: inline-block;
         font-size: 0.72rem;
         font-variant-numeric: tabular-nums;
-        padding: 0.05rem 0.42rem;
+        line-height: 1;
+        padding: 0.2rem 0.44rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: var(--co-tabs-active-bg, var(--co-accent-subtle, #e8effc));
         color: var(--co-tabs-active-text, var(--co-accent, #1652cc));
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
         transition: background-color 180ms ease, color 180ms ease;
       }
       .co-tabs-viewport {

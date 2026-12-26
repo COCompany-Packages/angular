@@ -8,6 +8,8 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
+import type { BadgeVariant } from '@co-company/angular';
+import { CoBadge, CoButton, CoProgressBar } from '@co-company/angular/components/ui';
 import { CO_LOGGER } from '@co-company/angular/services';
 
 /** Execution lifecycle status of a background task. */
@@ -554,6 +556,7 @@ export class CoBackgroundTaskService {
   selector: 'co-background-tasks-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CoBadge, CoButton, CoProgressBar],
   template: `
     <section
       class="co-tasks-panel"
@@ -570,13 +573,13 @@ export class CoBackgroundTaskService {
 
         @if (showActions() && displayTasks().length > 0) {
           <div class="co-tasks-actions">
-            <button
-              type="button"
-              class="co-tasks-btn"
-              (click)="taskService.clearFinished()"
+            <co-button
+              variant="outline"
+              size="sm"
+              (clicked)="taskService.clearFinished()"
             >
               Clear finished
-            </button>
+            </co-button>
           </div>
         }
       </header>
@@ -590,22 +593,27 @@ export class CoBackgroundTaskService {
               <div class="co-task-row">
                 <div class="co-task-info">
                   <span class="co-task-name">{{ task.name }}</span>
-                  <span class="co-task-priority">{{ task.priority }}</span>
+                  <co-badge
+                    class="co-task-priority"
+                    [text]="task.priority.toUpperCase()"
+                    [variant]="priorityBadgeVariant(task.priority)"
+                  />
                 </div>
-                <span class="co-task-status">{{ task.status }}</span>
+                <co-badge
+                  class="co-task-status"
+                  [text]="task.status.toUpperCase()"
+                  [variant]="statusBadgeVariant(task.status)"
+                  [pulse]="task.status === 'running'"
+                />
               </div>
 
               @if (task.status === 'running' || task.status === 'completed') {
-                <div
-                  class="co-task-progress-track"
-                  role="progressbar"
-                  [attr.aria-label]="task.name + ' progress'"
-                  [attr.aria-valuemin]="0"
-                  [attr.aria-valuemax]="100"
-                  [attr.aria-valuenow]="task.progress"
-                >
-                  <div class="co-task-progress-bar" [style.width.%]="task.progress"></div>
-                </div>
+                <co-progress-bar
+                  [value]="task.progress"
+                  size="sm"
+                  [variant]="task.status === 'completed' ? 'success' : 'primary'"
+                  [ariaLabel]="task.name + ' progress'"
+                />
               }
 
               <div class="co-task-meta">
@@ -623,22 +631,22 @@ export class CoBackgroundTaskService {
               @if (showActions()) {
                 <div class="co-task-controls">
                   @if (task.status === 'queued' || task.status === 'running') {
-                    <button
-                      type="button"
-                      class="co-tasks-btn"
-                      (click)="taskService.cancel(task.id)"
+                    <co-button
+                      variant="outline"
+                      size="sm"
+                      (clicked)="taskService.cancel(task.id)"
                     >
                       Cancel
-                    </button>
+                    </co-button>
                   }
                   @if (task.status === 'failed' || task.status === 'cancelled') {
-                    <button
-                      type="button"
-                      class="co-tasks-btn"
-                      (click)="taskService.retry(task.id)"
+                    <co-button
+                      variant="outline"
+                      size="sm"
+                      (clicked)="taskService.retry(task.id)"
                     >
                       Retry
-                    </button>
+                    </co-button>
                   }
                 </div>
               }
@@ -731,44 +739,6 @@ export class CoBackgroundTaskService {
         font-size: 0.875rem;
       }
 
-      .co-task-priority,
-      .co-task-status {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        padding: 2px 6px;
-        border-radius: var(--co-radius-pill, 9999px);
-        background: var(--co-status-neutral-bg, #f3f4f6);
-        color: var(--co-status-neutral, #4b5563);
-      }
-
-      .co-task-item[data-status='running'] .co-task-status {
-        background: var(--co-status-info-bg, #e0f2fe);
-        color: var(--co-status-info, #0284c7);
-      }
-
-      .co-task-item[data-status='completed'] .co-task-status {
-        background: var(--co-status-success-bg, #dcfce7);
-        color: var(--co-status-success, #15803d);
-      }
-
-      .co-task-item[data-status='failed'] .co-task-status {
-        background: var(--co-status-error-bg, #fee2e2);
-        color: var(--co-status-error, #dc2626);
-      }
-
-      .co-task-progress-track {
-        height: 6px;
-        border-radius: var(--co-radius-pill, 9999px);
-        background: var(--co-border-subtle, #e2e6ea);
-        overflow: hidden;
-      }
-
-      .co-task-progress-bar {
-        height: 100%;
-        background: var(--co-accent, #1652cc);
-        transition: width 160ms ease;
-      }
-
       .co-task-meta {
         display: flex;
         flex-wrap: wrap;
@@ -784,27 +754,6 @@ export class CoBackgroundTaskService {
       .co-task-controls {
         display: flex;
         gap: var(--co-space-2, 0.5rem);
-      }
-
-      .co-tasks-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.35rem;
-        line-height: 1.25;
-        cursor: pointer;
-        border: 1px solid var(--co-border-strong, #cbd2d9);
-        background: var(--co-surface-layer-1, #ffffff);
-        color: var(--co-text-primary, #1d1d1b);
-        border-radius: var(--co-radius-sm, 4px);
-        padding: 4px 10px;
-        font-size: 0.75rem;
-        font-weight: 500;
-      }
-
-      .co-tasks-btn:focus-visible {
-        outline: 2px solid var(--co-accent, #1652cc);
-        outline-offset: 2px;
       }
     `,
   ],
@@ -840,5 +789,31 @@ export class CoBackgroundTasksPanel {
     const ms = Math.round(duration.total({ unit: 'milliseconds' }));
     if (ms < 1000) return `${ms}ms`;
     return `${(ms / 1000).toFixed(2)}s`;
+  }
+
+  protected statusBadgeVariant(status: CoBackgroundTaskStatus): BadgeVariant {
+    switch (status) {
+      case 'running':
+        return 'info';
+      case 'completed':
+        return 'success';
+      case 'failed':
+        return 'error';
+      case 'cancelled':
+        return 'warning';
+      default:
+        return 'neutral';
+    }
+  }
+
+  protected priorityBadgeVariant(priority: CoBackgroundTaskPriority): BadgeVariant {
+    switch (priority) {
+      case 'critical':
+        return 'error';
+      case 'high':
+        return 'warning';
+      default:
+        return 'neutral';
+    }
   }
 }

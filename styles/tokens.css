@@ -267,6 +267,13 @@
   --co-player-live-color: var(--co-status-live);
   --co-player-live-bg: var(--co-status-live-bg);
 
+  /* CoSlider */
+  --co-slider-accent: var(--co-accent);
+  --co-slider-track: var(--co-surface-layer-3);
+  --co-slider-thumb: var(--co-surface-layer-1);
+  --co-slider-height: 5px;
+  --co-slider-font: var(--co-font-sans);
+
   /* Angular Material 3 surfaces, colors & typography overrides -> C. O. Company tokens everywhere */
   --mat-sys-background: var(--co-bg);
   --mat-sys-surface: var(--co-surface-layer-1);
@@ -326,11 +333,18 @@
   color-scheme: dark;
 }
 
-html,
-body {
-  font-family: var(--co-font-sans);
-  background-color: var(--co-bg);
-  color: var(--co-text-primary);
+@layer co-base {
+  html,
+  body {
+    font-family: var(--co-font-sans);
+    background-color: var(--co-bg);
+    color: var(--co-text-primary);
+  }
+}
+
+:where([class^='co-'], [class*=' co-']),
+:where([class^='co-'], [class*=' co-']) * {
+  box-sizing: border-box;
 }
 
 :root.co-theme-transitioning::view-transition-old(root),
@@ -363,10 +377,12 @@ body {
   padding: 0 !important;
 }
 
-.co-doc-viewer-dialog .mat-mdc-dialog-surface {
+.co-doc-viewer-dialog .mat-mdc-dialog-surface,
+.co-filter-dialog .mat-mdc-dialog-surface {
   padding: 0;
   overflow: hidden;
   border-radius: var(--co-radius-lg);
+  border: 1px solid var(--co-border-subtle);
 }
 
 .co-sr-only {

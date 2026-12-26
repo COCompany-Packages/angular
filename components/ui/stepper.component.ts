@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
+import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
 
 export type CoStepperOrientation = 'horizontal' | 'vertical';
@@ -22,7 +23,7 @@ export interface CoStepperStep {
 @Component({
   selector: 'co-stepper',
   standalone: true,
-  imports: [CoIcon],
+  imports: [CoIcon, CoButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -97,31 +98,34 @@ export interface CoStepperStep {
 
       @if (showNavigation() && steps().length > 0) {
         <footer class="co-stepper-footer">
-          <button
-            type="button"
+          <co-button
             class="co-stepper-btn co-stepper-btn--secondary"
+            variant="outline"
+            size="sm"
             [disabled]="activeStepIndex() <= 0"
-            (click)="previous()"
+            (clicked)="previous()"
           >
             {{ backLabel() }}
-          </button>
+          </co-button>
 
           @if (activeStepIndex() < steps().length - 1) {
-            <button
-              type="button"
+            <co-button
               class="co-stepper-btn co-stepper-btn--primary"
-              (click)="next()"
+              variant="solid"
+              size="sm"
+              (clicked)="next()"
             >
               {{ nextLabel() }}
-            </button>
+            </co-button>
           } @else {
-            <button
-              type="button"
+            <co-button
               class="co-stepper-btn co-stepper-btn--primary"
-              (click)="finish()"
+              variant="solid"
+              size="sm"
+              (clicked)="finish()"
             >
               {{ finishLabel() }}
-            </button>
+            </co-button>
           }
         </footer>
       }
@@ -394,44 +398,8 @@ export interface CoStepperStep {
         justify-content: space-between;
         gap: var(--co-space-2, 0.5rem);
       }
-      .co-stepper-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0.44rem 1rem;
-        border-radius: var(--co-radius-md, 6px);
-        font-family: inherit;
-        font-size: 0.8rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition:
-          background-color 160ms ease,
-          border-color 160ms ease,
-          filter 160ms ease,
-          transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      .co-stepper-btn:active:not(:disabled) {
-        transform: scale(0.97);
-      }
-      .co-stepper-btn--secondary {
-        border: 1px solid var(--co-stepper-border, var(--co-border-subtle, #deded9));
-        background: transparent;
-        color: var(--co-stepper-text, var(--co-text-primary, #1d1d1b));
-      }
-      .co-stepper-btn--secondary:hover:not(:disabled) {
-        background: var(--co-surface-layer-2, #ecece9);
-      }
       .co-stepper-btn--primary {
-        border: 0;
-        background: var(--co-stepper-accent, var(--co-accent, #1652cc));
-        color: var(--co-accent-contrast, #f6f6f6);
-      }
-      .co-stepper-btn--primary:hover:not(:disabled) {
-        filter: brightness(1.08);
-      }
-      .co-stepper-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
+        --co-btn-accent: var(--co-stepper-accent, var(--co-accent, #1652cc));
       }
 
       @keyframes co-step-check-pop {

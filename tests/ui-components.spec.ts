@@ -2,13 +2,14 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   CoAccordion,
   CoAlert,
   CoAppShell,
   CoAvatar,
   CoAvatarGroup,
+  CoBadge,
   CoButton,
   CoButtonGroup,
   CoButtonToggle,
@@ -22,6 +23,7 @@ import {
   CoProgressBar,
   CoSearchInput,
   CoSkeleton,
+  CoSlider,
   CoStepper,
   CoTabs,
 } from '@co-company/angular/components/ui';
@@ -69,11 +71,11 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     expect(fix.nativeElement.querySelector('.co-alert-details')?.textContent).toContain('audit trail');
 
     // Action button
-    (fix.nativeElement.querySelector('.co-alert-btn--primary') as HTMLButtonElement).click();
+    (fix.nativeElement.querySelector('.co-alert-btn--primary button') as HTMLButtonElement).click();
     expect(actionSpy).toHaveBeenCalledOnce();
 
     // Dismiss button hides alert
-    (fix.nativeElement.querySelector('.co-alert-close') as HTMLButtonElement).click();
+    (fix.nativeElement.querySelector('.co-alert-close button') as HTMLButtonElement).click();
     fix.detectChanges();
     expect(closedSpy).toHaveBeenCalledOnce();
     expect(fix.nativeElement.querySelector('.co-alert')).toBeNull();
@@ -702,6 +704,165 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     expect(fix.nativeElement.querySelectorAll('.co-list-marker--icon').length).toBe(3);
     (fix.nativeElement.querySelector('.co-list-item') as HTMLElement).click();
     expect(clickSpy).toHaveBeenCalledWith(expect.objectContaining({ label: 'Primer elemento' }));
+    fix.destroy();
+  });
+
+  it('supports CoBadge shapes (pill, rounded, square), size, bordered/monospace and CoButton shortcut/badge', () => {
+    const badgeFix = TestBed.createComponent(CoBadge);
+    badgeFix.componentRef.setInput('text', 'Ctrl+K');
+    badgeFix.componentRef.setInput('shape', 'rounded');
+    badgeFix.componentRef.setInput('size', 'sm');
+    badgeFix.componentRef.setInput('bordered', true);
+    badgeFix.componentRef.setInput('monospace', true);
+    badgeFix.detectChanges();
+
+    const badgeEl = badgeFix.nativeElement.querySelector('.co-badge') as HTMLElement;
+    expect(badgeEl.classList.contains('co-badge--rounded')).toBe(true);
+    expect(badgeEl.classList.contains('co-badge--sm')).toBe(true);
+    expect(badgeEl.classList.contains('co-badge--bordered')).toBe(true);
+    expect(badgeEl.classList.contains('co-badge--mono')).toBe(true);
+
+    badgeFix.componentRef.setInput('shape', 'square');
+    badgeFix.componentRef.setInput('color', '#7C3AED');
+    badgeFix.detectChanges();
+    expect(badgeEl.classList.contains('co-badge--square')).toBe(true);
+    expect(badgeEl.style.getPropertyValue('--co-badge-custom-color')).toBe('#7C3AED');
+    badgeFix.destroy();
+
+    const btnFix = TestBed.createComponent(CoButton);
+    btnFix.componentRef.setInput('icon', 'search');
+    btnFix.componentRef.setInput('shortcut', 'Ctrl+K');
+    btnFix.componentRef.setInput('badge', '4');
+    btnFix.componentRef.setInput('badgeVariant', 'info');
+    btnFix.componentRef.setInput('shape', 'pill');
+    btnFix.detectChanges();
+
+    expect(btnFix.nativeElement.querySelector('.co-btn--pill')).not.toBeNull();
+    expect(btnFix.nativeElement.querySelector('.co-btn-shortcut .co-badge--rounded')?.textContent?.trim()).toBe('Ctrl+K');
+    expect(btnFix.nativeElement.querySelector('.co-btn-badge .co-badge--info')?.textContent?.trim()).toBe('4');
+
+    btnFix.componentRef.setInput('shape', 'rounded');
+    btnFix.detectChanges();
+    expect(btnFix.nativeElement.querySelector('.co-btn--rounded')).not.toBeNull();
+
+    btnFix.componentRef.setInput('shape', 'circle');
+    btnFix.detectChanges();
+    expect(btnFix.nativeElement.querySelector('.co-btn--circle')).not.toBeNull();
+    expect(btnFix.nativeElement.querySelector('.co-btn--icon-only')).not.toBeNull();
+    btnFix.destroy();
+  });
+
+  it('supports CoSlider standalone, inline toolbar layout, and Reactive Forms binding', () => {
+    @Component({
+      standalone: true,
+      imports: [ReactiveFormsModule, CoSlider],
+      template: `
+        <form [formGroup]="form">
+          <co-slider
+            label="Border Radius"
+            unit="px"
+            layout="inline"
+            size="sm"
+            [min]="0"
+            [max]="20"
+            formControlName="radius"
+          />
+        </form>
+      `,
+    })
+    class SliderHost {
+      readonly form = new FormGroup({
+        radius: new FormControl<number>(6, { nonNullable: true }),
+      });
+    }
+
+    const fix = TestBed.createComponent(SliderHost);
+    fix.detectChanges();
+
+    expect(fix.nativeElement.querySelector('.co-slider--inline')).not.toBeNull();
+    expect(fix.nativeElement.querySelector('.co-slider-value')?.textContent?.trim()).toBe('6px');
+
+    const input = fix.nativeElement.querySelector('.co-slider-input') as HTMLInputElement;
+    input.value = '14';
+    input.dispatchEvent(new Event('input'));
+    fix.detectChanges();
+
+    expect(fix.componentInstance.form.controls.radius.value).toBe(14);
+    expect(fix.nativeElement.querySelector('.co-slider-value')?.textContent?.trim()).toBe('14px');
+    fix.destroy();
+  });
+
+  it('auto-expands matching CoAppShell nested children on direct URL entry and persists route state', async () => {
+    const storageKey = 'co-test-shell-nav';
+    window.sessionStorage.removeItem(storageKey);
+
+    @Component({ standalone: true, template: '' })
+    class DummyRoute {}
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', component: DummyRoute },
+          { path: 'ui/alertas', component: DummyRoute },
+          { path: 'formularios/selectores', component: DummyRoute },
+        ]),
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/ui/alertas');
+
+    const fix = TestBed.createComponent(CoAppShell);
+    fix.componentRef.setInput('navStorageKey', storageKey);
+    fix.componentRef.setInput('navItems', [
+      { id: 'home', label: 'Inicio', route: '/', icon: 'dashboard', exact: true },
+      {
+        id: 'ui',
+        label: 'UI y Feedback',
+        icon: 'widgets',
+        children: [{ label: 'Alertas', route: '/ui/alertas', icon: 'campaign' }],
+      },
+      {
+        id: 'forms',
+        label: 'Formularios',
+        icon: 'edit_note',
+        children: [{ label: 'Selectores', route: '/formularios/selectores', icon: 'tune' }],
+      },
+    ]);
+    fix.detectChanges();
+
+    // Direct URL entry to /ui/alertas auto-expands the "UI y Feedback" parent and marks "Alertas" active
+    const groups = fix.nativeElement.querySelectorAll('.co-shell-nav-group');
+    expect(groups[0]?.classList.contains('co-shell-nav-group--open')).toBe(true);
+    expect(groups[1]?.classList.contains('co-shell-nav-group--open')).toBe(false);
+    expect(fix.nativeElement.querySelector('.co-shell-nav-item--active')?.textContent).toContain('Alertas');
+
+    // Navigating to a subitem in another group expands it and persists route in sessionStorage
+    await router.navigateByUrl('/formularios/selectores');
+    fix.detectChanges();
+    expect(groups[1]?.classList.contains('co-shell-nav-group--open')).toBe(true);
+    expect(fix.nativeElement.querySelector('.co-shell-nav-item--active')?.textContent).toContain('Selectores');
+    const persisted = JSON.parse(window.sessionStorage.getItem(storageKey) ?? '{}') as {
+      lastRoute?: string;
+      expanded?: string[];
+      collapsed?: boolean;
+    };
+    expect(persisted.lastRoute).toBe('/formularios/selectores');
+    expect(persisted.expanded).toContain('forms');
+
+    // Collapsing via the top toggle persists collapsed state and clicking a nav item does NOT pin/uncollapse it
+    (fix.nativeElement.querySelector('.co-shell-collapse-btn') as HTMLButtonElement).click();
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-shell--collapsed')).not.toBeNull();
+    const afterCollapse = JSON.parse(window.sessionStorage.getItem(storageKey) ?? '{}') as {
+      collapsed?: boolean;
+    };
+    expect(afterCollapse.collapsed).toBe(true);
+
+    // Click a nav item while collapsed -> remains collapsed (never pins open)
+    (fix.nativeElement.querySelector('a.co-shell-nav-item') as HTMLAnchorElement).click();
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-shell--collapsed')).not.toBeNull();
     fix.destroy();
   });
 });

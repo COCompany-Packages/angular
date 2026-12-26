@@ -1,5 +1,4 @@
 import { Component, computed, inject, Injectable, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_SNACK_BAR_DATA,
   MatSnackBar,
@@ -14,7 +13,7 @@ import type {
   ToastServiceDetail,
   ToastVariant,
 } from '@co-company/angular';
-import { CoIcon } from '@co-company/angular/components/ui';
+import { CoButton, CoIcon } from '@co-company/angular/components/ui';
 
 const VARIANT_ICON: Readonly<Record<ToastVariant, MaterialIcon>> = {
   info: 'info',
@@ -28,19 +27,20 @@ const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
 @Component({
   selector: 'co-simple-toast',
   standalone: true,
-  imports: [MatButtonModule, CoIcon],
+  imports: [CoButton, CoIcon],
   template: `
     <div class="co-toast" [class]="'co-toast co-toast--' + data.variant" role="status">
       <co-icon [icon]="icon()" size="1.25rem" />
       <span class="co-toast-msg">{{ data.message }}</span>
-      <button
-        mat-icon-button
-        type="button"
-        [attr.aria-label]="data.closeAriaLabel || 'Close notification'"
-        (click)="snackBarRef.dismiss()"
-      >
-        <co-icon icon="close" size="1.1rem" />
-      </button>
+      <co-button
+        variant="ghost"
+        size="sm"
+        icon="close"
+        [iconOnly]="true"
+        [rounded]="true"
+        [ariaLabel]="data.closeAriaLabel || 'Close notification'"
+        (clicked)="snackBarRef.dismiss()"
+      />
     </div>
   `,
   styles: [
@@ -76,30 +76,32 @@ export class CoSimpleToast {
 @Component({
   selector: 'co-detailed-toast',
   standalone: true,
-  imports: [MatButtonModule, CoIcon],
+  imports: [CoButton, CoIcon],
   template: `
     <div class="co-detailed-toast" [class]="'co-detailed-toast co-detailed-toast--' + data.variant">
       <div class="co-dt-header">
         <co-icon [icon]="icon()" size="1.25rem" />
         <strong class="co-dt-title">{{ data.title }}</strong>
         @if (data.expandable) {
-          <button
-            mat-icon-button
-            type="button"
-            aria-label="Toggle notification details"
-            (click)="expanded.set(!expanded())"
-          >
-            <co-icon [icon]="expanded() ? 'expand_less' : 'expand_more'" />
-          </button>
+          <co-button
+            variant="ghost"
+            size="sm"
+            [icon]="expanded() ? 'expand_less' : 'expand_more'"
+            [iconOnly]="true"
+            [rounded]="true"
+            ariaLabel="Toggle notification details"
+            (clicked)="expanded.set(!expanded())"
+          />
         }
-        <button
-          mat-icon-button
-          type="button"
-          [attr.aria-label]="data.closeAriaLabel || 'Close notification'"
-          (click)="snackBarRef.dismiss()"
-        >
-          <co-icon icon="close" size="1.1rem" />
-        </button>
+        <co-button
+          variant="ghost"
+          size="sm"
+          icon="close"
+          [iconOnly]="true"
+          [rounded]="true"
+          [ariaLabel]="data.closeAriaLabel || 'Close notification'"
+          (clicked)="snackBarRef.dismiss()"
+        />
       </div>
       @if (!data.expandable || expanded()) {
         <p class="co-dt-msg">{{ data.message }}</p>
@@ -109,7 +111,9 @@ export class CoSimpleToast {
         @if (data.actions && data.actions.length > 0) {
           <div class="co-dt-actions">
             @for (act of data.actions; track act.label) {
-              <button mat-button type="button" (click)="runAction(act)">{{ act.label }}</button>
+              <co-button variant="ghost" size="sm" (clicked)="runAction(act)">
+                {{ act.label }}
+              </co-button>
             }
           </div>
         }

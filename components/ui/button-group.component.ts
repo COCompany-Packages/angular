@@ -57,6 +57,10 @@ export type CoButtonGroupOrientation = 'horizontal' | 'vertical';
         width: 100%;
       }
       /* Attached horizontal button group: merge inner borders & flatten inner corners */
+      .co-btn-group--attached:not(.co-btn-group--vertical) > ::ng-deep co-menu > .co-menu-root,
+      .co-btn-group--attached:not(.co-btn-group--vertical) > ::ng-deep co-menu .co-menu-trigger {
+        height: 100%;
+      }
       .co-btn-group--attached:not(.co-btn-group--vertical) > ::ng-deep *:not(:first-child) {
         margin-left: -1px;
       }

@@ -115,27 +115,35 @@ Combina en línea un componente inicial opcional, una etiqueta de texto y un com
 ## 3. Filtros modales: `CoTableFilter<T>` y `CoModalFilter`
 
 ### `CoTableFilter<T>` (`co-table-filter`)
-Botón con icono `filter_list` que abre `CoModalFilter` en un diálogo de Angular Material y emite el resultado al aplicar o limpiar filtros.
+Botón `CoButton` con icono `filter_list` que abre `CoModalFilter` en un diálogo compacto de Angular Material, **recuerda automáticamente el estado de los últimos filtros aplicados por instancia**, muestra opcionalmente un `<co-badge>` con el número de filtros activos (solo cuando hay al menos 1 activo) y soporta persistencia opcional en `sessionStorage` / `localStorage` (SSR-safe).
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `controls` *(input requerido)* | `readonly ModalFilterControl[]` | — | Definición declarativa de controles (`kind: 'input' \| 'select' \| 'checkbox' \| 'date'`). |
-| `currentValues` *(input)* | `Readonly<Record<string, unknown>>` | `{}` | Valores actualmente activos para precargar el formulario al abrir el diálogo. |
+| `controls` *(input requerido)* | `readonly ModalFilterControl[]` | — | Definición declarativa de controles (`kind: 'input' \| 'select' \| 'checkbox' \| 'date'`, con `colSpan?: 1 \| 2` opcional). |
+| `currentValues` *(input)* | `Readonly<Record<string, unknown>> \| undefined` | `undefined` | Valores iniciales o controlados externamente. Si se omite, cada instancia mantiene su propio estado en memoria de forma aislada. |
 | `title` *(input)* | `string` | `'Filters'` | Título del diálogo de filtros. |
 | `label` *(input)* | `string` | `'Filter'` | Texto del botón disparador. |
+| `columns` *(input)* | `'auto' \| 1 \| 2` | `'auto'` | Columnas del grid del modal (`'auto'` usa 2 columnas con ≥ 3 controles y 1 columna con ≤ 2, colapsando a 1 en pantallas estrechas). |
+| `clearLabel` / `cancelLabel` / `applyLabel` *(inputs)* | `string` | `'Clear'` / `'Cancel'` / `'Apply'` | Etiquetas localizables para los botones del pie del modal. |
+| `showActiveCount` *(input)* | `boolean` | `true` | Muestra un badge con la cantidad de filtros activos dentro del botón (oculto cuando es `0`). |
+| `storageKey` *(input)* | `string \| null` | `null` | Clave única opcional por tabla para persistir los últimos filtros entre recargas/rutas (con soporte para `Temporal.PlainDateTime`). |
+| `storage` *(input)* | `'session' \| 'local'` | `'session'` | Backend de Web Storage usado cuando `storageKey` está definido. |
+| `emitOnRestore` *(input)* | `boolean` | `false` | Si es `true`, emite `filterChange` automáticamente al inicializar cuando se restauran filtros persistidos. |
 | `filterChange` *(output)* | `FilterTableEvent<T>` | — | Emite `{ filters: T; cleared: boolean }` cuando el usuario pulsa **Apply** o **Clear**. |
+| `values` / `activeCount` *(señales públicas)* | `Signal<...>` | — | Estado recordado actual y conteo de filtros activos de esa instancia. |
+| `open()` / `reset(emit?)` *(métodos públicos)* | `() => void` | — | Abre el modal o limpia el estado guardado (y su entrada en Storage). |
 
 ### `CoModalFilter` (`co-modal-filter`)
-Diálogo modal generado dinámicamente con `CoInput`, `CoSelect`, `CoCheckbox` y `CoDatePicker` (`@co-company/angular/forms`). Recibe `ModalFilterData` (`{ title?, controls, currentValues? }`) vía `MAT_DIALOG_DATA` y cierra devolviendo `FilterTableEvent | undefined`.
+Diálogo modal compacto con cabecera (icono, título, badge de filtros activos en vivo y botón cerrar), grilla responsiva de 1 o 2 columnas con `subscriptSizing: 'dynamic'`, controles `CoInput`, `CoSelect`, `CoCheckbox` (en tarjeta compacta alineada) y `CoDatePicker` (`@co-company/angular/forms`), y pie con **Clear** a la izquierda y **Cancel / Apply** a la derecha.
 
 #### Variantes de `ModalFilterControl`
 
 | `kind` | Propiedades base | Propiedades específicas | Qué hace |
 | --- | --- | --- | --- |
-| `'input'` | `key`, `label`, `initialValue?` | `inputType?: HTMLInputTypeAttributeText`, `placeholder?: string` | Renderiza `<co-input>`. |
-| `'select'` | `key`, `label`, `initialValue?` | `options: readonly SelectOptionsData[]`, `multiple?: boolean` | Renderiza `<co-select>`. |
-| `'checkbox'` | `key`, `label`, `initialValue?` | — | Renderiza `<co-checkbox>`. |
-| `'date'` | `key`, `label`, `initialValue?` | `dateType?: PickerTypes` (`'date:single' \| 'date:range' \| 'time'`) | Renderiza `<co-date-picker>` basado en Temporal API. |
+| `'input'` | `key`, `label`, `initialValue?`, `colSpan?` | `inputType?: HTMLInputTypeAttributeText`, `placeholder?: string` | Renderiza `<co-input>`. |
+| `'select'` | `key`, `label`, `initialValue?`, `colSpan?` | `options: readonly SelectOptionsData[]`, `multiple?: boolean` | Renderiza `<co-select>`. |
+| `'checkbox'` | `key`, `label`, `initialValue?`, `colSpan?` | — | Renderiza `<co-checkbox>` dentro de un contenedor compacto alineado al grid. |
+| `'date'` | `key`, `label`, `initialValue?`, `colSpan?` | `dateType?: PickerTypes` (`'date:single' \| 'date:range' \| 'time'`) | Renderiza `<co-date-picker>` basado en Temporal API. |
 
 ---
 

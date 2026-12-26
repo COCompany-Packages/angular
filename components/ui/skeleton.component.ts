@@ -78,6 +78,10 @@ export type CoSkeletonVariant = 'text' | 'circle' | 'rect' | 'card' | 'table-row
         display: block;
         width: 100%;
       }
+      .co-skeleton-root {
+        width: 100%;
+        height: 100%;
+      }
       .co-sk-block {
         display: block;
         border-radius: var(--co-skeleton-radius, var(--co-radius-sm, 4px));

@@ -15,9 +15,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import { CoBadge, CoIcon } from '@co-company/angular/components/ui';
+import { CoBadge, CoIcon, CoMenu, type CoMenuItem } from '@co-company/angular/components/ui';
 import {
   buildYouTubeEmbedUrl,
   MediaPlaybackCore,
@@ -48,7 +47,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
 @Component({
   selector: 'co-video-player',
   standalone: true,
-  imports: [MatButtonModule, MatMenuModule, CoBadge, CoIcon],
+  imports: [MatButtonModule, CoBadge, CoIcon, CoMenu],
   host: { '[attr.title]': 'null' },
   template: `
     <section
@@ -445,22 +444,16 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                 </button>
 
                 @if (snap().capabilities.hasQualitySelection) {
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="co-overlay-btn"
-                    [matMenuTriggerFor]="qualityMenu"
-                    [attr.aria-label]="labels().quality || 'Video quality'"
-                  >
-                    <co-icon icon="tune" />
-                  </button>
-                  <mat-menu #qualityMenu="matMenu">
-                    @for (q of snap().qualities; track q.id) {
-                      <button mat-menu-item type="button" (click)="core.setQuality(q.id)">
-                        {{ q.label }}
-                      </button>
-                    }
-                  </mat-menu>
+                  <co-menu
+                    class="co-video-quality-menu"
+                    position="above"
+                    align="end"
+                    minWidth="148px"
+                    triggerVariant="icon"
+                    triggerIcon="tune"
+                    [triggerAriaLabel]="labels().quality || 'Video quality'"
+                    [items]="qualityMenuItems()"
+                  />
                 }
 
                 <ng-content select="[coPlayerActions]" />
@@ -1021,6 +1014,16 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
         border-radius: 999px;
         background: var(--co-player-live-color, #fb7185);
       }
+      .co-video-quality-menu {
+        --co-menu-trigger-color: #f6f6f6;
+        --co-menu-trigger-hover-color: #ffffff;
+        --co-menu-trigger-hover-bg: rgba(255, 255, 255, 0.16);
+        --co-menu-bg: rgba(24, 24, 23, 0.96);
+        --co-menu-border: rgba(255, 255, 255, 0.14);
+        --co-menu-text: #f6f6f6;
+        --co-menu-muted: rgba(246, 246, 246, 0.72);
+        --co-menu-hover-bg: rgba(255, 255, 255, 0.12);
+      }
 
       @media (prefers-reduced-motion: reduce) {
         .co-video-overlay-top,
@@ -1124,6 +1127,16 @@ export class CoVideoPlayerComponent {
   protected readonly canPip = computed(() => {
     if (!this.isBrowser || this.disablePictureInPicture()) return false;
     return Boolean(this.document.pictureInPictureEnabled);
+  });
+
+  protected readonly qualityMenuItems = computed<readonly CoMenuItem[]>(() => {
+    const s = this.snap();
+    return s.qualities.map((q) => ({
+      id: q.id,
+      label: q.label,
+      icon: q.id === s.activeQualityId ? 'check' : undefined,
+      action: () => this.core.setQuality(q.id),
+    }));
   });
 
   protected readonly resolvedSources = computed<readonly MediaSource[]>(() => {

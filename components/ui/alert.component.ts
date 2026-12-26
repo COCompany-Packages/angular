@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
+import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
 
 export type CoAlertVariant = 'info' | 'success' | 'warning' | 'error' | 'neutral' | 'accent';
@@ -22,7 +23,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
 @Component({
   selector: 'co-alert',
   standalone: true,
-  imports: [CoIcon],
+  imports: [CoButton, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
   template: `
@@ -80,33 +81,38 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
 
         <div class="co-alert-actions">
           @if (secondaryActionLabel()) {
-            <button
-              type="button"
+            <co-button
               class="co-alert-btn co-alert-btn--secondary"
-              (click)="secondaryActionClick.emit()"
+              variant="outline"
+              size="sm"
+              shape="pill"
+              (clicked)="secondaryActionClick.emit()"
             >
               {{ secondaryActionLabel() }}
-            </button>
+            </co-button>
           }
           @if (actionLabel()) {
-            <button
-              type="button"
+            <co-button
               class="co-alert-btn co-alert-btn--primary"
-              (click)="actionClick.emit()"
+              variant="solid"
+              size="sm"
+              shape="pill"
+              (clicked)="actionClick.emit()"
             >
               {{ actionLabel() }}
-            </button>
+            </co-button>
           }
           <ng-content select="[coAlertActions]" />
           @if (dismissible()) {
-            <button
-              type="button"
+            <co-button
               class="co-alert-close"
-              [attr.aria-label]="closeAriaLabel()"
-              (click)="dismiss()"
-            >
-              <co-icon icon="close" size="1.15rem" />
-            </button>
+              variant="ghost"
+              size="sm"
+              shape="circle"
+              icon="close"
+              [ariaLabel]="closeAriaLabel()"
+              (clicked)="dismiss()"
+            />
           }
         </div>
       </section>
@@ -211,6 +217,12 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
         font-weight: 500;
         cursor: pointer;
       }
+      .co-alert-details-toggle > span:first-child {
+        display: inline-block;
+        line-height: 1;
+        text-box-trim: trim-both;
+        text-box-edge: cap alphabetic;
+      }
       .co-alert-details-toggle:hover {
         text-decoration: underline;
       }
@@ -253,60 +265,17 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
         flex-shrink: 0;
       }
       .co-alert-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.35rem;
-        padding: 0.45rem 1.05rem;
-        border-radius: var(--co-radius-pill, 9999px);
-        font-family: inherit;
-        font-size: 0.8rem;
-        font-weight: 500;
-        line-height: 1.25;
-        cursor: pointer;
-        white-space: nowrap;
-        transition:
-          filter 150ms ease,
-          background-color 150ms ease,
-          transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      .co-alert-btn:active {
-        transform: scale(0.97);
-      }
-      .co-alert-btn--primary {
-        border: 0;
-        background: var(--co-alert-accent, var(--co-accent, #1652cc));
-        color: var(--co-accent-contrast, #f6f6f6);
-      }
-      .co-alert-btn--primary:hover {
-        filter: brightness(1.08);
+        --co-btn-accent: var(--co-alert-accent, var(--co-accent, #1652cc));
       }
       .co-alert-btn--secondary {
-        border: 1px solid color-mix(in srgb, var(--co-alert-accent, #1652cc) 40%, transparent);
-        background: transparent;
-        color: var(--co-alert-accent, var(--co-accent, #1652cc));
-      }
-      .co-alert-btn--secondary:hover {
-        background: color-mix(in srgb, var(--co-alert-accent, #1652cc) 10%, transparent);
+        --co-btn-bg: transparent;
+        --co-btn-border: color-mix(in srgb, var(--co-alert-accent, #1652cc) 40%, transparent);
+        --co-btn-text: var(--co-alert-accent, var(--co-accent, #1652cc));
+        --co-btn-hover-bg: color-mix(in srgb, var(--co-alert-accent, #1652cc) 10%, transparent);
       }
       .co-alert-close {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 30px;
-        height: 30px;
-        border-radius: 999px;
-        border: 0;
-        background: transparent;
-        color: var(--co-alert-accent, var(--co-text-secondary, #4a4a46));
-        cursor: pointer;
-        transition: background-color 150ms ease, transform 150ms ease;
-      }
-      .co-alert-close:hover {
-        background: color-mix(in srgb, var(--co-alert-accent, #1652cc) 14%, transparent);
-      }
-      .co-alert-close:active {
-        transform: scale(0.92);
+        --co-btn-text: var(--co-alert-accent, var(--co-text-secondary, #4a4a46));
+        --co-btn-hover-bg: color-mix(in srgb, var(--co-alert-accent, #1652cc) 14%, transparent);
       }
       @keyframes co-alert-in {
         from {
@@ -332,9 +301,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
           animation: none;
         }
         .co-alert-details-collapse,
-        .co-alert-chevron,
-        .co-alert-btn,
-        .co-alert-close {
+        .co-alert-chevron {
           transition: none;
         }
       }

@@ -1,15 +1,23 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   OnDestroy,
   output,
+  PLATFORM_ID,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
+import { CoSkeleton } from '@co-company/angular/components/ui';
 import { CO_LOGGER } from '@co-company/angular/services';
+import { toTitleCase } from '@co-company/utils';
 
 export type ImageStage = 'loading' | 'primary' | 'secondary' | 'text';
 export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none';
@@ -25,6 +33,7 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
   selector: 'co-image',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CoSkeleton],
   template: `
     <div
       class="co-img-frame"
@@ -41,19 +50,40 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
         </div>
       } @else {
         @if (stage() === 'loading') {
-          <div class="co-img-skeleton" aria-hidden="true"></div>
+          <co-skeleton
+            class="co-img-skeleton"
+            variant="rect"
+            width="100%"
+            height="100%"
+          />
         }
-        <img
-          class="co-img-el"
-          [class.co-img-el--ready]="stage() === 'primary' || stage() === 'secondary'"
-          [src]="activeSrc()"
-          [alt]="alt()"
-          [attr.loading]="loading()"
-          [attr.decoding]="decoding()"
-          [style.object-fit]="objectFit()"
-          (load)="handleLoad($event)"
-          (error)="handleError('error-event')"
-        />
+        @if (!usingSecondary()) {
+          <img
+            #imgEl
+            class="co-img-el"
+            [class.co-img-el--ready]="stage() === 'primary'"
+            [src]="activeSrc()"
+            [alt]="alt()"
+            [attr.loading]="loading()"
+            [attr.decoding]="decoding()"
+            [style.object-fit]="objectFit()"
+            (load)="handleLoad($event)"
+            (error)="handleError('error-event')"
+          />
+        } @else {
+          <img
+            #imgEl
+            class="co-img-el"
+            [class.co-img-el--ready]="stage() === 'secondary'"
+            [src]="activeSrc()"
+            [alt]="alt()"
+            [attr.loading]="loading()"
+            [attr.decoding]="decoding()"
+            [style.object-fit]="objectFit()"
+            (load)="handleLoad($event)"
+            (error)="handleError('error-event')"
+          />
+        }
       }
     </div>
   `,
@@ -63,6 +93,7 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
         display: block;
       }
       .co-img-frame {
+        box-sizing: border-box;
         position: relative;
         overflow: hidden;
         background: var(--co-surface-layer-2, #f1f5f9);
@@ -72,23 +103,18 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
       .co-img-skeleton {
         position: absolute;
         inset: 0;
-        background: linear-gradient(
-          90deg,
-          var(--co-surface-layer-2, #f1f5f9) 25%,
-          var(--co-surface-layer-3, #e2e8f0) 50%,
-          var(--co-surface-layer-2, #f1f5f9) 75%
-        );
-        background-size: 200% 100%;
-        animation: co-img-shimmer 1.4s ease-in-out infinite;
-      }
-      @keyframes co-img-shimmer {
-        from { background-position: 200% 0; }
-        to { background-position: -200% 0; }
+        display: block;
+        height: 100%;
+        --co-skeleton-radius: 0;
       }
       .co-img-el {
+        position: absolute;
+        inset: 0;
         display: block;
         width: 100%;
         height: 100%;
+        max-width: none;
+        margin: 0;
         opacity: 0;
         transition: opacity 180ms ease;
       }
@@ -107,13 +133,21 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
         font-size: var(--co-font-size-sm, 0.875rem);
         line-height: 1.3;
         color: var(--co-text-primary, #0f172a);
-        background: var(--co-surface-layer-2, #f1f5f9);
+        background: linear-gradient(
+          135deg,
+          var(--co-surface-layer-1, #ffffff) 0%,
+          var(--co-surface-layer-2, #f1f5f9) 55%,
+          var(--co-surface-layer-3, #e2e8f0) 100%
+        );
       }
     `,
   ],
 })
 export class CoImage implements OnDestroy {
   private readonly logger = inject(CO_LOGGER, { optional: true });
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly imgEl = viewChild<ElementRef<HTMLImageElement>>('imgEl');
 
   readonly src = input<string | null | undefined>(null);
   readonly fallbackSrc = input<string | null | undefined>(null);
@@ -131,9 +165,11 @@ export class CoImage implements OnDestroy {
   readonly stageChange = output<ImageStage>();
   readonly loadFailed = output<{ readonly failedSrc: string; readonly reason: string }>();
 
-  private readonly usingSecondary = signal(false);
+  protected readonly usingSecondary = signal(false);
   readonly stage = signal<ImageStage>('loading');
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  private rafHandle: number | null = null;
+  private intersectionObserver: IntersectionObserver | null = null;
   private attemptNonce = 0;
 
   readonly activeSrc = computed<string>(() => {
@@ -144,9 +180,8 @@ export class CoImage implements OnDestroy {
 
   readonly resolvedFallbackText = computed<string>(() => {
     const custom = this.fallbackText().trim();
-    if (custom) return custom;
-    const altText = this.alt().trim();
-    return altText || 'Image unavailable';
+    const raw = custom || this.alt().trim() || 'Image unavailable';
+    return toTitleCase(raw);
   });
 
   constructor() {
@@ -169,10 +204,56 @@ export class CoImage implements OnDestroy {
         this.updateStage('text');
       }
     });
+
+    // Recover from loads/errors that already completed during SSR hydration or lazy-scroll.
+    afterRenderEffect(() => {
+      if (!this.isBrowser) return;
+      if (this.stage() !== 'loading') return;
+      const src = this.activeSrc();
+      if (!src) return;
+      const img = this.imgEl()?.nativeElement;
+      if (!img || typeof img.decode !== 'function') return;
+
+      const nonce = this.attemptNonce;
+      this.checkImageElementState(img, nonce);
+
+      if (this.stage() !== 'loading') return;
+
+      // Eager images or data: URIs can be verified directly via decode() on the next frame.
+      if (this.loading() === 'eager' || src.startsWith('data:')) {
+        if (typeof requestAnimationFrame === 'function') {
+          this.clearRaf();
+          this.rafHandle = requestAnimationFrame(() => {
+            this.rafHandle = null;
+            this.verifyImageViaDecode(img, nonce);
+          });
+        } else {
+          this.verifyImageViaDecode(img, nonce);
+        }
+        return;
+      }
+
+      // For lazy network images below the fold, verify once entering the viewport without breaking lazy loading.
+      if (typeof IntersectionObserver === 'function') {
+        this.clearObserver();
+        this.intersectionObserver = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+              this.clearObserver();
+              this.verifyImageViaDecode(img, nonce);
+            }
+          },
+          { rootMargin: '120px' },
+        );
+        this.intersectionObserver.observe(this.hostEl.nativeElement);
+      }
+    });
   }
 
   ngOnDestroy(): void {
     this.clearTimer();
+    this.clearRaf();
+    this.clearObserver();
   }
 
   async handleLoad(event: Event): Promise<void> {
@@ -221,6 +302,56 @@ export class CoImage implements OnDestroy {
         this.handleError('timeout');
       }
     }, ms);
+  }
+
+  private checkImageElementState(img: HTMLImageElement, nonce: number): void {
+    if (nonce !== this.attemptNonce || this.stage() !== 'loading') return;
+    if (!img.complete) return;
+    if (img.naturalWidth > 0) {
+      untracked(() => {
+        void this.handleLoad({ target: img } as unknown as Event);
+      });
+    } else {
+      untracked(() => {
+        this.handleError('already-failed');
+      });
+    }
+  }
+
+  private verifyImageViaDecode(img: HTMLImageElement, nonce: number): void {
+    if (nonce !== this.attemptNonce || this.stage() !== 'loading') return;
+    if (img.complete) {
+      this.checkImageElementState(img, nonce);
+      return;
+    }
+    if (typeof img.decode !== 'function') return;
+    void img.decode().then(
+      () => {
+        if (nonce === this.attemptNonce && this.stage() === 'loading') {
+          this.clearTimer();
+          this.updateStage(this.usingSecondary() ? 'secondary' : 'primary');
+        }
+      },
+      () => {
+        if (nonce === this.attemptNonce && this.stage() === 'loading') {
+          this.handleError('decode-failed');
+        }
+      },
+    );
+  }
+
+  private clearRaf(): void {
+    if (this.rafHandle !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.rafHandle);
+      this.rafHandle = null;
+    }
+  }
+
+  private clearObserver(): void {
+    if (this.intersectionObserver !== null) {
+      this.intersectionObserver.disconnect();
+      this.intersectionObserver = null;
+    }
   }
 
   private clearTimer(): void {
