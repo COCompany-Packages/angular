@@ -88,7 +88,7 @@ Fábrica de configuración tipada para aplicaciones SSR + hidratación en client
 
 ## 5. Logging estructurado: `CO_LOGGER_CONFIG`, `CO_LOGGER`, `provideCoLogger()` y `CoLoggerService`
 
-Integración oficial con `@co-company/logger/browser` utilizada internamente por componentes como `CoBackgroundTaskService`, `CoFallbackImage` y `CoPipeline`.
+Integración oficial con `@co-company/logger/browser` utilizada internamente por componentes como `CoBackgroundTaskService`, `CoImage` y `CoPipeline`.
 
 ### Tokens y proveedor
 

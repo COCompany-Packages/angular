@@ -1,16 +1,16 @@
 # `@co-company/angular/components/table`
 
-Suite completa de tabla de datos standalone sobre **Angular Material Table** con soporte para paginación cliente/servidor, ordenamiento, selección múltiple, columnas dinámicas con componentes inyectados (`NgComponentOutlet`), menú de acciones por fila, celdas auxiliares (`CoButtonTable`, `CoToggleTable`, `CoConditionalTableCell`, `CoParallelCell`), persistencia de tamaño de página vía `CO_TABLE_PREFERENCES` y filtros en diálogo modal (`CoFilterTable` + `CoModalFilter`).
+Suite completa de tabla de datos standalone sobre **Angular Material Table** con soporte para paginación cliente/servidor, ordenamiento, selección múltiple, columnas dinámicas con componentes inyectados (`NgComponentOutlet`), menú de acciones por fila, celdas auxiliares (`CoTableButton`, `CoTableToggle`, `CoConditionalTableCell`, `CoParallelCell`), persistencia de tamaño de página vía `CO_TABLE_PREFERENCES` y filtros en diálogo modal (`CoTableFilter` + `CoModalFilter`).
 
 ```ts
 import {
   CoTable,
-  CoButtonTable,
-  CoToggleTable,
+  CoTableButton,
+  CoTableToggle,
   CoConditionalTableCell,
   CoParallelCell,
   CoModalFilter,
-  CoFilterTable,
+  CoTableFilter,
   type DataButtonTable,
   type DataToggleTable,
   type ConditionalTableItem,
@@ -79,14 +79,14 @@ import {
 
 ## 2. Componentes de celda auxiliar
 
-### `CoButtonTable<T>` (`co-button-table`)
+### `CoTableButton<T>` (`co-table-button`)
 Botón stroked pensado para inyectarse dentro de una columna de componente (`ColumnTableComponent`). Detiene la propagación del clic para no disparar `rowClick`.
 
 | Input | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
 | `data` *(requerido)* | `DataButtonTable<T>` | — | `{ label?: string; icon?: MaterialIcon; disabled?: boolean; element: T; onClick: (element: T) => void }`. |
 
-### `CoToggleTable<T>` (`co-toggle-table`)
+### `CoTableToggle<T>` (`co-table-toggle`)
 Interruptor `MatSlideToggle` para cambiar estados booleanos directamente en la fila sin activar `rowClick`.
 
 | Input | Tipo | Por defecto | Qué hace |
@@ -112,9 +112,9 @@ Combina en línea un componente inicial opcional, una etiqueta de texto y un com
 
 ---
 
-## 3. Filtros modales: `CoFilterTable<T>` y `CoModalFilter`
+## 3. Filtros modales: `CoTableFilter<T>` y `CoModalFilter`
 
-### `CoFilterTable<T>` (`co-filter-table`)
+### `CoTableFilter<T>` (`co-table-filter`)
 Botón con icono `filter_list` que abre `CoModalFilter` en un diálogo de Angular Material y emite el resultado al aplicar o limpiar filtros.
 
 | Nombre | Tipo | Por defecto | Qué hace |
@@ -158,8 +158,8 @@ Diálogo modal generado dinámicamente con `CoInput`, `CoSelect`, `CoCheckbox` y
 import { Component, computed, signal } from '@angular/core';
 import {
   CoTable,
-  CoToggleTable,
-  CoFilterTable,
+  CoTableToggle,
+  CoTableFilter,
   type FilterTableEvent,
   type ModalFilterControl,
 } from '@co-company/angular/components/table';
@@ -176,10 +176,10 @@ interface UserRow {
 @Component({
   selector: 'app-users-directory',
   standalone: true,
-  imports: [CoTable, CoFilterTable],
+  imports: [CoTable, CoTableFilter],
   template: `
     <div style="display: flex; justify-content: flex-end; margin-bottom: 0.75rem;">
-      <co-filter-table
+      <co-table-filter
         title="Filtrar usuarios"
         label="Filtros"
         [controls]="filterControls"
@@ -247,7 +247,7 @@ export class UsersDirectoryComponent {
       active: {
         header: 'Activo',
         component: {
-          type: CoToggleTable,
+          type: CoTableToggle,
           inputs: (row) => ({
             data: {
               checked: row.active,

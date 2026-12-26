@@ -2,23 +2,35 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 import {
   CoAccordion,
   CoAlert,
+  CoAppShell,
   CoAvatar,
   CoAvatarGroup,
+  CoButton,
+  CoButtonGroup,
+  CoButtonToggle,
   CoChipFilter,
   CoColorPicker,
   CoCommandPalette,
   CoCopyButton,
   CoDrawer,
+  CoList,
+  CoMenu,
   CoProgressBar,
   CoSearchInput,
   CoSkeleton,
   CoStepper,
   CoTabs,
 } from '@co-company/angular/components/ui';
-import { CoAutocomplete, CoRadioGroup, CoTextarea } from '@co-company/angular/forms';
+import {
+  CoAutocomplete,
+  CoCheckboxGroup,
+  CoRadioGroup,
+  CoTextarea,
+} from '@co-company/angular/forms';
 import { CoClipboardService } from '@co-company/angular/services';
 import { ensureAngularTestEnv } from './setup';
 
@@ -435,6 +447,261 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     fix.detectChanges();
     expect(track.getAttribute('aria-valuenow')).toBeNull();
     expect(fix.nativeElement.querySelector('.co-progress-bar--indeterminate')).not.toBeNull();
+    fix.destroy();
+  });
+
+  it('toggles CoAppShell collapse icon/state and supports configurable expandOnHover', async () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+
+    const fix = TestBed.createComponent(CoAppShell);
+    const collapseSpy = vi.fn();
+    fix.componentInstance.collapsedChange.subscribe(collapseSpy);
+    fix.componentRef.setInput('navItems', [
+      { label: 'Overview', route: '/', icon: 'dashboard', badge: 3 },
+    ]);
+    fix.componentRef.setInput('expandOnHover', true);
+    fix.componentRef.setInput('hoverDelayMs', 50);
+    fix.detectChanges();
+
+    const shell = fix.nativeElement.querySelector('.co-shell') as HTMLElement;
+    const sidebar = fix.nativeElement.querySelector('.co-shell-sidebar') as HTMLElement;
+    const btn = fix.nativeElement.querySelector('.co-shell-collapse-btn') as HTMLButtonElement;
+
+    // Initially expanded: shows chevron_left
+    expect(shell.classList.contains('co-shell--collapsed')).toBe(false);
+    expect(btn.textContent).toContain('chevron_left');
+
+    // Click collapses immediately and switches icon to chevron_right
+    btn.click();
+    fix.detectChanges();
+    expect(collapseSpy).toHaveBeenCalledWith(true);
+    expect(shell.classList.contains('co-shell--collapsed')).toBe(true);
+    expect(shell.classList.contains('co-shell--slot-collapsed')).toBe(true);
+    expect(btn.textContent).toContain('chevron_right');
+
+    // Moving cursor away clears post-click hover suppression, then hovering expands smoothly
+    sidebar.dispatchEvent(new MouseEvent('mouseleave'));
+    sidebar.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(60);
+    fix.detectChanges();
+
+    expect(shell.classList.contains('co-shell--collapsed')).toBe(false);
+    expect(shell.classList.contains('co-shell--hover-overlay')).toBe(true);
+    expect(shell.classList.contains('co-shell--slot-collapsed')).toBe(true);
+
+    // Leaving collapses back smoothly
+    sidebar.dispatchEvent(new MouseEvent('mouseleave'));
+    await vi.advanceTimersByTimeAsync(100);
+    fix.detectChanges();
+
+    expect(shell.classList.contains('co-shell--collapsed')).toBe(true);
+    expect(shell.classList.contains('co-shell--hover-overlay')).toBe(false);
+
+    // Push mode expands both sidebar and reserved slot on hover
+    fix.componentRef.setInput('hoverExpandMode', 'push');
+    sidebar.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.advanceTimersByTimeAsync(60);
+    fix.detectChanges();
+    expect(shell.classList.contains('co-shell--slot-collapsed')).toBe(false);
+    expect(shell.classList.contains('co-shell--hover-overlay')).toBe(false);
+
+    // Footer remains visible by default when collapsed, unless hideFooterWhenCollapsed is true
+    expect(shell.classList.contains('co-shell--hide-footer-collapsed')).toBe(false);
+    fix.componentRef.setInput('hideFooterWhenCollapsed', true);
+    fix.detectChanges();
+    expect(shell.classList.contains('co-shell--hide-footer-collapsed')).toBe(true);
+
+    // Topbar is shown and sticky by default; both are configurable
+    const body = fix.nativeElement.querySelector('.co-shell-body') as HTMLElement;
+    expect(fix.nativeElement.querySelector('.co-shell-topbar')).not.toBeNull();
+    expect(body.classList.contains('co-shell-body--scroll')).toBe(false);
+
+    fix.componentRef.setInput('stickyTopbar', false);
+    fix.detectChanges();
+    expect(body.classList.contains('co-shell-body--scroll')).toBe(true);
+
+    fix.componentRef.setInput('showTopbar', false);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-shell-topbar')).toBeNull();
+    expect(body.classList.contains('co-shell-body--scroll')).toBe(false);
+
+    fix.destroy();
+  });
+
+  it('opens CoMenu, executes action, closes smoothly, and supports danger/disabled items', async () => {
+    vi.useFakeTimers();
+    const actionSpy = vi.fn();
+    const selectSpy = vi.fn();
+    const fix = TestBed.createComponent(CoMenu);
+    fix.componentInstance.itemSelect.subscribe(selectSpy);
+    fix.componentRef.setInput('items', [
+      { id: 'view', label: 'Ver perfil', icon: 'badge', action: actionSpy },
+      { id: 'off', label: 'Desactivar', icon: 'pause_circle', danger: true, dividerBefore: true },
+      { id: 'locked', label: 'Bloqueado', disabled: true },
+    ]);
+    fix.detectChanges();
+
+    expect(fix.nativeElement.querySelector('.co-menu-panel')).toBeNull();
+
+    // Open menu
+    (fix.nativeElement.querySelector('.co-menu-trigger') as HTMLButtonElement).click();
+    fix.detectChanges();
+    const items = fix.nativeElement.querySelectorAll('.co-menu-item') as NodeListOf<HTMLButtonElement>;
+    expect(items.length).toBe(3);
+    expect(items[1]!.classList.contains('co-menu-item--danger')).toBe(true);
+    expect(items[2]!.disabled).toBe(true);
+
+    // Clicking first item runs action and closes
+    items[0]!.click();
+    fix.detectChanges();
+    expect(actionSpy).toHaveBeenCalledOnce();
+    expect(selectSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'view' }));
+    await vi.advanceTimersByTimeAsync(150);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-menu-panel')).toBeNull();
+    fix.destroy();
+  });
+
+  it('renders CoButton variants/loading, CoButtonToggle (group & standalone), and CoButtonGroup', () => {
+    const clickSpy = vi.fn();
+    const btnFix = TestBed.createComponent(CoButton);
+    btnFix.componentInstance.clicked.subscribe(clickSpy);
+    btnFix.componentRef.setInput('variant', 'outline');
+    btnFix.componentRef.setInput('icon', 'bolt');
+    btnFix.detectChanges();
+    (btnFix.nativeElement.querySelector('.co-btn') as HTMLButtonElement).click();
+    expect(clickSpy).toHaveBeenCalledOnce();
+
+    btnFix.componentRef.setInput('loading', true);
+    btnFix.detectChanges();
+    expect(btnFix.nativeElement.querySelector('.co-btn-spinner')).not.toBeNull();
+    expect((btnFix.nativeElement.querySelector('.co-btn') as HTMLButtonElement).disabled).toBe(true);
+    btnFix.destroy();
+
+    // CoButtonToggle group (single + multiple)
+    const btFix = TestBed.createComponent(CoButtonToggle);
+    btFix.componentRef.setInput('options', [
+      { value: 'list', label: 'Lista', icon: 'view_list' },
+      { value: 'grid', label: 'Cuadrícula', icon: 'grid_view' },
+    ]);
+    btFix.componentInstance.value.set('list');
+    btFix.detectChanges();
+    const opts = btFix.nativeElement.querySelectorAll('.co-bt-item') as NodeListOf<HTMLButtonElement>;
+    opts[1]!.click();
+    btFix.detectChanges();
+    expect(btFix.componentInstance.value()).toBe('grid');
+    btFix.destroy();
+
+    // CoButtonToggle standalone pressed
+    const singleFix = TestBed.createComponent(CoButtonToggle);
+    singleFix.componentRef.setInput('label', 'Fijar');
+    singleFix.componentRef.setInput('icon', 'push_pin');
+    singleFix.detectChanges();
+    (singleFix.nativeElement.querySelector('.co-bt-single') as HTMLButtonElement).click();
+    singleFix.detectChanges();
+    expect(singleFix.componentInstance.pressed()).toBe(true);
+    singleFix.destroy();
+
+    // CoButtonGroup host
+    @Component({
+      standalone: true,
+      imports: [CoButtonGroup, CoButton],
+      template: `
+        <co-button-group [attached]="true" ariaLabel="Acciones">
+          <co-button variant="outline">Uno</co-button>
+          <co-button variant="outline">Dos</co-button>
+        </co-button-group>
+      `,
+    })
+    class GroupHost {}
+    const grpFix = TestBed.createComponent(GroupHost);
+    grpFix.detectChanges();
+    expect(grpFix.nativeElement.querySelectorAll('co-button').length).toBe(2);
+    expect(grpFix.nativeElement.querySelector('.co-btn-group--attached')).not.toBeNull();
+    grpFix.destroy();
+  });
+
+  it('supports CoCheckboxGroup standard/cards, selectAll indeterminate, maxSelected, and Reactive Forms', () => {
+    const ctrl = new FormControl<readonly string[] | null>(['logs']);
+    const fix = TestBed.createComponent(CoCheckboxGroup<string>);
+    fix.componentRef.setInput('name', 'Permisos');
+    fix.componentRef.setInput('control', ctrl);
+    fix.componentRef.setInput('showSelectAll', true);
+    fix.componentRef.setInput('options', [
+      { value: 'logs', label: 'Ver bitácora' },
+      { value: 'billing', label: 'Facturación' },
+      { value: 'admin', label: 'Administración' },
+    ]);
+    fix.detectChanges();
+
+    const selectAllBtn = fix.nativeElement.querySelector('.co-cbg-select-all') as HTMLButtonElement;
+    expect(selectAllBtn.getAttribute('aria-checked')).toBe('mixed');
+
+    // Select all
+    selectAllBtn.click();
+    fix.detectChanges();
+    expect(ctrl.value).toEqual(['logs', 'billing', 'admin']);
+    expect(selectAllBtn.getAttribute('aria-checked')).toBe('true');
+
+    // Unselect all
+    selectAllBtn.click();
+    fix.detectChanges();
+    expect(ctrl.value).toEqual([]);
+
+    // maxSelected disables remaining unchecked options
+    fix.componentRef.setInput('maxSelected', 1);
+    fix.detectChanges();
+    const items = fix.nativeElement.querySelectorAll('.co-cbg-item') as NodeListOf<HTMLButtonElement>;
+    items[0]!.click();
+    fix.detectChanges();
+    expect(ctrl.value).toEqual(['logs']);
+    expect(items[1]!.disabled).toBe(true);
+    fix.destroy();
+  });
+
+  it('renders CoList with semantic <ul> (dot default & icon) and <ol> (number, letter, roman)', () => {
+    const clickSpy = vi.fn();
+    const fix = TestBed.createComponent(CoList);
+    fix.componentInstance.itemClick.subscribe(clickSpy);
+    fix.componentRef.setInput('items', [
+      { label: 'Primer elemento', description: 'Detalle 1' },
+      { label: 'Segundo elemento', badge: 'Nuevo', badgeVariant: 'info' },
+      { label: 'Tercer elemento' },
+    ]);
+    fix.detectChanges();
+
+    // Default: <ul> with dot markers
+    expect(fix.nativeElement.querySelector('ul.co-list')).not.toBeNull();
+    expect(fix.nativeElement.querySelector('ol.co-list')).toBeNull();
+    expect(fix.nativeElement.querySelectorAll('.co-list-marker--dot').length).toBe(3);
+
+    // Ordered number: <ol> with 1, 2, 3
+    fix.componentRef.setInput('marker', 'number');
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('ol.co-list')).not.toBeNull();
+    const numMarkers = Array.from(
+      fix.nativeElement.querySelectorAll('.co-list-marker--ordered') as NodeListOf<HTMLElement>,
+    ).map((el) => el.textContent?.trim());
+    expect(numMarkers).toEqual(['1', '2', '3']);
+
+    // Ordered letter: <ol> with a, b, c
+    fix.componentRef.setInput('marker', 'letter');
+    fix.detectChanges();
+    const letterMarkers = Array.from(
+      fix.nativeElement.querySelectorAll('.co-list-marker--ordered') as NodeListOf<HTMLElement>,
+    ).map((el) => el.textContent?.trim());
+    expect(letterMarkers).toEqual(['a', 'b', 'c']);
+
+    // Icon marker + interactive click
+    fix.componentRef.setInput('marker', 'icon');
+    fix.componentRef.setInput('icon', 'verified');
+    fix.componentRef.setInput('interactive', true);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('ul.co-list')).not.toBeNull();
+    expect(fix.nativeElement.querySelectorAll('.co-list-marker--icon').length).toBe(3);
+    (fix.nativeElement.querySelector('.co-list-item') as HTMLElement).click();
+    expect(clickSpy).toHaveBeenCalledWith(expect.objectContaining({ label: 'Primer elemento' }));
     fix.destroy();
   });
 });

@@ -217,6 +217,38 @@
   --co-progress-radius: var(--co-radius-pill);
   --co-progress-font: var(--co-font-sans);
 
+  --co-menu-bg: var(--co-surface-layer-1);
+  --co-menu-hover-bg: var(--co-surface-layer-2);
+  --co-menu-border: var(--co-border-subtle);
+  --co-menu-text: var(--co-text-primary);
+  --co-menu-muted: var(--co-text-secondary);
+  --co-menu-danger: var(--co-status-error);
+  --co-menu-radius: var(--co-radius-lg);
+  --co-menu-shadow: var(--co-shadow-md);
+  --co-menu-font: var(--co-font-sans);
+
+  --co-btn-radius: var(--co-radius-md);
+  --co-btn-font: var(--co-font-sans);
+  --co-btn-group-gap: var(--co-space-2);
+
+  --co-bt-bg: var(--co-surface-layer-2);
+  --co-bt-active-bg: var(--co-surface-layer-1);
+  --co-bt-border: var(--co-border-subtle);
+  --co-bt-text: var(--co-text-secondary);
+  --co-bt-active-text: var(--co-accent);
+  --co-bt-radius: var(--co-radius-md);
+  --co-bt-font: var(--co-font-sans);
+
+  --co-list-bg: var(--co-surface-layer-1);
+  --co-list-hover-bg: var(--co-surface-layer-2);
+  --co-list-border: var(--co-border-subtle);
+  --co-list-text: var(--co-text-primary);
+  --co-list-muted: var(--co-text-secondary);
+  --co-list-marker-color: var(--co-accent);
+  --co-list-radius: var(--co-radius-md);
+  --co-list-gap: 0.35rem;
+  --co-list-font: var(--co-font-sans);
+
   --co-table-header-bg: light-dark(#e9e9e5, #1b1b19);
   --co-table-divider: light-dark(rgba(29, 29, 27, 0.08), rgba(246, 246, 246, 0.07));
   --co-table-row-hover: light-dark(rgba(29, 29, 27, 0.035), rgba(246, 246, 246, 0.04));
@@ -235,11 +267,23 @@
   --co-player-live-color: var(--co-status-live);
   --co-player-live-bg: var(--co-status-live-bg);
 
-  /* Angular Material 3 primary & typography overrides -> C. O. Company tokens everywhere */
+  /* Angular Material 3 surfaces, colors & typography overrides -> C. O. Company tokens everywhere */
+  --mat-sys-background: var(--co-bg);
+  --mat-sys-surface: var(--co-surface-layer-1);
+  --mat-sys-surface-container: var(--co-surface-layer-1);
+  --mat-sys-surface-container-low: var(--co-surface-layer-1);
+  --mat-sys-surface-container-high: var(--co-surface-layer-2);
+  --mat-sys-surface-container-highest: var(--co-surface-layer-2);
+  --mat-sys-on-background: var(--co-text-primary);
+  --mat-sys-on-surface: var(--co-text-primary);
+  --mat-sys-on-surface-variant: var(--co-text-secondary);
+  --mat-sys-outline: var(--co-border-strong);
+  --mat-sys-outline-variant: var(--co-border-subtle);
   --mat-sys-primary: var(--co-accent);
   --mat-sys-on-primary: var(--co-accent-contrast);
   --mat-sys-primary-container: var(--co-accent-subtle);
   --mat-sys-on-primary-container: var(--co-accent);
+  --mat-sys-error: var(--co-status-error);
   --mat-sys-plain-font-family: var(--co-font-sans);
   --mat-sys-brand-font-family: var(--co-font-sans);
   --mat-sys-body-large-font: var(--co-font-sans);
@@ -280,6 +324,13 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+html,
+body {
+  font-family: var(--co-font-sans);
+  background-color: var(--co-bg);
+  color: var(--co-text-primary);
 }
 
 :root.co-theme-transitioning::view-transition-old(root),

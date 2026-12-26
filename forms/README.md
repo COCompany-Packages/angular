@@ -229,10 +229,29 @@ Adaptador completo de Angular Material `DateAdapter<Temporal.PlainDateTime>` con
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `--co-form-bg` / `--co-form-border` | Color CSS | `var(--co-surface-layer-1)` / `var(--co-border-subtle)` | Superficie y borde de tarjetas de `CoRadioGroup` y `CoColorPicker` en modo `field`. |
+| `--co-form-bg` / `--co-form-border` | Color CSS | `var(--co-surface-layer-1)` / `var(--co-border-subtle)` | Superficie y borde de tarjetas de `CoRadioGroup`, `CoCheckboxGroup` y `CoColorPicker` en modo `field`. |
 | `--co-form-text` / `--co-form-muted` | Color CSS | `var(--co-text-primary)` / `var(--co-text-secondary)` | Colores de etiquetas, leyendas, descripciones e iconos prefijo. |
 | `--co-form-accent` | Color CSS | `var(--co-accent)` | Color activo de selección y spinners. |
 | `--co-form-radius` / `--co-form-font` | Longitud / Fuente CSS | `var(--co-radius-md)` / `var(--co-font-sans)` | Radio de borde y tipografía de los controles de formulario. |
+
+---
+
+## `CoCheckboxGroup<T>` (`co-checkbox-group`)
+
+Grupo de casillas de verificación accesible con animación fluida de check e indeterminado, soporte para variante `standard` y `cards`, casilla maestra opcional (`showSelectAll`), límite `maxSelected`, `[control]`, `[(value)]` y `ControlValueAccessor` (`formControlName`).
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `name` | `string` | `''` | Leyenda (`<legend>`) del grupo. |
+| `options` *(requerido)* | `readonly CoCheckboxOption<T>[]` | — | Opciones (`{ value, label, description?, icon?, disabled? }`). |
+| `control` | `FormControl<readonly T[] \| null> \| null` | `null` | `FormControl` reactivo opcional sincronizado bidireccionalmente. |
+| `value` *(model)* | `readonly T[]` | `[]` | Valores seleccionados (`[(value)]`). |
+| `variant` | `CoCheckboxGroupVariant` (`'standard' \| 'cards'`) | `'standard'` | Casillas animadas clásicas o tarjetas seleccionables con icono y descripción. |
+| `orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | Disposición vertical o en cuadrícula/fila horizontal. |
+| `showSelectAll` / `selectAllLabel` | `boolean` / `string` | `false` / `'Select all'` | Muestra control maestro con estado `mixed` (indeterminado). |
+| `maxSelected` | `number \| null` | `null` | Máximo de opciones seleccionables simultáneamente. |
+| `required` / `disabled` / `hint` / `errorMessages` | — | — | Validación reactiva, ayuda y estado deshabilitado. |
+| `selectionChange` *(output)* | `readonly T[]` | — | Se emite cada vez que cambia la selección. |
 
 ---
 

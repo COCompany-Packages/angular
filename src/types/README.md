@@ -59,7 +59,7 @@ import type {
 | `CoBrandLogoVariant` | `'horizontal' \| 'lockup' \| 'isotype'` | Variantes del logotipo corporativo en `CoBrandBadge` y `CoLoadingScreen`. |
 | `ThemePreference` | `'system' \| 'light' \| 'dark'` | Preferencia de tema gestionada por `CoThemeService` y `CoThemeToggle`. |
 | `ThemeTransitionOrigin` | `{ readonly x: number; readonly y: number }` | Coordenadas en píxeles de origen para la animación circular de cambio de tema. |
-| `BreadcrumbItem` | `{ readonly label: string; readonly path?: string }` | Elemento de migas de pan para `CoHeaderPage`. |
+| `BreadcrumbItem` | `{ readonly label: string; readonly path?: string }` | Elemento de migas de pan para `CoPageHeader`. |
 | `AppShellNavItem` | `{ readonly label: string; readonly route: string; readonly icon: MaterialIcon; readonly exact?: boolean; readonly badge?: string \| number \| null }` | Ítem de navegación lateral en `CoAppShell`. |
 
 ---
@@ -85,7 +85,7 @@ import type {
 | `UploadableFileType` | Unión de MIME y extensiones comunes (`'*/*'`, `'image/*'`, `'application/pdf'`, `'.docx'`, `'.xlsx'`, `'.csv'`, etc.) + `(string & {})` | Restricciones de archivos aceptados en `CoUploadFile` y `CoUploadFileModal`. |
 | `UploadFileModalData` | `{ title?: string; accept: readonly UploadableFileType[]; maxSizeMb?: number; multiple?: boolean; maxFiles?: number \| null }` | Datos de entrada para `CoUploadFileModal`. |
 | `ConfirmModalData` | `{ title: string; message: string; confirmText?: string; cancelText?: string; destructive?: boolean }` | Datos de entrada para `CoConfirmModal` y `CoConfirmDialogService.confirm()`. |
-| `DocumentViewerModalData` | `{ title: string; filename: string; mimeType?: string \| null; blob?: Blob; loadBlob?: () => Promise<Blob> }` | Datos de entrada para `CoDocumentViewerModal` y `CoDocumentViewerService.open()`. |
+| `DocumentViewerModalData` | `{ title: string; filename: string; mimeType?: string \| null; blob?: Blob; loadBlob?: () => Promise<Blob> }` | Datos de entrada para `CoDocumentViewer` y `CoDocumentViewerService.open()`. |
 
 ---
 

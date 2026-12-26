@@ -4,17 +4,17 @@ Componente de imagen accesible y libre de saltos de diseño (**zero-CLS**) con m
 
 ```ts
 import {
-  CoFallbackImage,
-  type FallbackImageStage,
+  CoImage,
+  type ImageStage,
   type ImageObjectFit,
 } from '@co-company/angular/components/image';
 ```
 
 ---
 
-## `CoFallbackImage`
+## `CoImage`
 
-- **Selector:** `co-fallback-image`
+- **Selector:** `co-image`
 - **Importación:** `@co-company/angular/components/image`
 - **Standalone:** Sí (`ChangeDetectionStrategy.OnPush`)
 - **Logging:** Inyecta opcionalmente `CO_LOGGER` (`@co-company/angular/services`) para registrar advertencias cuando falla una carga o se agota `timeoutMs`.
@@ -41,14 +41,14 @@ Detecta fallos por evento `error`, tiempo máximo excedido (`timeoutMs`) o recha
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `stageChange` | `FallbackImageStage` (`'loading' \| 'primary' \| 'secondary' \| 'text'`) | — | Se emite cada vez que cambia la etapa visual del componente. |
+| `stageChange` | `ImageStage` (`'loading' \| 'primary' \| 'secondary' \| 'text'`) | — | Se emite cada vez que cambia la etapa visual del componente. |
 | `loadFailed` | `{ readonly failedSrc: string; readonly reason: string }` | — | Se emite cuando falla una URL, indicando la fuente fallida y la causa (`'error-event'`, `'decode-failed'` o `'timeout'`). |
 
 ### Señales y propiedades públicas
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `stage` | `WritableSignal<FallbackImageStage>` | `'loading'` | Etapa actual de renderizado (`'loading'`, `'primary'`, `'secondary'` o `'text'`). |
+| `stage` | `WritableSignal<ImageStage>` | `'loading'` | Etapa actual de renderizado (`'loading'`, `'primary'`, `'secondary'` o `'text'`). |
 | `activeSrc` | `Signal<string>` | `''` | URL actualmente asignada al elemento `<img>`. |
 | `resolvedFallbackText` | `Signal<string>` | `'Image unavailable'` | Texto final calculado para el estado `'text'`. |
 
@@ -68,7 +68,7 @@ Detecta fallos por evento `error`, tiempo máximo excedido (`timeoutMs`) o recha
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `FallbackImageStage` | `'loading' \| 'primary' \| 'secondary' \| 'text'` | — | Etapas del ciclo de vida visual de `CoFallbackImage`. |
+| `ImageStage` | `'loading' \| 'primary' \| 'secondary' \| 'text'` | — | Etapas del ciclo de vida visual de `CoImage`. |
 | `ImageObjectFit` | `'cover' \| 'contain' \| 'fill' \| 'scale-down' \| 'none'` | — | Valores permitidos para `objectFit`. |
 
 ---
@@ -78,16 +78,16 @@ Detecta fallos por evento `error`, tiempo máximo excedido (`timeoutMs`) o recha
 ```ts
 import { Component, signal } from '@angular/core';
 import {
-  CoFallbackImage,
-  type FallbackImageStage,
+  CoImage,
+  type ImageStage,
 } from '@co-company/angular/components/image';
 
 @Component({
   selector: 'app-product-banner',
   standalone: true,
-  imports: [CoFallbackImage],
+  imports: [CoImage],
   template: `
-    <co-fallback-image
+    <co-image
       [src]="primaryUrl()"
       fallbackSrc="/assets/placeholders/product-default.webp"
       fallbackText="Vista previa no disponible"
@@ -107,7 +107,7 @@ import {
 })
 export class ProductBannerComponent {
   readonly primaryUrl = signal('https://cdn.example.com/media/banner-hero.webp');
-  readonly stage = signal<FallbackImageStage>('loading');
+  readonly stage = signal<ImageStage>('loading');
 
   onImageFailed(info: { failedSrc: string; reason: string }): void {
     console.warn(`Imagen fallida (${info.reason}):`, info.failedSrc);

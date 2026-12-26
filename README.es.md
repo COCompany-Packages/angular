@@ -7,7 +7,7 @@ Librería modular de componentes y utilidades **Angular** standalone (Angular Pa
 - **Entorno de compilación y pruebas:** `Node.js >= 26.0.0`.
 - **Compatibilidad Angular:** `@angular/* >= 22.0.0 < 24.0.0`.
 - **18 puntos de entrada secundarios APF (*tree-shakeables*):** importa únicamente lo que usas.
-- **Selectores limpios `co-*`:** sin `company` en ningún selector (`co-line-chart`, `co-pipeline`, `co-fallback-image`, `co-video-player`, etc.).
+- **Selectores limpios `co-*`:** sin `company` en ningún selector (`co-line-chart`, `co-pipeline`, `co-image`, `co-video-player`, etc.).
 
 ---
 
@@ -40,14 +40,14 @@ if (!('Temporal' in globalThis)) {
 | `@co-company/angular/components/charts` | `CoLineChart`, `CoAreaChart`, `CoBarChart`, `CoPieChart`, `CoHeatmapChart`, `CoHistogramChart`, `CoScatterChart`, `CoGaugeChart`, `CoSparkline`, `CoKpiCard`, `CoDataTable`, `CoChartFrame`, `downsampleLTTB` |
 | `@co-company/angular/components/pipeline` | `CoPipeline` (`co-pipeline`) |
 | `@co-company/angular/components/background-tasks` | `CoBackgroundTaskService`, `CoBackgroundTasksPanel` (`co-background-tasks-panel`) |
-| `@co-company/angular/components/image` | `CoFallbackImage` (`co-fallback-image`) |
+| `@co-company/angular/components/image` | `CoImage` (`co-image`) |
 | `@co-company/angular/components/audio` | `CoAudioPlayerComponent` (`co-audio-player`) |
 | `@co-company/angular/components/video` | `CoVideoPlayerComponent` (`co-video-player`) |
 | `@co-company/angular/media` | `MediaPlaybackCore`, `detectPlaybackModeAndCapabilities`, `NativeHtml5Adapter`, `WebRtcWhepAdapter`, `createHlsJsAdapter`, `createShakaAdapter` |
-| `@co-company/angular/forms` | `TemporalDateAdapter`, `provideTemporalDateAdapter`, `TEMPORAL_DATE_FORMATS`, `CoDatePicker`, `CoInput`, `CoSelect`, `CoToggle`, `CoCheckbox`, `CoInputChips`, `createControlErrorSignal` |
-| `@co-company/angular/components/ui` | `CoIcon`, `CoBadge`, `CoCard`, `CoHeaderPage`, `CoStatePanel`, `CoLoadingScreen`, `CoThemeToggle`, `CoBrandBadge`, `CoAppShell`, `CoUploadFile` |
-| `@co-company/angular/components/table` | `CoTable`, `CoButtonTable`, `CoToggleTable`, `CoConditionalTableCell`, `CoParallelCell`, `CoFilterTable`, `CoModalFilter` |
-| `@co-company/angular/components/modals` | `CoConfirmModal`, `CoConfirmDialogService`, `CoUploadFileModal`, `CoDocumentViewerModal`, `CoDocumentViewerService` |
+| `@co-company/angular/forms` | `TemporalDateAdapter`, `provideTemporalDateAdapter`, `TEMPORAL_DATE_FORMATS`, `CoDatePicker`, `CoInput`, `CoSelect`, `CoToggle`, `CoCheckbox`, `CoCheckboxGroup`, `CoRadioGroup`, `CoTextarea`, `CoAutocomplete`, `CoInputChips`, `createControlErrorSignal` |
+| `@co-company/angular/components/ui` | `CoIcon`, `CoBadge`, `CoCard`, `CoPageHeader`, `CoStatePanel`, `CoLoadingScreen`, `CoThemeToggle`, `CoBrandBadge`, `CoAppShell`, `CoUploadFile`, `CoAlert`, `CoAvatar`, `CoAvatarGroup`, `CoSkeleton`, `CoDrawer`, `CoSearchInput`, `CoCopyButton`, `CoChipFilter`, `CoTabs`, `CoAccordion`, `CoStepper`, `CoCommandPalette`, `CoColorPicker`, `CoProgressBar`, `CoMenu`, `CoButton`, `CoButtonToggle`, `CoButtonGroup`, `CoList` |
+| `@co-company/angular/components/table` | `CoTable`, `CoTableButton`, `CoTableToggle`, `CoConditionalTableCell`, `CoParallelCell`, `CoTableFilter`, `CoModalFilter` |
+| `@co-company/angular/components/modals` | `CoConfirmModal`, `CoConfirmDialogService`, `CoUploadFileModal`, `CoDocumentViewer`, `CoDocumentViewerService` |
 | `@co-company/angular/components/toast` | `CoSimpleToast`, `CoDetailedToast`, `CoToastService` |
 | `@co-company/angular/services` | `CoThemeService`, `CoClipboardService`, `CoSeoService`, `CoLoggerService`, `CO_LOGGER`, `provideCoLogger`, `createRuntimeConfig` |
 | `@co-company/angular/pipes` | `CoBytesPipe`, `CoDurationPipe`, `CoDateTimePipe` |
@@ -211,12 +211,12 @@ export class ExportComponent {
 
 ---
 
-## 5. Imagen con respaldo (`@co-company/angular/components/image`)
+## 5. Imagen (`@co-company/angular/components/image`)
 
 Detecta fallos mediante el evento `error`, `timeoutMs` opcional e `img.decode()`. Cambia automáticamente a `fallbackSrc`, y si ambas fallan muestra `fallbackText` centrado respetando siempre `aspectRatio` (cero saltos de diseño / CLS) y `loading="lazy"`.
 
 ```html
-<co-fallback-image
+<co-image
   [src]="channel.thumbnailUrl"
   [fallbackSrc]="channel.defaultCoverUrl"
   fallbackText="Vista previa no disponible"
@@ -247,7 +247,7 @@ Separa **`PlaybackMode`** (`vod` | `live` | `live-dvr`), **`PlaybackState`** (`i
 ## 7. Formularios Temporal, UI, Tablas, Modales, Toasts, Servicios, Pipes, Guards e Interceptores
 
 - **Formularios (`@co-company/angular/forms`):** `CoDatePicker` (respaldado por `TemporalDateAdapter`), `CoInput`, `CoSelect`, `CoToggle`, `CoCheckbox`, `CoInputChips`, `createControlErrorSignal`.
-- **UI (`@co-company/angular/components/ui`):** `CoAppShell`, `CoCard`, `CoHeaderPage`, `CoBadge`, `CoBrandBadge` (`brandName` + logo/isologo), `CoIcon`, `CoStatePanel`, `CoLoadingScreen`, `CoThemeToggle`, `CoUploadFile`.
+- **UI (`@co-company/angular/components/ui`):** `CoAppShell`, `CoCard`, `CoPageHeader`, `CoBadge`, `CoBrandBadge` (`brandName` + logo/isologo), `CoIcon`, `CoStatePanel`, `CoLoadingScreen`, `CoThemeToggle`, `CoUploadFile`.
 - **Servicios (`@co-company/angular/services`):** `CoThemeService` (claro/oscuro/sistema con View Transitions), `CoLoggerService` (`CO_LOGGER`, `provideCoLogger`), `CoClipboardService`, `CoSeoService`, `createRuntimeConfig`.
 - **Pipes (`@co-company/angular/pipes`):** `CoBytesPipe` (`1536 | coBytes` → `'1.5 KB'`), `CoDurationPipe` (`125 | coDuration` → `'02:05'`), `CoDateTimePipe` (`instant | coDateTime`).
 - **Guards (`@co-company/angular/guards`):** `createAuthGuard`, `createGuestGuard`, `createRoleGuard`.

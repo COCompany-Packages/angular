@@ -1,13 +1,13 @@
 # `@co-company/angular/components/ui`
 
-Colección de **24 componentes de interfaz standalone** diseñados con identidad visual parametrizable mediante variables CSS (`--co-*`), soporte automático de tema claro/oscuro (`light-dark()`), accesibilidad ARIA completa, navegación por teclado y animaciones respetuosas de `prefers-reduced-motion`.
+Colección de **29 componentes de interfaz standalone** diseñados con identidad visual parametrizable mediante variables CSS (`--co-*`), soporte automático de tema claro/oscuro (`light-dark()`), accesibilidad ARIA completa, navegación por teclado y animaciones respetuosas de `prefers-reduced-motion`.
 
 ```ts
 import {
   CoIcon,
   CoBadge,
   CoCard,
-  CoHeaderPage,
+  CoPageHeader,
   CoStatePanel,
   CoLoadingScreen,
   CoBrandBadge,
@@ -28,6 +28,11 @@ import {
   CoCommandPalette,
   CoColorPicker,
   CoProgressBar,
+  CoMenu,
+  CoButton,
+  CoButtonToggle,
+  CoButtonGroup,
+  CoList,
 } from '@co-company/angular/components/ui';
 ```
 
@@ -73,7 +78,7 @@ Tarjeta basada en `MatCard` con cabecera y pie opcionales detectados mediante la
 
 ---
 
-## 4. `CoHeaderPage` (`co-header-page`)
+## 4. `CoPageHeader` (`co-page-header`)
 
 Cabecera estándar de página con migas de pan (*breadcrumbs*), título, subtítulo y slot de acciones derechas.
 
@@ -169,18 +174,28 @@ Zona interactiva de arrastrar y soltar (*drag & drop*) con validación de extens
 
 ## 10. `CoAppShell` (`co-app-shell`)
 
-Estructura de aplicación responsiva con barra lateral colapsable en escritorio, cajón deslizante automático bajo `960 px` (`BreakpointObserver`), barra superior y navegación con `RouterLinkActive`.
+Estructura de aplicación responsiva de altura completa (`100dvh`, donde la barra lateral y la barra superior permanecen fijas y solo `<main class="co-shell-content">` hace scroll) con barra lateral colapsable, expansión suave al pasar el mouse configurable, cajón deslizante automático bajo `960 px` (`BreakpointObserver`) y navegación con `RouterLinkActive`.
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
 | `navItems` | `readonly AppShellNavItem[]` | `[]` | Enlaces de navegación (`{ label, route, icon, exact?, badge? }`). |
 | `collapsed` | `boolean` | `false` | Estado colapsado inicial de la barra lateral en escritorio. |
+| `collapsible` | `boolean` | `true` | Muestra u oculta el botón para colapsar/expandir la barra lateral en escritorio. |
+| `expandOnHover` | `boolean` | `false` | Cuando está colapsada en escritorio, despliega suavemente la barra lateral al acercar el mouse y la vuelve a colapsar al retirarlo. |
+| `hoverExpandMode` | `AppShellHoverMode` (`'overlay' \| 'push'`) | `'overlay'` | En `'overlay'` se despliega por encima del contenido con sombra (sin moverlo); en `'push'` empuja el contenido suavemente. |
+| `hoverDelayMs` | `number` | `60` | Retardo en milisegundos al entrar/salir con el mouse para evitar despliegues accidentales. |
+| `hideFooterWhenCollapsed` | `boolean` | `false` | Si es `true`, oculta el pie del sidebar al colapsar; por defecto permanece visible y se adapta al ancho colapsado. |
+| `showTopbar` | `boolean` | `true` | Muestra u oculta la barra de navegación superior (en móvil sin topbar muestra un botón flotante para abrir el menú). |
+| `stickyTopbar` | `boolean` | `true` | Mantiene fija la barra superior mientras solo `<main>` hace scroll; en `false`, la barra superior se desplaza junto con el contenido. |
 | `navAriaLabel` / `menuAriaLabel` / `expandLabel` / `collapseLabel` | `string` | `'Main navigation'` / `'Open menu'` / `'Expand sidebar'` / `'Collapse sidebar'` | Etiquetas accesibles para navegación y controles del sidebar. |
-| `collapsedChange` *(output)* | `boolean` | — | Se emite al expandir o contraer la barra lateral. |
-| `[coShellBrand]` *(slot)* | `ng-content` | Opcional | Logo o marca en la cabecera del sidebar. |
-| `[coShellSidebarFooter]` *(slot)* | `ng-content` | Opcional | Pie de la barra lateral (perfil, versión, cierre de sesión). |
-| `[coShellTopbarStart]` / `[coShellTopbarEnd]` *(slots)* | `ng-content` | Opcional | Zonas izquierda y derecha de la barra superior. |
-| *(default)* *(slot)* | `ng-content` | — | Contenido principal dentro de `<main class="co-shell-content">`. |
+| `collapsedChange` *(output)* | `boolean` | — | Se emite al fijar o contraer la barra lateral mediante el botón de colapso. |
+| `[coShellBrand]` *(slot)* | `ng-content` | Opcional | Logo o marca en la cabecera del sidebar (`CoBrandBadge` oculta automáticamente el wordmark al colapsar para mostrar solo el isotipo). |
+| `[coShellSidebarFooter]` *(slot)* | `ng-content` | Opcional | Pie de la barra lateral (permanece visible al colapsar salvo `hideFooterWhenCollapsed="true"` o si se provee `[coShellSidebarFooterCollapsed]`). |
+| `[coShellSidebarFooterCollapsed]` *(slot)* | `ng-content` | Opcional | Versión compacta (ej. icono o avatar) mostrada en el pie del sidebar mientras está colapsado. |
+| `[coShellTopbarStart]` / `[coShellTopbarEnd]` *(slots)* | `ng-content` | Opcional | Zonas izquierda y derecha de la barra superior fija. |
+| *(default)* *(slot)* | `ng-content` | — | Contenido principal desplazable dentro de `<main class="co-shell-content">`. |
+
+**Variables CSS:** `--co-shell-sidebar-width` (`256px`), `--co-shell-sidebar-collapsed-width` (`76px`), `--co-surface-layer-1`, `--co-surface-layer-2`, `--co-border-subtle`, `--co-shadow-lg`.
 
 ---
 
@@ -438,6 +453,94 @@ Barra de progreso accesible (`role="progressbar"`) acelerada por GPU con modos `
 
 ---
 
+## 25. `CoMenu` (`co-menu`)
+
+Menú contextual de acciones reutilizable en cualquier vista (tarjetas, cabeceras, barras o filas), con animación fluida de apertura/cierre, navegación por teclado (`ArrowUp`, `ArrowDown`, `Home`, `End`, `Escape`), atajos, divisores, acciones destructivas y disparador personalizable vía `[coMenuTrigger]`.
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `items` *(requerido)* | `readonly CoMenuItem[]` | — | Lista de acciones (`{ id?, label, icon?, description?, shortcut?, disabled?, hidden?, danger?, dividerBefore?, action? }`). |
+| `triggerIcon` | `MaterialIcon` | `'more_vert'` | Icono del disparador por defecto. |
+| `triggerLabel` | `string` | `''` | Etiqueta opcional del disparador (si se define, muestra botón con texto + chevron animado). |
+| `triggerVariant` | `CoMenuTriggerVariant` (`'icon' \| 'outline' \| 'ghost' \| 'solid'`) | `'icon'` | Estilo del botón disparador. |
+| `align` / `position` | `CoMenuAlign` (`'start' \| 'end'`) / `CoMenuPosition` (`'below' \| 'above'`) | `'end'` / `'below'` | Alineación horizontal y dirección vertical del panel. |
+| `minWidth` | `string` | `'196px'` | Ancho mínimo del panel flotante. |
+| `disabled` / `closeOnSelect` | `boolean` | `false` / `true` | Deshabilita apertura o mantiene abierto el menú tras seleccionar. |
+| `itemSelect` / `openedChange` *(outputs)* | `CoMenuItem` / `boolean` | — | Eventos al elegir una acción y al abrir/cerrar el panel. |
+| `[coMenuTrigger]` *(slot)* | `ng-content` | Opcional | Permite inyectar un disparador propio en lugar del botón integrado. |
+
+**Variables CSS:** `--co-menu-bg`, `--co-menu-hover-bg`, `--co-menu-border`, `--co-menu-text`, `--co-menu-muted`, `--co-menu-danger`, `--co-menu-radius`, `--co-menu-shadow`, `--co-menu-font`.
+
+---
+
+## 26. `CoButton` (`co-button`)
+
+Botón institucional standalone con variantes, tamaños, iconos alineados, estado de carga con spinner, color personalizable y micro-animación táctil.
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `variant` | `CoButtonVariant` (`'solid' \| 'outline' \| 'soft' \| 'ghost' \| 'danger'`) | `'solid'` | Estilo visual del botón (reactivo a `--co-accent`). |
+| `size` | `CoButtonSize` (`'sm' \| 'md' \| 'lg'`) | `'md'` | Altura (`32`, `38` o `44 px`) y tipografía. |
+| `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | Tipo HTML nativo del botón. |
+| `icon` / `iconPosition` | `MaterialIcon \| null` / `'start' \| 'end'` | `null` / `'start'` | Icono opcional al inicio o al final. |
+| `iconOnly` / `rounded` / `fullWidth` | `boolean` | `false` | Modo cuadrado solo icono, bordes píldora o ancho completo. |
+| `loading` / `disabled` | `boolean` | `false` | Muestra spinner inline y bloquea interacciones. |
+| `color` | `string \| null` | `null` | Sobrescribe `--co-accent` para esta instancia. |
+| `clicked` *(output)* | `MouseEvent` | — | Se emite al pulsar cuando no está deshabilitado ni cargando. |
+
+---
+
+## 27. `CoButtonToggle` (`co-button-toggle`)
+
+Botón conmutador y selector segmentado accesible (`ControlValueAccessor`). Cuando recibe `[options]` actúa como grupo segmentado o delineado (selección única con píldora deslizante animada o `multiple`); sin `[options]` actúa como botón conmutador individual (`[(pressed)]`).
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `options` | `readonly CoButtonToggleOption<T>[]` | `[]` | Opciones (`{ value, label?, icon?, ariaLabel?, disabled? }`). Si está vacío, renderiza botón toggle único. |
+| `value` / `values` *(models)* | `T \| null` / `readonly T[]` | `null` / `[]` | Valor activo (modo único o `multiple`). |
+| `multiple` / `allowDeselect` | `boolean` | `false` | Permite selección múltiple o deseleccionar el ítem activo en modo único. |
+| `pressed` *(model)* | `boolean` | `false` | Estado pulsado en modo botón toggle individual. |
+| `label` / `pressedLabel` / `icon` / `pressedIcon` | `string` / `MaterialIcon \| null` | `''` / `null` | Textos e iconos en modo botón individual. |
+| `variant` / `size` | `'segmented' \| 'outline'` / `'sm' \| 'md' \| 'lg'` | `'segmented'` / `'md'` | Estilo y tamaño del control. |
+| `fullWidth` / `disabled` | `boolean` | `false` | Ancho completo y estado deshabilitado. |
+
+**Variables CSS:** `--co-bt-bg`, `--co-bt-active-bg`, `--co-bt-border`, `--co-bt-text`, `--co-bt-active-text`, `--co-bt-radius`, `--co-bt-font`.
+
+---
+
+## 28. `CoButtonGroup` (`co-button-group`)
+
+Agrupador de botones (`<co-button>`, `<co-menu>` o `<button>`) con bordes unidos o espaciados en orientación horizontal o vertical (`role="group"`).
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `orientation` | `CoButtonGroupOrientation` (`'horizontal' \| 'vertical'`) | `'horizontal'` | Dirección del grupo. |
+| `attached` | `boolean` | `true` | Fusiona bordes internos y aplana esquinas intermedias; en `false` aplica `--co-btn-group-gap`. |
+| `fullWidth` | `boolean` | `false` | Expande los botones equitativamente al 100 % del contenedor. |
+| `ariaLabel` | `string` | `'Button group'` | Etiqueta accesible del grupo. |
+
+---
+
+## 29. `CoList` (`co-list`)
+
+Lista semántica estilizada que renderiza internamente `<ol>` para marcadores ordenados (`number`, `letter`, `letter-upper`, `roman`) y `<ul>` para marcadores no ordenados (`dot` por defecto, `icon` o `none`).
+
+| Nombre | Tipo | Por defecto | Qué hace |
+| --- | --- | --- | --- |
+| `items` *(requerido)* | `readonly CoListItem<T>[]` | — | Elementos (`{ id?, label, description?, meta?, icon?, iconColor?, badge?, badgeVariant?, disabled?, data? }`). |
+| `marker` | `CoListMarker` (`'dot' \| 'number' \| 'letter' \| 'letter-upper' \| 'roman' \| 'icon' \| 'none'`) | `'dot'` | Tipo de marcador (`dot` = punto por defecto; `number`/`letter`/`letter-upper`/`roman` usan `<ol>`; `dot`/`icon`/`none` usan `<ul>`). |
+| `icon` | `MaterialIcon` | `'check_circle'` | Icono global cuando `marker="icon"` (cada ítem puede sobrescribirlo con `item.icon`). |
+| `markerColor` | `string \| null` | `null` | Color personalizado para punto, icono o insignia ordinal (por defecto `--co-accent`). |
+| `start` | `number` | `1` | Número inicial del `<ol>` ordenado. |
+| `variant` | `CoListVariant` (`'plain' \| 'divided' \| 'bordered' \| 'card'`) | `'plain'` | Presentación visual de la lista. |
+| `density` | `CoListDensity` (`'compact' \| 'comfortable' \| 'relaxed'`) | `'comfortable'` | Espaciado interno de los elementos. |
+| `interactive` | `boolean` | `false` | Habilita hover animado, foco por teclado y evento `itemClick`. |
+| `itemClick` *(output)* | `CoListItem<T>` | — | Se emite al pulsar o activar con teclado un ítem cuando `interactive` es `true`. |
+
+**Variables CSS:** `--co-list-bg`, `--co-list-hover-bg`, `--co-list-border`, `--co-list-text`, `--co-list-muted`, `--co-list-marker-color`, `--co-list-radius`, `--co-list-gap`, `--co-list-font`.
+
+---
+
 ## Ejemplo práctico completo
 
 ```ts
@@ -452,7 +555,7 @@ import {
   CoCommandPalette,
   CoCopyButton,
   CoDrawer,
-  CoHeaderPage,
+  CoPageHeader,
   CoProgressBar,
   CoSearchInput,
   CoTabs,
@@ -466,7 +569,7 @@ import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
   selector: 'app-workspace-overview',
   standalone: true,
   imports: [
-    CoHeaderPage,
+    CoPageHeader,
     CoThemeToggle,
     CoAlert,
     CoCard,
@@ -484,7 +587,7 @@ import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
     CoCommandPalette,
   ],
   template: `
-    <co-header-page
+    <co-page-header
       name="Centro de Operaciones"
       subtitle="Componentes UI standalone con tematización en tiempo real"
       [routes]="[{ label: 'Panel', path: '/panel' }, { label: 'Operaciones' }]"
@@ -493,7 +596,7 @@ import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
       <co-color-picker [(value)]="accentHex" label="Acento" variant="pill" />
       <co-theme-toggle />
       <button type="button" (click)="drawerOpen.set(true)">Abrir detalles</button>
-    </co-header-page>
+    </co-page-header>
 
     <co-alert
       variant="info"

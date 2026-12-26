@@ -7,7 +7,7 @@ import {
   CoConfirmModal,
   CoConfirmDialogService,
   CoUploadFileModal,
-  CoDocumentViewerModal,
+  CoDocumentViewer,
   CoDocumentViewerService,
 } from '@co-company/angular/components/modals';
 ```
@@ -61,9 +61,9 @@ Envuelve el componente `<co-upload-file>` dentro de un diálogo de Angular Mater
 
 ---
 
-## 3. `CoDocumentViewerModal` y `CoDocumentViewerService`
+## 3. `CoDocumentViewer` y `CoDocumentViewerService`
 
-- **Selector del modal:** `co-document-viewer-modal`
+- **Selector del modal:** `co-document-viewer`
 - **Servicio:** `CoDocumentViewerService` (`providedIn: 'root'`)
 - **Importación:** `@co-company/angular/components/modals`
 
@@ -90,7 +90,7 @@ Visor universal de documentos en diálogo. Detecta automáticamente el formato m
 
 | Método | Firma | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `open(data)` | `(data: DocumentViewerModalData) => MatDialogRef<CoDocumentViewerModal>` | `maxWidth: '95vw'`, `panelClass: ['co-doc-viewer-dialog']` | Abre el visor modal con el documento indicado. |
+| `open(data)` | `(data: DocumentViewerModalData) => MatDialogRef<CoDocumentViewer>` | `maxWidth: '95vw'`, `panelClass: ['co-doc-viewer-dialog']` | Abre el visor modal con el documento indicado. |
 | `download(blob, filename)` | `(blob: Blob, filename: string) => void` | — | Descarga directamente un `Blob` en el navegador con el nombre especificado. |
 
 ### Variables CSS (`--co-*`)

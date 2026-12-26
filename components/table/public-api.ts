@@ -367,7 +367,7 @@ export interface DataButtonTable<T> {
 }
 
 @Component({
-  selector: 'co-button-table',
+  selector: 'co-table-button',
   standalone: true,
   imports: [MatButtonModule, CoIcon],
   template: `
@@ -396,7 +396,7 @@ export interface DataButtonTable<T> {
     `,
   ],
 })
-export class CoButtonTable<T = unknown> {
+export class CoTableButton<T = unknown> {
   readonly data = input.required<DataButtonTable<T>>();
 }
 
@@ -409,7 +409,7 @@ export interface DataToggleTable<T> {
 }
 
 @Component({
-  selector: 'co-toggle-table',
+  selector: 'co-table-toggle',
   standalone: true,
   imports: [MatSlideToggleModule],
   template: `
@@ -422,7 +422,7 @@ export interface DataToggleTable<T> {
     />
   `,
 })
-export class CoToggleTable<T = unknown> {
+export class CoTableToggle<T = unknown> {
   readonly data = input.required<DataToggleTable<T>>();
   protected onToggle(ev: MatSlideToggleChange): void {
     this.data().onChange(ev.checked, this.data().element);
@@ -606,7 +606,7 @@ export class CoModalFilter {
 }
 
 @Component({
-  selector: 'co-filter-table',
+  selector: 'co-table-filter',
   standalone: true,
   imports: [MatButtonModule, CoIcon],
   template: `
@@ -629,7 +629,7 @@ export class CoModalFilter {
     `,
   ],
 })
-export class CoFilterTable<T = Record<string, unknown>> {
+export class CoTableFilter<T = Record<string, unknown>> {
   private readonly dialog = inject(MatDialog);
   readonly controls = input.required<readonly ModalFilterControl[]>();
   readonly currentValues = input<Readonly<Record<string, unknown>>>({});

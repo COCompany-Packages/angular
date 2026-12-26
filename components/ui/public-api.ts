@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -56,6 +57,28 @@ export {
   type CoProgressSize,
   type CoProgressVariant,
 } from './progress-bar.component';
+export {
+  CoMenu,
+  type CoMenuAlign,
+  type CoMenuItem,
+  type CoMenuPosition,
+  type CoMenuTriggerVariant,
+} from './menu.component';
+export { CoButton, type CoButtonSize, type CoButtonVariant } from './button.component';
+export {
+  CoButtonToggle,
+  type CoButtonToggleOption,
+  type CoButtonToggleSize,
+  type CoButtonToggleVariant,
+} from './button-toggle.component';
+export { CoButtonGroup, type CoButtonGroupOrientation } from './button-group.component';
+export {
+  CoList,
+  type CoListDensity,
+  type CoListItem,
+  type CoListMarker,
+  type CoListVariant,
+} from './list.component';
 
 @Component({
   selector: 'co-badge',
@@ -211,11 +234,11 @@ export class CoCard {
 }
 
 @Component({
-  selector: 'co-header-page',
+  selector: 'co-page-header',
   standalone: true,
   imports: [RouterLink, CoIcon],
   template: `
-    <header class="co-header-page">
+    <header class="co-page-header">
       <div class="co-header-main">
         @if (routes().length > 0) {
           <nav class="co-breadcrumbs" [attr.aria-label]="navAriaLabel()">
@@ -242,7 +265,7 @@ export class CoCard {
   `,
   styles: [
     `
-      .co-header-page {
+      .co-page-header {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
@@ -304,7 +327,7 @@ export class CoCard {
     `,
   ],
 })
-export class CoHeaderPage {
+export class CoPageHeader {
   readonly name = input.required<string>();
   readonly subtitle = input<string>('');
   readonly routes = input<readonly BreadcrumbItem[]>([]);
@@ -581,8 +604,9 @@ export class CoThemeToggle {
       .co-lockup {
         display: inline-flex;
         align-items: center;
-        gap: 0.55rem;
+        gap: var(--co-brand-lockup-gap, 0.55rem);
         color: var(--co-text-primary, currentColor);
+        transition: gap 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-svg {
         display: block;
@@ -626,10 +650,14 @@ export class CoThemeToggle {
       }
       .co-brand-divider {
         display: inline-block;
-        width: 1px;
+        width: var(--co-brand-divider-width, 1px);
         height: 18px;
         background: var(--co-border-strong, currentColor);
-        opacity: 0.45;
+        opacity: var(--co-brand-divider-opacity, 0.45);
+        flex-shrink: 0;
+        transition:
+          width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 180ms ease;
       }
       .co-brand-wordmark {
         font-family: var(--co-font-sans, system-ui, sans-serif);
@@ -638,6 +666,13 @@ export class CoThemeToggle {
         letter-spacing: 0.04em;
         line-height: 1.1;
         color: var(--co-text-primary, currentColor);
+        white-space: nowrap;
+        overflow: hidden;
+        max-width: var(--co-brand-text-max-width, 280px);
+        opacity: var(--co-brand-text-opacity, 1);
+        transition:
+          max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 180ms ease;
       }
       .co-brand-wordmark--compact {
         font-size: 0.82rem;
@@ -692,79 +727,117 @@ export class CoBrandBadge {
   });
 }
 
+export type AppShellHoverMode = 'overlay' | 'push';
+
 @Component({
   selector: 'co-app-shell',
   standalone: true,
   imports: [MatButtonModule, RouterLink, RouterLinkActive, CoIcon],
   template: `
-    <div class="co-shell" [class.co-shell--collapsed]="effectiveCollapsed()" [class.co-shell--mobile]="isMobile()">
+    <div
+      class="co-shell"
+      [class.co-shell--collapsed]="visuallyCollapsed()"
+      [class.co-shell--slot-collapsed]="slotCollapsed()"
+      [class.co-shell--hover-overlay]="isHoverOverlay()"
+      [class.co-shell--hide-footer-collapsed]="hideFooterWhenCollapsed()"
+      [class.co-shell--mobile]="isMobile()"
+    >
       @if (isMobile() && mobileDrawerOpen()) {
         <div class="co-shell-backdrop" (click)="closeMobileDrawer()"></div>
       }
 
-      <aside
-        class="co-shell-sidebar"
-        [class.co-shell-sidebar--open]="mobileDrawerOpen()"
-        [attr.aria-label]="navAriaLabel()"
-      >
-        <div class="co-shell-brand">
-          <ng-content select="[coShellBrand]" />
-          @if (!isMobile()) {
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="collapsed() ? expandLabel() : collapseLabel()"
-              (click)="toggleCollapse()"
-            >
-              <co-icon [icon]="collapsed() ? 'chevron_right' : 'chevron_left'" />
-            </button>
-          }
-        </div>
+      <div class="co-shell-sidebar-slot">
+        <aside
+          class="co-shell-sidebar"
+          [class.co-shell-sidebar--open]="mobileDrawerOpen()"
+          [attr.aria-label]="navAriaLabel()"
+          (mouseenter)="onSidebarMouseEnter()"
+          (mouseleave)="onSidebarMouseLeave()"
+        >
+          <div class="co-shell-brand">
+            <div class="co-shell-brand-slot">
+              <ng-content select="[coShellBrand]" />
+            </div>
+            @if (!isMobile() && collapsible()) {
+              <button
+                type="button"
+                class="co-shell-collapse-btn"
+                [attr.aria-label]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                [attr.aria-expanded]="!visuallyCollapsed()"
+                [attr.title]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                (click)="toggleCollapse()"
+              >
+                <co-icon
+                  [icon]="isPinnedCollapsed() ? 'chevron_right' : 'chevron_left'"
+                  size="1.15rem"
+                />
+              </button>
+            }
+          </div>
 
-        <nav class="co-shell-nav">
-          @for (item of navItems(); track item.route) {
-            <a
-              class="co-shell-nav-item"
-              [routerLink]="item.route"
-              routerLinkActive="co-shell-nav-item--active"
-              [routerLinkActiveOptions]="{ exact: !!item.exact }"
-              (click)="onNavSelect()"
-            >
-              <co-icon [icon]="item.icon" size="1.25rem" />
-              @if (!effectiveCollapsed()) {
+          <nav class="co-shell-nav">
+            @for (item of navItems(); track item.route) {
+              <a
+                class="co-shell-nav-item"
+                [routerLink]="item.route"
+                routerLinkActive="co-shell-nav-item--active"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                [attr.title]="visuallyCollapsed() ? item.label : null"
+                (click)="onNavSelect()"
+              >
+                <co-icon [icon]="item.icon" size="1.25rem" />
                 <span class="co-shell-nav-label">{{ item.label }}</span>
                 @if (item.badge !== undefined && item.badge !== null) {
                   <span class="co-shell-nav-badge">{{ item.badge }}</span>
                 }
-              }
-            </a>
-          }
-        </nav>
-
-        <div class="co-shell-sidebar-footer">
-          <ng-content select="[coShellSidebarFooter]" />
-        </div>
-      </aside>
-
-      <div class="co-shell-body">
-        <header class="co-shell-topbar">
-          <div class="co-shell-topbar-start">
-            @if (isMobile()) {
-              <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="menuAriaLabel()"
-                (click)="mobileDrawerOpen.set(true)"
-              >
-                <co-icon icon="menu" />
-              </button>
+              </a>
             }
-            <ng-content select="[coShellTopbarStart]" />
+          </nav>
+
+          <div class="co-shell-sidebar-footer">
+            <div class="co-shell-footer-expanded">
+              <ng-content select="[coShellSidebarFooter]" />
+            </div>
+            <div class="co-shell-footer-collapsed">
+              <ng-content select="[coShellSidebarFooterCollapsed]" />
+            </div>
           </div>
-          <div class="co-shell-topbar-end">
-            <ng-content select="[coShellTopbarEnd]" />
-          </div>
-        </header>
+        </aside>
+      </div>
+
+      <div
+        class="co-shell-body"
+        [class.co-shell-body--scroll]="showTopbar() && !stickyTopbar()"
+      >
+        @if (showTopbar()) {
+          <header class="co-shell-topbar">
+            <div class="co-shell-topbar-start">
+              @if (isMobile()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="menuAriaLabel()"
+                  (click)="mobileDrawerOpen.set(true)"
+                >
+                  <co-icon icon="menu" />
+                </button>
+              }
+              <ng-content select="[coShellTopbarStart]" />
+            </div>
+            <div class="co-shell-topbar-end">
+              <ng-content select="[coShellTopbarEnd]" />
+            </div>
+          </header>
+        } @else if (isMobile()) {
+          <button
+            type="button"
+            class="co-shell-mobile-menu-fab"
+            [attr.aria-label]="menuAriaLabel()"
+            (click)="mobileDrawerOpen.set(true)"
+          >
+            <co-icon icon="menu" size="1.25rem" />
+          </button>
+        }
         <main class="co-shell-content">
           <ng-content />
         </main>
@@ -773,23 +846,55 @@ export class CoBrandBadge {
   `,
   styles: [
     `
+      :host {
+        display: block;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
       .co-shell {
         display: flex;
-        min-height: 100vh;
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
         background: var(--co-bg, #f8f9fa);
         color: var(--co-text-primary, #1d1d1b);
       }
-      .co-shell-sidebar {
-        width: 256px;
+      .co-shell-sidebar-slot {
+        position: relative;
         flex-shrink: 0;
+        height: 100%;
+        width: var(--co-shell-sidebar-width, 256px);
+        transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-shell--slot-collapsed .co-shell-sidebar-slot {
+        width: var(--co-shell-sidebar-collapsed-width, 76px);
+      }
+      .co-shell--mobile .co-shell-sidebar-slot {
+        width: 0;
+      }
+      .co-shell-sidebar {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: var(--co-shell-sidebar-width, 256px);
+        height: 100%;
         display: flex;
         flex-direction: column;
+        overflow: hidden;
         background: var(--co-surface-layer-1, #ffffff);
         border-right: 1px solid var(--co-border-subtle, #e2e6ea);
-        transition: width 180ms ease, transform 200ms ease;
+        z-index: 20;
+        transition:
+          width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+          box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-shell--collapsed .co-shell-sidebar {
-        width: 68px;
+        width: var(--co-shell-sidebar-collapsed-width, 76px);
+      }
+      .co-shell--hover-overlay .co-shell-sidebar {
+        z-index: 50;
+        box-shadow: var(--co-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.24));
       }
       .co-shell--mobile .co-shell-sidebar {
         position: fixed;
@@ -802,6 +907,7 @@ export class CoBrandBadge {
       }
       .co-shell--mobile .co-shell-sidebar--open {
         transform: translateX(0);
+        box-shadow: var(--co-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.28));
       }
       .co-shell-backdrop {
         position: fixed;
@@ -813,29 +919,84 @@ export class CoBrandBadge {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: var(--co-space-3, 0.75rem) var(--co-space-4, 1rem);
-        min-height: 60px;
+        gap: 0.35rem;
+        height: 60px;
+        flex-shrink: 0;
+        padding: 0 0.75rem 0 1rem;
         border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        overflow: hidden;
+        transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-shell--collapsed .co-shell-brand {
+        padding: 0 0.5rem 0 0.625rem;
+        --co-brand-lockup-gap: 0px;
+        --co-brand-divider-width: 0px;
+        --co-brand-divider-opacity: 0;
+        --co-brand-text-max-width: 0px;
+        --co-brand-text-opacity: 0;
+      }
+      .co-shell-brand-slot {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+      }
+      .co-shell-collapse-btn {
+        appearance: none;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+        border-radius: var(--co-radius-md, 8px);
+        background: transparent;
+        color: var(--co-text-secondary, #4a525a);
+        cursor: pointer;
+        transition:
+          background 150ms ease,
+          color 150ms ease,
+          border-color 150ms ease;
+      }
+      .co-shell-collapse-btn:hover {
+        background: var(--co-surface-layer-2, #f1f3f5);
+        border-color: var(--co-border-subtle, #e2e6ea);
+        color: var(--co-text-primary, #1d1d1b);
+      }
+      .co-shell-collapse-btn:focus-visible {
+        outline: 2px solid var(--co-accent, #1652cc);
+        outline-offset: 2px;
       }
       .co-shell-nav {
         flex: 1;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         padding: var(--co-space-3, 0.75rem);
         overflow-y: auto;
+        overflow-x: hidden;
       }
       .co-shell-nav-item {
         display: flex;
         align-items: center;
-        gap: var(--co-space-3, 0.75rem);
-        padding: 0.625rem 0.75rem;
+        height: 40px;
+        flex-shrink: 0;
+        padding: 0 16px;
         border-radius: var(--co-radius-md, 8px);
         color: var(--co-text-secondary, #4a525a);
         text-decoration: none;
         font-size: 0.9rem;
         font-weight: 500;
         line-height: 1.3;
+        overflow: hidden;
+        white-space: nowrap;
+        transition:
+          background 150ms ease,
+          color 150ms ease;
       }
       .co-shell-nav-item:hover {
         background: var(--co-surface-layer-2, #f1f3f5);
@@ -848,32 +1009,155 @@ export class CoBrandBadge {
       .co-shell-nav-label {
         flex: 1;
         min-width: 0;
+        margin-left: 0.75rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        opacity: 1;
+        transform: translateX(0);
+        transition:
+          opacity 180ms ease,
+          transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-shell-nav-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
+        margin-left: 0.5rem;
+        max-width: 64px;
+        overflow: hidden;
         font-size: 0.75rem;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
         padding: 0.14rem 0.48rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: var(--co-status-neutral-bg, #f3f4f6);
+        opacity: 1;
+        transition:
+          opacity 160ms ease,
+          max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+          padding 220ms ease,
+          margin-left 220ms ease;
+      }
+      .co-shell--collapsed .co-shell-nav-label {
+        opacity: 0;
+        transform: translateX(-6px);
+        margin-left: 0;
+        pointer-events: none;
+      }
+      .co-shell--collapsed .co-shell-nav-badge {
+        opacity: 0;
+        max-width: 0;
+        padding-inline: 0;
+        margin-left: 0;
+        pointer-events: none;
       }
       .co-shell-sidebar-footer {
+        flex-shrink: 0;
         padding: var(--co-space-3, 0.75rem) var(--co-space-4, 1rem);
         border-top: 1px solid var(--co-border-subtle, #e2e6ea);
+        overflow: hidden;
+        max-height: 220px;
+        opacity: 1;
+        transition:
+          opacity 180ms ease,
+          max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+          padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+          border-color 200ms ease;
+      }
+      .co-shell-sidebar-footer:not(:has(.co-shell-footer-expanded > *, .co-shell-footer-collapsed > *)) {
+        display: none;
+      }
+      .co-shell-footer-expanded {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        opacity: 1;
+        max-height: 200px;
+        transition:
+          opacity 180ms ease,
+          max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-shell-footer-expanded:empty {
+        display: none;
+      }
+      .co-shell-footer-collapsed {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        max-height: 0;
+        overflow: hidden;
+        pointer-events: none;
+        transition:
+          opacity 180ms ease,
+          max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .co-shell-footer-collapsed:empty {
+        display: none;
+      }
+      /* Al colapsar: el footer permanece visible y se adapta al ancho reducido */
+      .co-shell--collapsed .co-shell-sidebar-footer {
+        padding: var(--co-space-3, 0.75rem) 0.5rem;
+        --co-brand-lockup-gap: 0px;
+        --co-brand-divider-width: 0px;
+        --co-brand-divider-opacity: 0;
+        --co-brand-text-max-width: 0px;
+        --co-brand-text-opacity: 0;
+      }
+      /* Si existe versión compacta [coShellSidebarFooterCollapsed], alterna suavemente */
+      .co-shell--collapsed .co-shell-sidebar-footer:has(.co-shell-footer-collapsed:not(:empty)) .co-shell-footer-expanded {
+        opacity: 0;
+        max-height: 0;
+        pointer-events: none;
+      }
+      .co-shell--collapsed .co-shell-footer-collapsed:not(:empty) {
+        opacity: 1;
+        max-height: 80px;
+        pointer-events: auto;
+      }
+      /* Si el consumidor elige ocultarlo explícitamente al colapsar */
+      .co-shell--collapsed.co-shell--hide-footer-collapsed .co-shell-sidebar-footer {
+        opacity: 0;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-top-color: transparent;
+        pointer-events: none;
       }
       .co-shell-body {
+        position: relative;
         flex: 1;
         min-width: 0;
+        height: 100%;
         display: flex;
         flex-direction: column;
+        overflow: hidden;
+      }
+      .co-shell-mobile-menu-fab {
+        appearance: none;
+        position: fixed;
+        top: 0.75rem;
+        left: 0.75rem;
+        z-index: 40;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--co-border-subtle, #e2e6ea);
+        border-radius: var(--co-radius-md, 8px);
+        background: var(--co-surface-layer-1, #ffffff);
+        color: var(--co-text-primary, #1d1d1b);
+        box-shadow: var(--co-shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.12));
+        cursor: pointer;
       }
       .co-shell-topbar {
+        flex-shrink: 0;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -894,7 +1178,31 @@ export class CoBrandBadge {
       }
       .co-shell-content {
         flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
         padding: var(--co-space-5, 1.5rem);
+      }
+      .co-shell-body--scroll {
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+      }
+      .co-shell-body--scroll .co-shell-content {
+        flex: 1 0 auto;
+        overflow: visible;
+        overscroll-behavior: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .co-shell-sidebar-slot,
+        .co-shell-sidebar,
+        .co-shell-brand,
+        .co-shell-nav-label,
+        .co-shell-nav-badge,
+        .co-shell-sidebar-footer {
+          transition: none;
+        }
       }
     `,
   ],
@@ -905,6 +1213,20 @@ export class CoAppShell {
 
   readonly navItems = input<readonly AppShellNavItem[]>([]);
   readonly collapsed = input<boolean>(false);
+  /** Permite mostrar u ocultar el botón de colapsar en escritorio. */
+  readonly collapsible = input<boolean>(true);
+  /** Cuando está colapsado en escritorio, despliega el sidebar suavemente al acercar el mouse. */
+  readonly expandOnHover = input<boolean>(false);
+  /** 'overlay' despliega el sidebar sobre el contenido sin moverlo; 'push' empuja el contenido. */
+  readonly hoverExpandMode = input<AppShellHoverMode>('overlay');
+  /** Retardo en ms antes de desplegar/colapsar al pasar el mouse (evita parpadeos accidentales). */
+  readonly hoverDelayMs = input<number>(60);
+  /** Si es true, oculta el footer del sidebar cuando está colapsado (por defecto permanece visible). */
+  readonly hideFooterWhenCollapsed = input<boolean>(false);
+  /** Muestra u oculta la barra superior (navbar superior). Por defecto es true. */
+  readonly showTopbar = input<boolean>(true);
+  /** Fija la barra superior arriba mientras solo el contenido hace scroll. Por defecto es true. */
+  readonly stickyTopbar = input<boolean>(true);
   readonly navAriaLabel = input<string>('Main navigation');
   readonly menuAriaLabel = input<string>('Open menu');
   readonly expandLabel = input<string>('Expand sidebar');
@@ -913,10 +1235,33 @@ export class CoAppShell {
 
   protected readonly isMobile = signal<boolean>(false);
   protected readonly mobileDrawerOpen = signal<boolean>(false);
-  protected readonly internalCollapsed = signal<boolean>(false);
+  protected readonly pinnedCollapsed = linkedSignal(() => this.collapsed());
+  protected readonly hoverExpanded = signal<boolean>(false);
 
-  protected readonly effectiveCollapsed = computed(
-    () => !this.isMobile() && (this.collapsed() || this.internalCollapsed()),
+  private enterTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private suppressHoverUntilLeave = false;
+
+  protected readonly isPinnedCollapsed = computed(
+    () => !this.isMobile() && this.pinnedCollapsed(),
+  );
+
+  protected readonly isHoverExpanded = computed(
+    () => this.isPinnedCollapsed() && this.expandOnHover() && this.hoverExpanded(),
+  );
+
+  protected readonly visuallyCollapsed = computed(
+    () => this.isPinnedCollapsed() && !this.isHoverExpanded(),
+  );
+
+  protected readonly slotCollapsed = computed(
+    () =>
+      this.isPinnedCollapsed() &&
+      !(this.isHoverExpanded() && this.hoverExpandMode() === 'push'),
+  );
+
+  protected readonly isHoverOverlay = computed(
+    () => this.isHoverExpanded() && this.hoverExpandMode() === 'overlay',
   );
 
   constructor() {
@@ -927,14 +1272,73 @@ export class CoAppShell {
         this.isMobile.set(state.matches);
         if (!state.matches) {
           this.mobileDrawerOpen.set(false);
+        } else {
+          this.clearHoverTimers();
+          this.hoverExpanded.set(false);
         }
       });
+
+    this.destroyRef.onDestroy(() => {
+      this.clearHoverTimers();
+    });
   }
 
   protected toggleCollapse(): void {
-    const next = !this.effectiveCollapsed();
-    this.internalCollapsed.set(next);
+    this.clearHoverTimers();
+    const next = !this.isPinnedCollapsed();
+    this.pinnedCollapsed.set(next);
+    this.hoverExpanded.set(false);
+    // Si el usuario colapsó manualmente, evita re-desplegar por hover hasta que saque el cursor.
+    this.suppressHoverUntilLeave = next;
     this.collapsedChange.emit(next);
+  }
+
+  protected onSidebarMouseEnter(): void {
+    if (this.leaveTimer !== null) {
+      clearTimeout(this.leaveTimer);
+      this.leaveTimer = null;
+    }
+    if (!this.expandOnHover() || !this.isPinnedCollapsed() || this.suppressHoverUntilLeave) {
+      return;
+    }
+    const delay = Math.max(0, this.hoverDelayMs());
+    if (delay === 0) {
+      this.hoverExpanded.set(true);
+      return;
+    }
+    if (this.enterTimer !== null) {
+      clearTimeout(this.enterTimer);
+    }
+    this.enterTimer = setTimeout(() => {
+      this.enterTimer = null;
+      if (this.expandOnHover() && this.isPinnedCollapsed()) {
+        this.hoverExpanded.set(true);
+      }
+    }, delay);
+  }
+
+  protected onSidebarMouseLeave(): void {
+    if (this.enterTimer !== null) {
+      clearTimeout(this.enterTimer);
+      this.enterTimer = null;
+    }
+    this.suppressHoverUntilLeave = false;
+    if (!this.hoverExpanded()) {
+      return;
+    }
+    const baseDelay = Math.max(0, this.hoverDelayMs());
+    const leaveDelay = baseDelay === 0 ? 0 : Math.max(baseDelay, 90);
+    if (leaveDelay === 0) {
+      this.hoverExpanded.set(false);
+      return;
+    }
+    if (this.leaveTimer !== null) {
+      clearTimeout(this.leaveTimer);
+    }
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = null;
+      this.hoverExpanded.set(false);
+    }, leaveDelay);
   }
 
   protected closeMobileDrawer(): void {
@@ -944,6 +1348,17 @@ export class CoAppShell {
   protected onNavSelect(): void {
     if (this.isMobile()) {
       this.mobileDrawerOpen.set(false);
+    }
+  }
+
+  private clearHoverTimers(): void {
+    if (this.enterTimer !== null) {
+      clearTimeout(this.enterTimer);
+      this.enterTimer = null;
+    }
+    if (this.leaveTimer !== null) {
+      clearTimeout(this.leaveTimer);
+      this.leaveTimer = null;
     }
   }
 }

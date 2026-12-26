@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryTransport } from '@co-company/logger/browser';
 import { CO_LOGGER, CoLoggerService, provideCoLogger } from '@co-company/angular/services';
-import { CoFallbackImage } from '@co-company/angular/components/image';
+import { CoImage } from '@co-company/angular/components/image';
 import { ensureAngularTestEnv } from './setup';
 
 beforeAll(() => {
@@ -46,10 +46,10 @@ describe('@co-company/angular — Browser Logger Integration', () => {
   });
 });
 
-describe('@co-company/angular — CoFallbackImage (co-fallback-image)', () => {
+describe('@co-company/angular — CoImage (co-image)', () => {
   it('loads primary image after decode(), preserves aspect ratio, and uses lazy loading', async () => {
-    TestBed.configureTestingModule({ imports: [CoFallbackImage] });
-    const fixture = TestBed.createComponent(CoFallbackImage);
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://cdn.example.com/hero.jpg');
     fixture.componentRef.setInput('alt', 'Hero banner');
     fixture.componentRef.setInput('aspectRatio', '4 / 3');
@@ -73,8 +73,8 @@ describe('@co-company/angular — CoFallbackImage (co-fallback-image)', () => {
   });
 
   it('falls back to secondary image on error or decode failure, then centered text if both fail', async () => {
-    TestBed.configureTestingModule({ imports: [CoFallbackImage] });
-    const fixture = TestBed.createComponent(CoFallbackImage);
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://cdn.example.com/broken.jpg');
     fixture.componentRef.setInput('fallbackSrc', 'https://cdn.example.com/backup.jpg');
     fixture.componentRef.setInput('fallbackText', 'No preview available');
@@ -111,8 +111,8 @@ describe('@co-company/angular — CoFallbackImage (co-fallback-image)', () => {
 
   it('triggers fallback when timeoutMs expires before load completes', () => {
     vi.useFakeTimers();
-    TestBed.configureTestingModule({ imports: [CoFallbackImage] });
-    const fixture = TestBed.createComponent(CoFallbackImage);
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://slow.example.com/pic.png');
     fixture.componentRef.setInput('fallbackText', 'Timed out');
     fixture.componentRef.setInput('timeoutMs', 250);

@@ -104,7 +104,7 @@ export class CoUploadFileModal {
 }
 
 @Component({
-  selector: 'co-document-viewer-modal',
+  selector: 'co-document-viewer',
   standalone: true,
   imports: [MatButtonModule, CoBadge, CoIcon, CoStatePanel],
   template: `
@@ -291,8 +291,8 @@ export class CoUploadFileModal {
     `,
   ],
 })
-export class CoDocumentViewerModal {
-  readonly dialogRef = inject(MatDialogRef<CoDocumentViewerModal>);
+export class CoDocumentViewer {
+  readonly dialogRef = inject(MatDialogRef<CoDocumentViewer>);
   readonly data = inject<DocumentViewerModalData>(MAT_DIALOG_DATA);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly platformId = inject(PLATFORM_ID);
@@ -380,8 +380,8 @@ export class CoDocumentViewerModal {
 export class CoDocumentViewerService {
   private readonly dialog = inject(MatDialog);
 
-  open(data: DocumentViewerModalData): MatDialogRef<CoDocumentViewerModal> {
-    return this.dialog.open(CoDocumentViewerModal, {
+  open(data: DocumentViewerModalData): MatDialogRef<CoDocumentViewer> {
+    return this.dialog.open(CoDocumentViewer, {
       data,
       maxWidth: '95vw',
       panelClass: ['co-doc-viewer-dialog'],

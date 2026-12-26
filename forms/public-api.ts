@@ -50,6 +50,11 @@ export {
   type CoProgressSize,
   type CoProgressVariant,
 } from '@co-company/angular/components/ui';
+export {
+  CoCheckboxGroup,
+  type CoCheckboxGroupVariant,
+  type CoCheckboxOption,
+} from './checkbox-group.component';
 export { CoAutocomplete, type CoAutocompleteOption } from './autocomplete.component';
 import {
   provideTemporalDateAdapter,

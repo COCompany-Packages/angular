@@ -11,18 +11,18 @@ import {
 } from '@angular/core';
 import { CO_LOGGER } from '@co-company/angular/services';
 
-export type FallbackImageStage = 'loading' | 'primary' | 'secondary' | 'text';
+export type ImageStage = 'loading' | 'primary' | 'secondary' | 'text';
 export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none';
 
 /**
- * Accessible, zero-CLS fallback image component (`co-fallback-image`).
+ * Accessible, zero-CLS image component (`co-image`) with progressive fallback.
  *
  * Detects load failures via the `error` event, optional `timeoutMs`, and `img.decode()`,
  * falls back to `fallbackSrc` if provided, and finally displays centered configurable text
  * while strictly preserving `aspectRatio` and supporting `loading="lazy"`.
  */
 @Component({
-  selector: 'co-fallback-image',
+  selector: 'co-image',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -112,7 +112,7 @@ export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none
     `,
   ],
 })
-export class CoFallbackImage implements OnDestroy {
+export class CoImage implements OnDestroy {
   private readonly logger = inject(CO_LOGGER, { optional: true });
 
   readonly src = input<string | null | undefined>(null);
@@ -128,11 +128,11 @@ export class CoFallbackImage implements OnDestroy {
   /** Optional load timeout in milliseconds; triggers fallback if exceeded. */
   readonly timeoutMs = input<number | null>(null);
 
-  readonly stageChange = output<FallbackImageStage>();
+  readonly stageChange = output<ImageStage>();
   readonly loadFailed = output<{ readonly failedSrc: string; readonly reason: string }>();
 
   private readonly usingSecondary = signal(false);
-  readonly stage = signal<FallbackImageStage>('loading');
+  readonly stage = signal<ImageStage>('loading');
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   private attemptNonce = 0;
 
@@ -198,7 +198,7 @@ export class CoFallbackImage implements OnDestroy {
     const failedSrc = this.activeSrc();
     if (failedSrc) {
       this.loadFailed.emit({ failedSrc, reason });
-      this.logger?.warn('Fallback image load failed', { failedSrc, reason });
+      this.logger?.warn('Image load failed', { failedSrc, reason });
     }
 
     const secondary = this.fallbackSrc()?.trim() ?? '';
@@ -230,7 +230,7 @@ export class CoFallbackImage implements OnDestroy {
     }
   }
 
-  private updateStage(next: FallbackImageStage): void {
+  private updateStage(next: ImageStage): void {
     this.stage.set(next);
     this.stageChange.emit(next);
   }
