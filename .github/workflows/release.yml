@@ -124,11 +124,12 @@ jobs:
           npm run test:integration
 
       - name: Publish APF dist to npm via Trusted Publishing (OIDC)
+        working-directory: dist
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
-            npm publish dist/ --provenance --access public --dry-run
+            npm publish --provenance --access public --dry-run
           else
-            npm publish dist/ --provenance --access public
+            npm publish --provenance --access public
           fi
 
       - name: Commit bumped version, CHANGELOG & push git tag

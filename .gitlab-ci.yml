@@ -124,7 +124,7 @@ publish_npm:
       node scripts/update-changelog.mjs --version="${VERSION}" --bump-type="${BUMP_TYPE}"
       npm run build
       npm run test:integration
-      npm publish dist/ --provenance --access public
+      (cd dist && npm publish --provenance --access public)
       if [ -n "${GITLAB_RELEASE_TOKEN:-}" ]; then
         git config user.name "gitlab-ci[bot]"
         git config user.email "gitlab-ci@noreply.local"

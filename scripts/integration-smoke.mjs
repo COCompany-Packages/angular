@@ -62,6 +62,15 @@ try {
   for (const docFile of ['README.md', 'README.es.md', 'LICENSE']) {
     assert.ok(existsSync(resolve(DIST, docFile)), `Missing ${docFile} in dist/`);
   }
+  assert.ok(
+    readFileSync(resolve(DIST, 'README.md'), 'utf8').trim().length > 100,
+    'dist/README.md must not be empty',
+  );
+  assert.equal(
+    existsSync(resolve(DIST, 'components/ui/README.md')),
+    false,
+    'Nested entry-point README.md files must not be packed into dist/',
+  );
 
   // 4. Typecheck the HMR showcase consumer app against the library
   const tscJs = resolve(ROOT, 'node_modules/typescript/bin/tsc');
