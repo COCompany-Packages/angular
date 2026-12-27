@@ -1132,9 +1132,11 @@ function collectDefaultExpandedKeys(
           background 150ms ease,
           color 150ms ease;
       }
-      .co-shell-nav-item:hover {
+      .co-shell-nav-item:hover,
+      .co-shell-nav-item:focus-visible {
         background: var(--co-surface-layer-2, #f1f3f5);
         color: var(--co-text-primary, #1d1d1b);
+        text-decoration: none;
       }
       .co-shell-nav-item--active {
         background: color-mix(in srgb, var(--co-accent, #1652cc) 13%, var(--co-surface-layer-2, #ecece9));
