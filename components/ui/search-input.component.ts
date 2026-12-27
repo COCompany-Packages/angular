@@ -83,6 +83,9 @@ import { CoIcon } from './icon.component';
         font-family: var(--co-search-font, var(--co-font-sans, system-ui, sans-serif));
         transition: border-color 150ms ease, box-shadow 150ms ease;
       }
+      .co-search:hover:not(.co-search--disabled) {
+        border-color: var(--co-search-border-focus, var(--co-accent, #1652cc));
+      }
       .co-search:focus-within {
         border-color: var(--co-search-border-focus, var(--co-accent, #1652cc));
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--co-accent, #1652cc) 20%, transparent);
@@ -93,6 +96,11 @@ import { CoIcon } from './icon.component';
       }
       .co-search-icon {
         color: var(--co-search-placeholder, var(--co-text-helper, #61615c));
+        transition: color 150ms ease;
+      }
+      .co-search:hover:not(.co-search--disabled) .co-search-icon,
+      .co-search:focus-within .co-search-icon {
+        color: var(--co-search-border-focus, var(--co-accent, #1652cc));
       }
       .co-search-field {
         flex: 1;
@@ -126,7 +134,8 @@ import { CoIcon } from './icon.component';
         animation: co-search-pop 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-search-clear:hover {
-        background: var(--co-surface-layer-2, #ecece9);
+        background: color-mix(in srgb, var(--co-accent, #1652cc) 14%, transparent);
+        color: var(--co-accent, #1652cc);
       }
       .co-search-clear:active {
         transform: scale(0.9);

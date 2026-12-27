@@ -34,10 +34,20 @@ import {
 import { CoCardFooter, CoCardHeader, CoColorDirective } from '@co-company/angular/directives';
 import { CoThemeService } from '@co-company/angular/services';
 import { formatBytes } from '@co-company/utils';
+import { CoBadge } from './badge.component';
 import { CoButton } from './button.component';
+import { CoFileIcon } from './file-icon.component';
 import { CoIcon } from './icon.component';
+import { CoProgressBar } from './progress-bar.component';
 
 export { CoIcon } from './icon.component';
+export {
+  CO_FILE_ACCEPT_PRESETS,
+  CoFileIcon,
+  resolveFileTypeInfo,
+  type FileTypeCategory,
+  type FileTypeInfo,
+} from './file-icon.component';
 export { CoBadge, type CoBadgeShape, type CoBadgeSize } from './badge.component';
 export { CoAlert, type CoAlertMode, type CoAlertVariant } from './alert.component';
 export {
@@ -1843,11 +1853,32 @@ export class CoAppShell {
   }
 }
 
+export type CoUploadFileStatus = 'idle' | 'uploading' | 'success' | 'error';
+
+export interface CoUploadFileState {
+  readonly progress: number;
+  readonly status: CoUploadFileStatus;
+  readonly error?: string | null;
+}
+
+export interface CoUploadSummary {
+  readonly total: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly pending: number;
+  readonly allSettled: boolean;
+  readonly allSucceeded: boolean;
+}
+
+export function getUploadFileKey(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
 @Component({
   selector: 'co-upload-file',
   standalone: true,
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
-  imports: [CoButton, CoIcon],
+  imports: [CoBadge, CoButton, CoFileIcon, CoIcon, CoProgressBar],
   template: `
     <div class="co-upload">
       <div
@@ -1885,23 +1916,105 @@ export class CoAppShell {
 
       @if (selectedFiles().length > 0) {
         <ul class="co-file-list">
-          @for (file of selectedFiles(); track file.name + file.size) {
-            <li class="co-file-item">
-              <co-icon icon="description" size="1.15rem" />
-              <span class="co-file-name">{{ file.name }}</span>
-              <span class="co-file-size">{{ formatFileSize(file.size) }}</span>
-              <co-button
-                variant="ghost"
-                size="sm"
-                icon="close"
-                [iconOnly]="true"
-                [rounded]="true"
-                ariaLabel="Remove file"
-                (clicked)="removeFile($index)"
-              />
+          @for (file of selectedFiles(); track file.name + file.size + file.lastModified) {
+            @let state = getFileState(file);
+            <li
+              class="co-file-item"
+              [class.co-file-item--success]="state?.status === 'success'"
+              [class.co-file-item--error]="state?.status === 'error'"
+            >
+              <div class="co-file-row">
+                <co-file-icon [filename]="file.name" [mimeType]="file.type" size="1.75rem" />
+                <span class="co-file-name">{{ file.name }}</span>
+                <span class="co-file-size">{{ formatFileSize(file.size) }}</span>
+                @if (state?.status === 'success') {
+                  <co-icon
+                    icon="check_circle"
+                    size="1.1rem"
+                    color="var(--co-status-success, #15803d)"
+                    [ariaLabel]="successLabel()"
+                  />
+                } @else if (state?.status === 'error') {
+                  <co-icon
+                    icon="error_outline"
+                    size="1.1rem"
+                    color="var(--co-status-error, #c91d26)"
+                    [ariaLabel]="failedLabel()"
+                  />
+                }
+                @if (allowPreview()) {
+                  <co-button
+                    variant="ghost"
+                    size="sm"
+                    icon="visibility"
+                    [iconOnly]="true"
+                    [rounded]="true"
+                    [ariaLabel]="previewLabel() + ': ' + file.name"
+                    (clicked)="previewFile(file)"
+                  />
+                }
+                <co-button
+                  variant="ghost"
+                  size="sm"
+                  icon="close"
+                  [iconOnly]="true"
+                  [rounded]="true"
+                  [disabled]="state?.status === 'uploading'"
+                  ariaLabel="Remove file"
+                  (clicked)="removeFile($index)"
+                />
+              </div>
+
+              @if (state) {
+                <div class="co-file-progress">
+                  <co-progress-bar
+                    size="sm"
+                    [value]="state.progress"
+                    [variant]="
+                      state.status === 'success'
+                        ? 'success'
+                        : state.status === 'error'
+                          ? 'error'
+                          : 'primary'
+                    "
+                    [striped]="state.status === 'uploading'"
+                    [animated]="state.status === 'uploading'"
+                    [showValue]="true"
+                    [ariaLabel]="file.name"
+                  />
+                  @if (state.status === 'error' && state.error) {
+                    <small class="co-file-error-text" role="alert">{{ state.error }}</small>
+                  }
+                </div>
+              }
             </li>
           }
         </ul>
+      }
+
+      @if (showSummary()) {
+        <div class="co-upload-summary" role="status" aria-live="polite">
+          @if (uploadSummary().succeeded > 0) {
+            <co-badge
+              variant="success"
+              icon="check_circle"
+              [text]="uploadSummary().succeeded + ' ' + successLabel()"
+            />
+          }
+          @if (uploadSummary().failed > 0) {
+            <co-badge
+              variant="error"
+              icon="error_outline"
+              [text]="uploadSummary().failed + ' ' + failedLabel()"
+            />
+          }
+          @if (uploadSummary().pending > 0) {
+            <co-badge
+              variant="info"
+              [text]="uploadSummary().pending + ' ' + uploadingLabel()"
+            />
+          }
+        </div>
       }
 
       @if (showConfirmButton() && selectedFiles().length > 0) {
@@ -1968,11 +2081,40 @@ export class CoAppShell {
       }
       .co-file-item {
         display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        padding: 0.5rem 0.65rem;
+        border: 1px solid var(--co-border-subtle, #e2e6ea);
+        border-radius: var(--co-radius-sm, 6px);
+        transition: border-color 160ms ease;
+      }
+      .co-file-item--success {
+        border-color: color-mix(in srgb, var(--co-status-success, #15803d) 45%, var(--co-border-subtle, #e2e6ea));
+      }
+      .co-file-item--error {
+        border-color: color-mix(in srgb, var(--co-status-error, #c91d26) 45%, var(--co-border-subtle, #e2e6ea));
+      }
+      .co-file-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-width: 0;
+      }
+      .co-file-progress {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+      .co-file-error-text {
+        font-size: 0.76rem;
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-upload-summary {
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 0.5rem;
-        padding: 0.35rem 0.65rem;
-        border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-radius: var(--co-radius-sm, 4px);
+        padding-top: 0.15rem;
       }
       .co-file-name {
         flex: 1;
@@ -2001,8 +2143,23 @@ export class CoUploadFile {
   readonly showConfirmButton = input<boolean>(true);
   readonly dropzoneLabel = input<string>('Drag files here or click to select');
   readonly confirmLabel = input<string>('Confirm files');
+  /** Optional human-readable summary shown beneath the dropzone instead of listing every extension. */
+  readonly acceptLabel = input<string>('');
+  readonly allowPreview = input<boolean>(false);
+  readonly previewLabel = input<string>('Preview file');
+  /**
+   * Optional per-file upload state map keyed by `getUploadFileKey(file)` or `file.name`.
+   * When omitted (`null`), progress bars and success/failure totals are completely hidden.
+   */
+  readonly uploadStates = input<Readonly<Record<string, CoUploadFileState>> | null>(null);
+  readonly successLabel = input<string>('Succeeded');
+  readonly failedLabel = input<string>('Failed');
+  readonly uploadingLabel = input<string>('Uploading');
   readonly filesConfirmed = output<File[]>();
   readonly filesChange = output<File[]>();
+  readonly filePreview = output<File>();
+  /** Emitted once when every selected file reaches a terminal state (`'success'` or `'error'`). */
+  readonly uploadResult = output<CoUploadSummary>();
 
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
@@ -2010,15 +2167,94 @@ export class CoUploadFile {
   readonly isDragging = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
+  protected readonly uploadSummary = computed<CoUploadSummary>(() => {
+    const states = this.uploadStates();
+    const files = this.selectedFiles();
+    if (!states || files.length === 0) {
+      return {
+        total: 0,
+        succeeded: 0,
+        failed: 0,
+        pending: 0,
+        allSettled: false,
+        allSucceeded: false,
+      };
+    }
+    let succeeded = 0;
+    let failed = 0;
+    let pending = 0;
+    for (const file of files) {
+      const state = this.resolveState(states, file);
+      if (state?.status === 'success') succeeded += 1;
+      else if (state?.status === 'error') failed += 1;
+      else if (state?.status === 'uploading') pending += 1;
+    }
+    const tracked = succeeded + failed + pending;
+    const allSettled = tracked > 0 && pending === 0 && succeeded + failed === files.length;
+    return {
+      total: files.length,
+      succeeded,
+      failed,
+      pending,
+      allSettled,
+      allSucceeded: allSettled && failed === 0,
+    };
+  });
+
+  protected readonly showSummary = computed(() => {
+    if (this.uploadStates() === null) return false;
+    const s = this.uploadSummary();
+    return s.succeeded + s.failed + s.pending > 0;
+  });
+
+  private lastSettledSignature = '';
+
+  constructor() {
+    effect(() => {
+      const summary = this.uploadSummary();
+      const states = this.uploadStates();
+      if (!states || !summary.allSettled) {
+        this.lastSettledSignature = '';
+        return;
+      }
+      const sig = this.selectedFiles()
+        .map((f) => `${getUploadFileKey(f)}=${this.resolveState(states, f)?.status ?? ''}`)
+        .join('|');
+      if (sig === this.lastSettledSignature) return;
+      this.lastSettledSignature = sig;
+      this.uploadResult.emit(summary);
+    });
+  }
+
+  protected getFileState(file: File): CoUploadFileState | null {
+    const states = this.uploadStates();
+    if (!states) return null;
+    const state = this.resolveState(states, file);
+    if (!state || state.status === 'idle') return null;
+    return state;
+  }
+
+  private resolveState(
+    states: Readonly<Record<string, CoUploadFileState>>,
+    file: File,
+  ): CoUploadFileState | null {
+    return states[getUploadFileKey(file)] ?? states[file.name] ?? null;
+  }
+
   protected readonly acceptString = computed(() => {
     const types = this.accept();
     return types.length > 0 ? types.join(',') : '*/*';
   });
 
   protected readonly acceptedFormatsLabel = computed(() => {
+    const custom = this.acceptLabel().trim();
+    if (custom) return custom;
     const types = this.accept();
     if (types.includes('*/*') || types.length === 0) {
       return 'All formats supported';
+    }
+    if (types.length > 10) {
+      return `${types.slice(0, 8).join(', ')} +${types.length - 8} more`;
     }
     return types.join(', ');
   });
@@ -2063,6 +2299,10 @@ export class CoUploadFile {
   protected triggerFileInput(): void {
     if (this.isDisabled()) return;
     this.fileInput()?.nativeElement.click();
+  }
+
+  protected previewFile(file: File): void {
+    this.filePreview.emit(file);
   }
 
   protected removeFile(index: number): void {

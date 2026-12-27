@@ -874,12 +874,16 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
       .co-overlay-btn {
         color: #f6f6f6 !important;
         --mdc-icon-button-icon-color: #f6f6f6;
+        --mat-icon-button-icon-color: #f6f6f6;
         --mdc-icon-button-disabled-icon-color: rgba(246, 246, 246, 0.38);
         border-radius: 999px;
-        transition: background-color 140ms ease;
+        transition: background-color 140ms ease, color 140ms ease;
       }
       .co-overlay-btn:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.14);
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #5b93ff)) 22%, transparent);
+        color: var(--co-player-accent, var(--co-accent, #5b93ff)) !important;
+        --mdc-icon-button-icon-color: var(--co-player-accent, var(--co-accent, #5b93ff));
+        --mat-icon-button-icon-color: var(--co-player-accent, var(--co-accent, #5b93ff));
       }
       .co-overlay-btn:disabled {
         opacity: 0.36;
@@ -913,8 +917,9 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
         transition: background-color 140ms ease, border-color 140ms ease;
       }
       .co-overlay-pill-btn:hover {
-        background: rgba(255, 255, 255, 0.18);
-        border-color: rgba(246, 246, 246, 0.45);
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #5b93ff)) 20%, rgba(29, 29, 27, 0.55));
+        border-color: var(--co-player-accent, var(--co-accent, #5b93ff));
+        color: var(--co-player-accent, var(--co-accent, #5b93ff));
       }
 
       /* Expandable YouTube volume group matching the slim timeline bar */

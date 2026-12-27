@@ -410,7 +410,14 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        border-radius: 999px;
         color: var(--co-player-text-muted, var(--co-text-secondary, #8a8a84)) !important;
+        transition: color 140ms ease, background-color 140ms ease;
+      }
+      .co-vpl-btn:hover:not(:disabled) {
+        color: var(--co-player-accent, var(--co-accent, #1652cc)) !important;
+        --mat-icon-button-icon-color: var(--co-player-accent, var(--co-accent, #1652cc));
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 14%, transparent);
       }
       .co-vpl-btn--active {
         color: var(--co-player-accent, var(--co-accent, #1652cc)) !important;
@@ -490,6 +497,8 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
       }
       .co-vpl-file-btn:hover {
         border-color: var(--co-player-accent, var(--co-accent, #1652cc));
+        color: var(--co-player-accent, var(--co-accent, #1652cc));
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 12%, transparent);
       }
 
       .co-vpl-notice {
@@ -532,6 +541,7 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
       }
       .co-vpl-item:hover {
         background: var(--co-player-surface, var(--co-surface-layer-2, #ecece9));
+        border-color: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 45%, transparent);
       }
       .co-vpl-item--active {
         background: var(--co-player-surface, var(--co-surface-layer-2, #ecece9));
@@ -624,10 +634,11 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
         align-items: center;
         justify-content: center;
         cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease;
       }
       .co-vpl-icon-btn:hover:not(:disabled) {
-        background: rgba(128, 128, 128, 0.16);
-        color: var(--co-player-text, var(--co-text-primary, #1d1d1b));
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 16%, transparent);
+        color: var(--co-player-accent, var(--co-accent, #1652cc));
       }
       .co-vpl-icon-btn:disabled {
         opacity: 0.3;

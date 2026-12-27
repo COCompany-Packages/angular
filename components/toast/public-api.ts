@@ -32,7 +32,7 @@ const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
   imports: [CoButton, CoIcon],
   template: `
     <div class="co-toast" [class]="'co-toast co-toast--' + data.variant" role="status">
-      <co-icon [icon]="icon()" size="1.25rem" />
+      <co-icon class="co-toast-icon" [icon]="icon()" size="1.25rem" color="var(--co-toast-accent)" />
       <span class="co-toast-msg">{{ data.message }}</span>
       <co-button
         variant="ghost"
@@ -56,15 +56,15 @@ const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
         background: var(--co-surface-layer-1, #ffffff);
         color: var(--co-text-primary, #1d1d1b);
         border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-left-width: 4px;
+        border-left: 4px solid var(--co-toast-accent, var(--co-status-info, #0284c7));
         box-shadow: var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.14));
         min-width: 260px;
         max-width: 440px;
       }
-      .co-toast--info { border-left-color: var(--co-status-info, #0284c7); }
-      .co-toast--success { border-left-color: var(--co-status-success, #15803d); }
-      .co-toast--warning { border-left-color: var(--co-status-warning, #b45309); }
-      .co-toast--error { border-left-color: var(--co-status-error, #dc2626); }
+      .co-toast--info { --co-toast-accent: var(--co-status-info, #0284c7); }
+      .co-toast--success { --co-toast-accent: var(--co-status-success, #15803d); }
+      .co-toast--warning { --co-toast-accent: var(--co-status-warning, #b45309); }
+      .co-toast--error { --co-toast-accent: var(--co-status-error, #dc2626); }
       .co-toast-msg { flex: 1; font-size: 0.875rem; line-height: 1.4; }
     `,
   ],
@@ -83,7 +83,7 @@ export class CoSimpleToast {
   template: `
     <div class="co-detailed-toast" [class]="'co-detailed-toast co-detailed-toast--' + data.variant">
       <div class="co-dt-header">
-        <co-icon [icon]="icon()" size="1.25rem" />
+        <co-icon class="co-toast-icon" [icon]="icon()" size="1.25rem" color="var(--co-toast-accent)" />
         <strong class="co-dt-title">{{ data.title }}</strong>
         @if (data.expandable) {
           <co-button
@@ -134,15 +134,15 @@ export class CoSimpleToast {
         background: var(--co-surface-layer-1, #ffffff);
         color: var(--co-text-primary, #1d1d1b);
         border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-left-width: 4px;
+        border-left: 4px solid var(--co-toast-accent, var(--co-status-info, #0284c7));
         box-shadow: var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.14));
         min-width: 300px;
         max-width: 460px;
       }
-      .co-detailed-toast--info { border-left-color: var(--co-status-info, #0284c7); }
-      .co-detailed-toast--success { border-left-color: var(--co-status-success, #15803d); }
-      .co-detailed-toast--warning { border-left-color: var(--co-status-warning, #b45309); }
-      .co-detailed-toast--error { border-left-color: var(--co-status-error, #dc2626); }
+      .co-detailed-toast--info { --co-toast-accent: var(--co-status-info, #0284c7); }
+      .co-detailed-toast--success { --co-toast-accent: var(--co-status-success, #15803d); }
+      .co-detailed-toast--warning { --co-toast-accent: var(--co-status-warning, #b45309); }
+      .co-detailed-toast--error { --co-toast-accent: var(--co-status-error, #dc2626); }
       .co-dt-header { display: flex; align-items: center; gap: 0.5rem; }
       .co-dt-title { flex: 1; font-size: 0.9rem; }
       .co-dt-msg { margin: 0; font-size: 0.85rem; color: var(--co-text-secondary, #4a525a); }

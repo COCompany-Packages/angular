@@ -140,7 +140,7 @@ export interface CoAutocompleteOption<T = string> {
         justify-content: center;
         padding-left: 0.75rem;
         padding-right: 0.35rem;
-        color: var(--co-form-muted, var(--co-text-secondary, #4a4a46));
+        color: inherit;
       }
       .co-ac-suffix {
         display: inline-flex;
@@ -157,12 +157,13 @@ export interface CoAutocompleteOption<T = string> {
         border: 0;
         border-radius: 999px;
         background: transparent;
-        color: var(--co-form-muted, var(--co-text-secondary, #4a4a46));
+        color: inherit;
         cursor: pointer;
-        transition: background-color 140ms ease, transform 140ms ease;
+        transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
       }
       .co-ac-clear:hover {
-        background: var(--co-surface-layer-2, #ecece9);
+        background: color-mix(in srgb, var(--co-form-accent, var(--co-accent, #1652cc)) 14%, transparent);
+        color: var(--co-form-accent, var(--co-accent, #1652cc));
       }
       .co-ac-clear:active {
         transform: scale(0.9);

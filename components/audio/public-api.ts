@@ -1172,7 +1172,8 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         transition: color 150ms ease, transform 140ms ease;
       }
       .co-transport-btn:hover:not(:disabled) {
-        color: var(--co-player-text, var(--co-text-primary, #1d1d1b)) !important;
+        color: var(--co-player-accent, var(--co-accent, #1652cc)) !important;
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 14%, transparent);
       }
       .co-transport-btn:disabled {
         opacity: 0.34;
@@ -1245,6 +1246,12 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         padding: 0.22rem 0.55rem;
         border-radius: 999px;
         cursor: pointer;
+        transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+      }
+      .co-rate-pill:hover {
+        border-color: var(--co-player-accent, var(--co-accent, #1652cc));
+        color: var(--co-player-accent, var(--co-accent, #1652cc));
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 14%, transparent);
       }
 
       /* Slim volume control */
@@ -1524,10 +1531,11 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         align-items: center;
         justify-content: center;
         cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease;
       }
       .co-queue-icon-btn:hover:not(:disabled) {
-        background: rgba(128, 128, 128, 0.16);
-        color: var(--co-player-text, var(--co-text-primary, #1d1d1b));
+        background: color-mix(in srgb, var(--co-player-accent, var(--co-accent, #1652cc)) 16%, transparent);
+        color: var(--co-player-accent, var(--co-accent, #1652cc));
       }
       .co-queue-icon-btn:disabled {
         opacity: 0.3;

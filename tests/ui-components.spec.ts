@@ -1,9 +1,12 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { provideRouter, Router } from '@angular/router';
+import { CoDocumentViewer } from '@co-company/angular/components/modals';
 import {
+  CO_FILE_ACCEPT_PRESETS,
   CoAccordion,
   CoAlert,
   CoAppShell,
@@ -19,6 +22,7 @@ import {
   CoCommandPalette,
   CoCopyButton,
   CoDrawer,
+  CoFileIcon,
   CoList,
   CoMenu,
   CoProgressBar,
@@ -27,6 +31,11 @@ import {
   CoSlider,
   CoStepper,
   CoTabs,
+  CoUploadFile,
+  getUploadFileKey,
+  resolveFileTypeInfo,
+  type CoUploadFileState,
+  type CoUploadSummary,
 } from '@co-company/angular/components/ui';
 import {
   CoAutocomplete,
@@ -948,6 +957,310 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     expect(popover.classList.contains('co-color-popover--above')).toBe(true);
     expect(popover.style.bottom).toBe('68px');
     expect(popover.style.left).toBe('48px');
+    fix.destroy();
+  });
+
+  it('resolves SVG file-type metadata across all categories including ambiguous extensions', () => {
+    expect(resolveFileTypeInfo('report.pdf')).toMatchObject({ category: 'pdf', label: 'PDF' });
+    expect(resolveFileTypeInfo('banner.png')).toMatchObject({ category: 'image', label: 'PNG' });
+    expect(resolveFileTypeInfo('photo.jpeg')).toMatchObject({ category: 'image', label: 'JPG' });
+    expect(resolveFileTypeInfo('data.csv')).toMatchObject({ category: 'spreadsheet', label: 'CSV' });
+    expect(resolveFileTypeInfo('sheet.xlsx')).toMatchObject({ category: 'spreadsheet', label: 'XLSX' });
+    expect(resolveFileTypeInfo('contract.docx')).toMatchObject({ category: 'document', label: 'DOCX' });
+    expect(resolveFileTypeInfo('deck.pptx')).toMatchObject({ category: 'presentation', label: 'PPTX' });
+    expect(resolveFileTypeInfo('design.psd')).toMatchObject({ category: 'design', label: 'PSD' });
+    expect(resolveFileTypeInfo('track.mp3')).toMatchObject({ category: 'audio', label: 'MP3' });
+    expect(resolveFileTypeInfo('clip.mp4')).toMatchObject({ category: 'video', label: 'MP4' });
+    expect(resolveFileTypeInfo('live.m3u8')).toMatchObject({ category: 'streaming', label: 'M3U8' });
+    expect(resolveFileTypeInfo('bundle.tar.gz')).toMatchObject({ category: 'archive', label: 'TGZ' });
+    expect(resolveFileTypeInfo('notes.md')).toMatchObject({ category: 'text', label: 'MD' });
+    expect(resolveFileTypeInfo('config.json')).toMatchObject({ category: 'data', label: 'JSON' });
+    expect(resolveFileTypeInfo('index.ts')).toMatchObject({ category: 'code', label: 'TS' });
+    expect(resolveFileTypeInfo('segment.ts', 'video/mp2t')).toMatchObject({ category: 'video', label: 'TS' });
+    expect(resolveFileTypeInfo('dump.sqlite3')).toMatchObject({ category: 'database', label: 'SQLDB' });
+    expect(resolveFileTypeInfo('server.pem')).toMatchObject({ category: 'security', label: 'PEM' });
+    expect(resolveFileTypeInfo('invite.ics')).toMatchObject({ category: 'email', label: 'ICS' });
+    expect(resolveFileTypeInfo('font.woff2')).toMatchObject({ category: 'font', label: 'WOFF2' });
+    expect(resolveFileTypeInfo('scene.gltf')).toMatchObject({ category: 'model3d', label: 'GLTF' });
+    expect(resolveFileTypeInfo('app.wasm')).toMatchObject({ category: 'binary', label: 'WASM' });
+    expect(resolveFileTypeInfo('archive.xyz')).toMatchObject({ category: 'generic', label: 'XYZ' });
+    expect(resolveFileTypeInfo('README')).toMatchObject({ category: 'generic', label: 'FILE' });
+  });
+
+  it('renders CoFileIcon SVG badge in CoFileIcon and inside CoUploadFile selected list', () => {
+    const iconFix = TestBed.createComponent(CoFileIcon);
+    iconFix.componentRef.setInput('filename', 'API-Stream-Flow.pdf');
+    iconFix.detectChanges();
+    const svgText = iconFix.nativeElement.querySelector('svg text')?.textContent?.trim();
+    expect(svgText).toBe('PDF');
+    iconFix.destroy();
+
+    const uploadFix = TestBed.createComponent(CoUploadFile);
+    const previewSpy = vi.fn();
+    uploadFix.componentInstance.filePreview.subscribe(previewSpy);
+    uploadFix.componentRef.setInput('accept', ['.pdf', '.png', '.csv', '.xlsx', '.docx']);
+    uploadFix.componentRef.setInput('multiple', true);
+    uploadFix.componentRef.setInput('allowPreview', true);
+    uploadFix.detectChanges();
+
+    const pdfFile = new File(['%PDF-1.7'], 'documentacion.pdf', { type: 'application/pdf' });
+    const pngFile = new File(['png'], 'logo.png', { type: 'image/png' });
+    const csvFile = new File(['a,b'], 'datos.csv', { type: 'text/csv' });
+    const inputEl = uploadFix.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(inputEl, 'files', {
+      configurable: true,
+      value: [pdfFile, pngFile, csvFile],
+    });
+    inputEl.dispatchEvent(new Event('change'));
+    uploadFix.detectChanges();
+
+    const labels = Array.from(
+      uploadFix.nativeElement.querySelectorAll('co-file-icon svg text'),
+    ).map((el) => (el as SVGElement).textContent?.trim());
+    expect(labels).toEqual(['PDF', 'PNG', 'CSV']);
+
+    // Preview button emits the File without removing or confirming it
+    const previewBtn = uploadFix.nativeElement.querySelector(
+      'button[aria-label="Preview file: documentacion.pdf"]',
+    ) as HTMLButtonElement;
+    expect(previewBtn).not.toBeNull();
+    previewBtn.click();
+    expect(previewSpy).toHaveBeenCalledTimes(1);
+    expect(previewSpy).toHaveBeenCalledWith(pdfFile);
+    expect(uploadFix.componentInstance.selectedFiles().length).toBe(3);
+    uploadFix.destroy();
+  });
+
+  it('renders CoVideoPlayer and CoAudioPlayer inside CoDocumentViewer using each file unique color', async () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/test-media');
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      // Video (.mp4 -> #e11d48)
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: {
+              title: 'Demo Video',
+              filename: 'clip.mp4',
+              mimeType: 'video/mp4',
+              blob: new Blob(['mp4'], { type: 'video/mp4' }),
+            },
+          },
+        ],
+      });
+      const vFix = TestBed.createComponent(CoDocumentViewer);
+      vFix.detectChanges();
+      await Promise.resolve();
+      vFix.detectChanges();
+
+      expect(vFix.nativeElement.querySelector('co-video-player')).not.toBeNull();
+      expect(vFix.nativeElement.querySelector('co-audio-player')).toBeNull();
+      const vModal = vFix.nativeElement.querySelector('.co-doc-modal') as HTMLElement;
+      expect(vModal.style.getPropertyValue('--co-player-accent').trim()).toBe('#e11d48');
+      expect(vFix.nativeElement.querySelector('co-badge')?.textContent).toContain('MP4');
+      vFix.destroy();
+
+      TestBed.resetTestingModule();
+
+      // Audio (.mp3 -> #0891b2)
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: {
+              title: 'Demo Audio',
+              filename: 'track.mp3',
+              mimeType: 'audio/mpeg',
+              blob: new Blob(['mp3'], { type: 'audio/mpeg' }),
+            },
+          },
+        ],
+      });
+      const aFix = TestBed.createComponent(CoDocumentViewer);
+      aFix.detectChanges();
+      await Promise.resolve();
+      aFix.detectChanges();
+
+      expect(aFix.nativeElement.querySelector('co-audio-player')).not.toBeNull();
+      expect(aFix.nativeElement.querySelector('co-video-player')).toBeNull();
+      const aModal = aFix.nativeElement.querySelector('.co-doc-modal') as HTMLElement;
+      expect(aModal.classList.contains('co-doc-modal--audio')).toBe(true);
+      expect(aModal.style.getPropertyValue('--co-player-accent').trim()).toBe('#0891b2');
+      expect(aFix.nativeElement.querySelector('co-badge')?.textContent).toContain('MP3');
+      expect(aFix.nativeElement.querySelector('button[title*="bar"]')).toBeNull();
+      aFix.destroy();
+
+      TestBed.resetTestingModule();
+
+      // Image (.jpeg -> #0284c7) uses CoImage
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: {
+              title: 'Demo Photo',
+              filename: 'foto.jpeg',
+              mimeType: 'image/jpeg',
+              blob: new Blob(['jpeg'], { type: 'image/jpeg' }),
+            },
+          },
+        ],
+      });
+      const iFix = TestBed.createComponent(CoDocumentViewer);
+      iFix.detectChanges();
+      await Promise.resolve();
+      iFix.detectChanges();
+
+      expect(iFix.nativeElement.querySelector('co-image')).not.toBeNull();
+      const iModal = iFix.nativeElement.querySelector('.co-doc-modal') as HTMLElement;
+      expect(iModal.style.getPropertyValue('--co-player-accent').trim()).toBe('#0284c7');
+      expect(iFix.nativeElement.querySelector('co-badge')?.textContent).toContain('JPG');
+
+      // Zoom controls and pan transform
+      const stage = iFix.nativeElement.querySelector('.co-doc-image-stage') as HTMLElement;
+      const canvas = iFix.nativeElement.querySelector('.co-doc-image-canvas') as HTMLElement;
+      const zoomInBtn = iFix.nativeElement.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
+      const resetBtn = iFix.nativeElement.querySelector('button[aria-label="Reset zoom"]') as HTMLButtonElement;
+      expect(resetBtn.textContent?.trim()).toBe('100%');
+      zoomInBtn.click();
+      iFix.detectChanges();
+      expect(resetBtn.textContent?.trim()).toBe('150%');
+      expect(stage.classList.contains('co-doc-image-stage--zoomed')).toBe(true);
+      expect(canvas.style.transform).toContain('scale(1.5)');
+
+      // Drag/pan updates translate3d while zoomed
+      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+        width: 400,
+        height: 300,
+        top: 0,
+        left: 0,
+        right: 400,
+        bottom: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect);
+      stage.dispatchEvent(
+        Object.assign(new MouseEvent('pointerdown', { button: 0, clientX: 100, clientY: 100 }), {
+          pointerId: 1,
+        }),
+      );
+      stage.dispatchEvent(
+        Object.assign(new MouseEvent('pointermove', { clientX: 140, clientY: 80 }), {
+          pointerId: 1,
+        }),
+      );
+      stage.dispatchEvent(Object.assign(new MouseEvent('pointerup'), { pointerId: 1 }));
+      iFix.detectChanges();
+      expect(canvas.style.transform).toBe('translate3d(40px, -20px, 0) scale(1.5)');
+
+      resetBtn.click();
+      iFix.detectChanges();
+      expect(resetBtn.textContent?.trim()).toBe('100%');
+      expect(canvas.style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
+      iFix.destroy();
+
+      TestBed.resetTestingModule();
+
+      // Code (.ts -> #2563eb) previews as monospace text
+      const tsBlob = new Blob(['export const hello = "world";\n'], { type: '' });
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: {
+              title: 'main.ts',
+              filename: 'main.ts',
+              mimeType: '',
+              blob: tsBlob,
+            },
+          },
+        ],
+      });
+      const tFix = TestBed.createComponent(CoDocumentViewer);
+      tFix.detectChanges();
+      await vi.waitFor(() => {
+        tFix.detectChanges();
+        expect(tFix.nativeElement.querySelector('.co-doc-pre')).not.toBeNull();
+      });
+
+      expect(tFix.nativeElement.querySelector('.co-doc-pre')?.textContent).toContain('export const hello');
+      const tModal = tFix.nativeElement.querySelector('.co-doc-modal') as HTMLElement;
+      expect(tModal.style.getPropertyValue('--co-player-accent').trim()).toBe('#2563eb');
+      expect(tFix.nativeElement.querySelector('co-badge')?.textContent).toContain('TS');
+      tFix.destroy();
+
+      // Verify presets expose .ts, .jpeg, .pdf, etc. cleanly
+      expect(CO_FILE_ACCEPT_PRESETS.code).toContain('.ts');
+      expect(CO_FILE_ACCEPT_PRESETS.images).toContain('.jpeg');
+      expect(CO_FILE_ACCEPT_PRESETS.all).toContain('.ts');
+      expect(CO_FILE_ACCEPT_PRESETS.all).toContain('.jpeg');
+      expect(CO_FILE_ACCEPT_PRESETS.all).toContain('.pdf');
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
+  });
+
+  it('hides progress bars and summary when uploadStates is omitted, and shows per-file bars + totals + uploadResult when provided', () => {
+    const fix = TestBed.createComponent(CoUploadFile);
+    const results: CoUploadSummary[] = [];
+    fix.componentInstance.uploadResult.subscribe((r) => results.push(r));
+    fix.componentRef.setInput('accept', ['.pdf', '.png', '.csv']);
+    fix.componentRef.setInput('multiple', true);
+    fix.detectChanges();
+
+    const f1 = new File(['pdf'], 'a.pdf', { type: 'application/pdf' });
+    const f2 = new File(['png'], 'b.png', { type: 'image/png' });
+    const inputEl = fix.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(inputEl, 'files', { configurable: true, value: [f1, f2] });
+    inputEl.dispatchEvent(new Event('change'));
+    fix.detectChanges();
+
+    // Without [uploadStates], NO progress bars and NO summary should appear
+    expect(fix.nativeElement.querySelectorAll('co-progress-bar').length).toBe(0);
+    expect(fix.nativeElement.querySelector('.co-upload-summary')).toBeNull();
+
+    // Provide per-file uploading state
+    const uploading: Record<string, CoUploadFileState> = {
+      [getUploadFileKey(f1)]: { progress: 60, status: 'uploading' },
+      [getUploadFileKey(f2)]: { progress: 20, status: 'uploading' },
+    };
+    fix.componentRef.setInput('uploadStates', uploading);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelectorAll('co-progress-bar').length).toBe(2);
+    expect(fix.nativeElement.querySelector('.co-upload-summary')?.textContent).toContain('2 Uploading');
+    expect(results.length).toBe(0);
+
+    // Settle one success and one error -> summary totals + single uploadResult emission
+    const settled: Record<string, CoUploadFileState> = {
+      [getUploadFileKey(f1)]: { progress: 100, status: 'success' },
+      [getUploadFileKey(f2)]: { progress: 45, status: 'error', error: 'Network error' },
+    };
+    fix.componentRef.setInput('uploadStates', settled);
+    fix.detectChanges();
+    const summaryText = fix.nativeElement.querySelector('.co-upload-summary')?.textContent ?? '';
+    expect(summaryText).toContain('1 Succeeded');
+    expect(summaryText).toContain('1 Failed');
+    expect(fix.nativeElement.querySelector('.co-file-error-text')?.textContent).toContain('Network error');
+    expect(results).toEqual([
+      {
+        total: 2,
+        succeeded: 1,
+        failed: 1,
+        pending: 0,
+        allSettled: true,
+        allSucceeded: false,
+      },
+    ]);
     fix.destroy();
   });
 });

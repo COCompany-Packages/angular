@@ -314,6 +314,18 @@
   --mat-slide-toggle-selected-pressed-handle-color: var(--co-accent-contrast);
   --mat-slide-toggle-selected-icon-color: var(--co-accent);
   --mat-sys-error: var(--co-status-error);
+  --mat-sys-on-error: light-dark(#ffffff, #1d1d1b);
+  --mat-sys-error-container: var(--co-status-error-bg);
+  --mat-sys-on-error-container: light-dark(#991b1b, #ffb4b8);
+  --mat-form-field-outlined-error-hover-label-text-color: var(--mat-sys-on-error-container);
+  --mat-form-field-outlined-error-hover-outline-color: var(--mat-sys-on-error-container);
+  --mat-form-field-error-hover-trailing-icon-color: var(--mat-sys-on-error-container);
+  --mat-form-field-filled-error-hover-label-text-color: var(--mat-sys-on-error-container);
+  --mat-form-field-filled-error-hover-active-indicator-color: var(--mat-sys-on-error-container);
+  --mat-form-field-leading-icon-color: var(--co-text-secondary);
+  --mat-form-field-trailing-icon-color: var(--co-text-secondary);
+  --mat-form-field-error-trailing-icon-color: var(--co-status-error);
+  --mat-form-field-error-focus-trailing-icon-color: var(--co-status-error);
   --mat-sys-plain-font-family: var(--co-font-sans);
   --mat-sys-brand-font-family: var(--co-font-sans);
   --mat-sys-body-large-font: var(--co-font-sans);
@@ -354,6 +366,68 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/* Keep Material form-field prefix/suffix icons (password eye, calendar, clear) in sync with focus & error border colors */
+.mat-mdc-form-field.mat-focused:not(.mat-form-field-invalid) .mat-mdc-form-field-icon-prefix,
+.mat-mdc-form-field.mat-focused:not(.mat-form-field-invalid) .mat-mdc-form-field-icon-suffix,
+.mat-mdc-form-field.mat-focused:not(.mat-form-field-invalid) .mat-mdc-form-field-text-suffix,
+.mat-mdc-form-field.mat-focused:not(.mat-form-field-invalid) .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button,
+.mat-mdc-form-field.mat-focused:not(.mat-form-field-invalid) .mat-datepicker-toggle {
+  color: var(--co-accent);
+  --mat-icon-button-icon-color: var(--co-accent);
+}
+
+.mat-mdc-form-field.mat-form-field-invalid .mat-mdc-form-field-icon-prefix,
+.mat-mdc-form-field.mat-form-field-invalid .mat-mdc-form-field-icon-suffix,
+.mat-mdc-form-field.mat-form-field-invalid .mat-mdc-form-field-text-suffix,
+.mat-mdc-form-field.mat-form-field-invalid .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button,
+.mat-mdc-form-field.mat-form-field-invalid .mat-datepicker-toggle {
+  color: var(--co-status-error);
+  --mat-icon-button-icon-color: var(--co-status-error);
+}
+
+.mat-mdc-form-field.mat-form-field-invalid:hover .mat-mdc-form-field-icon-prefix,
+.mat-mdc-form-field.mat-form-field-invalid:hover .mat-mdc-form-field-icon-suffix,
+.mat-mdc-form-field.mat-form-field-invalid:hover .mat-mdc-form-field-text-suffix,
+.mat-mdc-form-field.mat-form-field-invalid:hover .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button,
+.mat-mdc-form-field.mat-form-field-invalid:hover .mat-datepicker-toggle {
+  color: var(--mat-sys-on-error-container);
+  --mat-icon-button-icon-color: var(--mat-sys-on-error-container);
+}
+
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix,
+.mat-mdc-form-field .mat-mdc-form-field-icon-suffix,
+.mat-mdc-form-field .mat-mdc-form-field-text-suffix,
+.mat-mdc-form-field .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button,
+.mat-mdc-form-field .mat-datepicker-toggle {
+  transition: color 160ms ease;
+}
+
+/* CoInputChips / Material chip hover uses the active --co-accent */
+.mat-mdc-chip-grid .mat-mdc-chip-row:hover,
+.mat-mdc-chip-grid .mat-mdc-chip-row:focus-within {
+  --mat-chip-outline-color: var(--co-accent);
+  --mat-chip-elevated-container-color: color-mix(in srgb, var(--co-accent) 14%, transparent);
+  --mat-chip-label-text-color: var(--co-accent);
+  --mat-chip-with-trailing-icon-trailing-icon-color: var(--co-accent);
+  border-color: var(--co-accent);
+  background-color: color-mix(in srgb, var(--co-accent) 14%, transparent);
+  color: var(--co-accent);
+}
+
+.mat-mdc-chip-grid .mat-mdc-chip-row:hover .mdc-evolution-chip__text-label,
+.mat-mdc-chip-grid .mat-mdc-chip-row:focus-within .mdc-evolution-chip__text-label,
+.mat-mdc-chip-grid .mat-mdc-chip-row:hover .mat-mdc-chip-remove,
+.mat-mdc-chip-grid .mat-mdc-chip-row:focus-within .mat-mdc-chip-remove {
+  color: var(--co-accent);
+}
+
+.mat-mdc-chip-grid .mat-mdc-chip-row {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 @layer co-base {

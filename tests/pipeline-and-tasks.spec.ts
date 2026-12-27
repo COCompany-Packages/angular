@@ -7,6 +7,7 @@ import {
   CoBackgroundTasksPanel,
   type CoWorkerOutboundMessage,
 } from '@co-company/angular/components/background-tasks';
+import { CO_LOGGER } from '@co-company/angular/services';
 import { ensureAngularTestEnv } from './setup';
 
 beforeAll(() => {
@@ -225,5 +226,41 @@ describe('@co-company/angular — CoBackgroundTaskService & CoBackgroundTasksPan
         value: prevWorker,
       });
     }
+  });
+
+  it('continues executing and completing tasks even if CO_LOGGER throws', async () => {
+    const throwingLogger = {
+      debug: () => {
+        throw new ReferenceError('Buffer is not defined');
+      },
+      info: () => {
+        throw new ReferenceError('Buffer is not defined');
+      },
+      warn: () => {
+        throw new ReferenceError('Buffer is not defined');
+      },
+      error: () => {
+        throw new ReferenceError('Buffer is not defined');
+      },
+    };
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: CO_LOGGER, useValue: throwingLogger }],
+    });
+    const service = TestBed.inject(CoBackgroundTaskService);
+
+    const handle = service.enqueue<string>({
+      name: 'Resilient task',
+      run: (ctx) => {
+        ctx.reportProgress(50, 'Halfway');
+        return 'ok';
+      },
+    });
+
+    expect(await handle.promise).toBe('ok');
+    expect(handle.snapshot().status).toBe('completed');
+    expect(handle.snapshot().progress).toBe(100);
+    expect(service.runningCount()).toBe(0);
+    expect(service.queuedCount()).toBe(0);
   });
 });

@@ -161,8 +161,9 @@ export function createControlErrorSignal(
       @if (type() === 'password') {
         <button
           mat-icon-button
-          matSuffix
+          matIconSuffix
           type="button"
+          class="co-password-toggle"
           [disabled]="isDisabled()"
           [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
           (click)="hidePassword.set(!hidePassword())"
@@ -178,7 +179,26 @@ export function createControlErrorSignal(
       }
     </mat-form-field>
   `,
-  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+  styles: [
+    `
+      :host { display: block; width: 100%; }
+      .co-form-field { width: 100%; }
+      .co-password-toggle {
+        color: var(--co-text-secondary, #4a4a46);
+        --mat-icon-button-icon-color: currentColor;
+        transition: color 160ms ease;
+      }
+      .co-form-field.mat-focused .co-password-toggle {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-form-field.mat-form-field-invalid .co-password-toggle {
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-form-field.mat-form-field-invalid:hover .co-password-toggle {
+        color: var(--mat-sys-on-error-container, var(--co-status-error, #c91d26));
+      }
+    `,
+  ],
 })
 export class CoInput extends CoFormControlBase<string | number | null> {
   readonly fieldName = input<string>('');
@@ -298,7 +318,26 @@ export class CoInput extends CoFormControlBase<string | number | null> {
       }
     </mat-form-field>
   `,
-  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+  styles: [
+    `
+      :host { display: block; width: 100%; }
+      .co-form-field { width: 100%; }
+      .co-password-toggle {
+        color: var(--co-text-secondary, #4a4a46);
+        --mat-icon-button-icon-color: currentColor;
+        transition: color 160ms ease;
+      }
+      .co-form-field.mat-focused .co-password-toggle {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-form-field.mat-form-field-invalid .co-password-toggle {
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-form-field.mat-form-field-invalid:hover .co-password-toggle {
+        color: var(--mat-sys-on-error-container, var(--co-status-error, #c91d26));
+      }
+    `,
+  ],
 })
 export class CoSelect<T = string | number> extends CoFormControlBase<T | readonly T[] | null> {
   private readonly matSelectRef = viewChild(MatSelect);
@@ -488,7 +527,26 @@ export class CoCheckbox extends CoBooleanControlBase {
       }
     </mat-form-field>
   `,
-  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+  styles: [
+    `
+      :host { display: block; width: 100%; }
+      .co-form-field { width: 100%; }
+      .co-password-toggle {
+        color: var(--co-text-secondary, #4a4a46);
+        --mat-icon-button-icon-color: currentColor;
+        transition: color 160ms ease;
+      }
+      .co-form-field.mat-focused .co-password-toggle {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-form-field.mat-form-field-invalid .co-password-toggle {
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-form-field.mat-form-field-invalid:hover .co-password-toggle {
+        color: var(--mat-sys-on-error-container, var(--co-status-error, #c91d26));
+      }
+    `,
+  ],
 })
 export class CoInputChips extends CoFormControlBase<readonly string[]> {
   private readonly chipGridRef = viewChild(MatChipGrid);
@@ -684,7 +742,26 @@ export class CoInputChips extends CoFormControlBase<readonly string[]> {
       </mat-form-field>
     }
   `,
-  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+  styles: [
+    `
+      :host { display: block; width: 100%; }
+      .co-form-field { width: 100%; }
+      .co-password-toggle {
+        color: var(--co-text-secondary, #4a4a46);
+        --mat-icon-button-icon-color: currentColor;
+        transition: color 160ms ease;
+      }
+      .co-form-field.mat-focused .co-password-toggle {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-form-field.mat-form-field-invalid .co-password-toggle {
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-form-field.mat-form-field-invalid:hover .co-password-toggle {
+        color: var(--mat-sys-on-error-container, var(--co-status-error, #c91d26));
+      }
+    `,
+  ],
 })
 export class CoDatePicker extends CoFormControlBase<
   Temporal.PlainDateTime | TemporalRangeValue | null
@@ -830,7 +907,26 @@ export class CoDatePicker extends CoFormControlBase<
       }
     </mat-form-field>
   `,
-  styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
+  styles: [
+    `
+      :host { display: block; width: 100%; }
+      .co-form-field { width: 100%; }
+      .co-password-toggle {
+        color: var(--co-text-secondary, #4a4a46);
+        --mat-icon-button-icon-color: currentColor;
+        transition: color 160ms ease;
+      }
+      .co-form-field.mat-focused .co-password-toggle {
+        color: var(--co-accent, #1652cc);
+      }
+      .co-form-field.mat-form-field-invalid .co-password-toggle {
+        color: var(--co-status-error, #c91d26);
+      }
+      .co-form-field.mat-form-field-invalid:hover .co-password-toggle {
+        color: var(--mat-sys-on-error-container, var(--co-status-error, #c91d26));
+      }
+    `,
+  ],
 })
 export class CoTextarea extends CoFormControlBase<string | null> {
   private readonly matInputRef = viewChild(MatInput);

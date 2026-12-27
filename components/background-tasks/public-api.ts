@@ -210,8 +210,8 @@ export class CoBackgroundTaskService {
     this.entries.set(id, erased);
     this.insertByPriority(erased);
     this.syncTasks();
-    this.logger?.debug('Background task enqueued', { taskId: id, name: options.name, priority });
     this.pump();
+    this.log('debug', 'Background task enqueued', { taskId: id, name: options.name, priority });
 
     return {
       id,
@@ -252,7 +252,7 @@ export class CoBackgroundTaskService {
       entry.settled = true;
       entry.reject(new Error('Task cancelled'));
     }
-    this.logger?.info('Background task cancelled', { taskId: id, name: current.name });
+    this.log('info', 'Background task cancelled', { taskId: id, name: current.name });
   }
 
   /** Cancels all queued and running tasks. */
@@ -373,7 +373,7 @@ export class CoBackgroundTaskService {
           entry.settled = true;
           entry.resolve(result);
         }
-        this.logger?.debug('Background task completed', {
+        this.log('debug', 'Background task completed', {
           taskId: entry.id,
           name: entry.options.name,
           attempts: attempt,
@@ -386,7 +386,7 @@ export class CoBackgroundTaskService {
         const message = err instanceof Error ? err.message : String(err);
         if (attempt <= maxRetries) {
           const delay = baseDelayMs * 2 ** (attempt - 1);
-          this.logger?.warn('Background task attempt failed; retrying', {
+          this.log('warn', 'Background task attempt failed; retrying', {
             taskId: entry.id,
             attempt,
             maxRetries,
@@ -416,7 +416,7 @@ export class CoBackgroundTaskService {
           entry.settled = true;
           entry.reject(err instanceof Error ? err : new Error(message));
         }
-        this.logger?.error('Background task failed', {
+        this.log('error', 'Background task failed', {
           taskId: entry.id,
           name: entry.options.name,
           attempts: attempt,
@@ -546,6 +546,18 @@ export class CoBackgroundTaskService {
   private syncTasks(): void {
     const snapshots = [...this.entries.values()].map((entry) => entry.snapshotSignal());
     this.tasksSignal.set(snapshots);
+  }
+
+  private log(
+    level: 'debug' | 'info' | 'warn' | 'error',
+    message: string,
+    meta?: Record<string, unknown>,
+  ): void {
+    try {
+      this.logger?.[level](message, meta);
+    } catch {
+      // Never allow logger/transport failures to block or corrupt task execution.
+    }
   }
 }
 
