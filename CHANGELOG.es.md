@@ -6,6 +6,19 @@ Todas las publicaciones automáticas en npm y cambios de `@co-company/angular` s
 
 <!-- releases -->
 
+## [v1.5.0] - 2026-12-27
+
+- **Paquete npm:** [`@co-company/angular@1.5.0`](https://www.npmjs.com/package/@co-company/angular/v/1.5.0)
+- **Publicado en (UTC):** `2026-12-27T00:46:03.318523926Z`
+- **Tipo de versión:** `minor` | **Pipeline:** GitHub Actions | **Commit:** `23beb20`
+
+### Nuevas funcionalidades
+- feat: styles and security, news components (`6aae46a`)
+- feat: styles and security, news components (`4207dee`)
+
+### Mantenimiento y otros cambios
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`23beb20`)
+
 ## [v1.4.0] - 2026-12-26
 
 - **Paquete npm:** [`@co-company/angular@1.4.0`](https://www.npmjs.com/package/@co-company/angular/v/1.4.0)
