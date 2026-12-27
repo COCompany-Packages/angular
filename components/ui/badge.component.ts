@@ -116,14 +116,7 @@ export type CoBadgeSize = 'sm' | 'md';
       }
       .co-badge-text {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
-      }
-      @supports not (text-box-trim: trim-both) {
-        .co-badge:not(.co-badge--mono) .co-badge-text {
-          transform: translateY(0.055em);
-        }
+        line-height: 1.25;
       }
       .co-badge--neutral {
         --_badge-fg: var(--co-status-neutral, #4b5563);

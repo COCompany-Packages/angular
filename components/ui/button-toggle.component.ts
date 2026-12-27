@@ -206,9 +206,7 @@ interface IndicatorGeometry {
       .co-bt-item > span,
       .co-bt-single > span {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-bt-item:hover:not(:disabled):not(.co-bt-item--active) {
         color: var(--co-text-primary, #1d1d1b);

@@ -423,20 +423,16 @@ function hsvToHex(h: number, s: number, v: number): string {
       }
       .co-color-pill-label {
         display: inline-block;
-        line-height: 1;
+        line-height: 1.25;
         white-space: nowrap;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-color-pill-hex {
         display: inline-block;
-        line-height: 1;
+        line-height: 1.25;
         font-family: var(--co-font-mono, monospace);
         font-size: 0.74rem;
         color: var(--co-color-picker-muted, var(--co-text-secondary, #4a4a46));
         letter-spacing: 0.02em;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-color-chevron {
         display: inline-flex;

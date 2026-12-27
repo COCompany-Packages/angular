@@ -209,9 +209,7 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
       }
       .co-menu-trigger-label {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-menu-trigger-caret {
         transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);

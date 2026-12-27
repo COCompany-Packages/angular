@@ -194,13 +194,11 @@ export type CoSliderLayout = 'stacked' | 'inline';
         display: inline-block;
         font-size: 0.8rem;
         font-weight: 500;
-        line-height: 1;
+        line-height: 1.25;
         color: var(--co-text-secondary, #4a4a46);
         white-space: nowrap;
         cursor: pointer;
         user-select: none;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-slider--stacked .co-slider-label {
         color: var(--co-text-primary, #1d1d1b);

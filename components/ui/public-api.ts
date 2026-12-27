@@ -239,22 +239,18 @@ export class CoCard {
       }
       .co-crumb-link {
         display: inline-block;
-        line-height: 1;
+        line-height: 1.25;
         color: var(--co-text-secondary, #4a525a);
         text-decoration: none;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-crumb-link:hover {
         text-decoration: underline;
       }
       .co-crumb-current {
         display: inline-block;
-        line-height: 1;
+        line-height: 1.25;
         color: var(--co-text-primary, #1d1d1b);
         font-weight: 500;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-header-title {
         margin: 0;
@@ -618,14 +614,12 @@ export class CoThemeToggle {
         font-size: 0.95rem;
         font-weight: 600;
         letter-spacing: 0.04em;
-        line-height: 1;
+        line-height: 1.3;
         color: var(--co-text-primary, currentColor);
         white-space: nowrap;
         overflow: hidden;
         max-width: var(--co-brand-text-max-width, 280px);
         opacity: var(--co-brand-text-opacity, 1);
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
         transition:
           max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
           opacity 180ms ease;
@@ -1249,14 +1243,12 @@ function collectDefaultExpandedKeys(
         flex: 1;
         min-width: 0;
         margin-left: 0.75rem;
-        line-height: 1.15;
+        line-height: 1.35;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         opacity: 1;
         transform: translateX(0);
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
         transition:
           opacity 180ms ease,
           transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1273,13 +1265,11 @@ function collectDefaultExpandedKeys(
         text-align: center;
         font-size: 0.72rem;
         font-variant-numeric: tabular-nums;
-        line-height: 1;
-        padding: 0.25rem 0.45rem;
+        line-height: 1.25;
+        padding: 0.16rem 0.45rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: var(--co-status-neutral-bg, #f3f4f6);
         opacity: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
         transition:
           opacity 160ms ease,
           max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),

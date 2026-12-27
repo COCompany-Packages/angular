@@ -103,20 +103,16 @@ export interface CoChipFilterOption<T extends string | number = string> {
       .co-chip > span,
       .co-chip-clear > span {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-chip-count {
         display: inline-block;
         font-size: 0.72rem;
         font-variant-numeric: tabular-nums;
-        line-height: 1;
-        padding: 0.18rem 0.42rem;
+        line-height: 1.2;
+        padding: 0.14rem 0.42rem;
         border-radius: var(--co-radius-pill, 9999px);
         background: color-mix(in srgb, currentColor 12%, transparent);
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
       }
       .co-chip-clear {
         display: inline-flex;

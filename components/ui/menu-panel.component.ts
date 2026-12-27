@@ -215,9 +215,7 @@ export interface CoMenuItem {
       }
       .co-menu-item-label {
         display: inline-block;
-        line-height: 1.15;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-menu-item-desc {
         font-size: 0.74rem;

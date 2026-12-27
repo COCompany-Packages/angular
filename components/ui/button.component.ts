@@ -226,9 +226,7 @@ export type CoButtonShape = 'default' | 'rounded' | 'pill' | 'circle';
       }
       .co-btn-label {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-btn-badge,
       .co-btn-shortcut {

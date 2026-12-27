@@ -91,9 +91,7 @@ export type CoCopyVariant = 'button' | 'field';
       .co-copy-btn > span,
       .co-copy-trigger > span {
         display: inline-block;
-        line-height: 1;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
+        line-height: 1.25;
       }
       .co-copy-btn:hover,
       .co-copy-trigger:hover {
