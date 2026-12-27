@@ -810,7 +810,7 @@ function collectDefaultExpandedKeys(
                 (click)="toggleCollapse()"
               >
                 <co-icon
-                  [icon]="isPinnedCollapsed() ? 'chevron_right' : 'chevron_left'"
+                  [icon]="isPinnedCollapsed() ? expandIcon() : collapseIcon()"
                   size="1.15rem"
                 />
               </button>
@@ -958,7 +958,7 @@ function collectDefaultExpandedKeys(
                   [attr.aria-label]="menuAriaLabel()"
                   (click)="mobileDrawerOpen.set(true)"
                 >
-                  <co-icon icon="menu" />
+                  <co-icon [icon]="menuIcon()" />
                 </button>
               }
               <ng-content select="[coShellTopbarStart]" />
@@ -974,7 +974,7 @@ function collectDefaultExpandedKeys(
             [attr.aria-label]="menuAriaLabel()"
             (click)="mobileDrawerOpen.set(true)"
           >
-            <co-icon icon="menu" size="1.25rem" />
+            <co-icon [icon]="menuIcon()" size="1.25rem" />
           </button>
         }
         <main class="co-shell-content">
@@ -1492,6 +1492,12 @@ export class CoAppShell {
   readonly menuAriaLabel = input<string>('Open menu');
   readonly expandLabel = input<string>('Expand sidebar');
   readonly collapseLabel = input<string>('Collapse sidebar');
+  /** Icono mostrado en el botón del sidebar cuando está colapsado. Por defecto `'chevron_right'`. */
+  readonly expandIcon = input<MaterialIcon>('chevron_right');
+  /** Icono mostrado en el botón del sidebar cuando está expandido. Por defecto `'chevron_left'`. */
+  readonly collapseIcon = input<MaterialIcon>('chevron_left');
+  /** Icono mostrado en el botón de menú en móvil. Por defecto `'menu'`. */
+  readonly menuIcon = input<MaterialIcon>('menu');
   readonly collapsedChange = output<boolean>();
   readonly activeRouteChange = output<string>();
 

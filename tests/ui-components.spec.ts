@@ -482,6 +482,18 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     expect(shell.classList.contains('co-shell--slot-collapsed')).toBe(true);
     expect(btn.textContent).toContain('chevron_right');
 
+    // Custom collapse / expand icons override defaults reactively
+    fix.componentRef.setInput('expandIcon', 'menu');
+    fix.componentRef.setInput('collapseIcon', 'menu_open');
+    fix.detectChanges();
+    expect(btn.textContent).toContain('menu');
+    btn.click();
+    fix.detectChanges();
+    expect(btn.textContent).toContain('menu_open');
+    btn.click();
+    fix.detectChanges();
+    expect(btn.textContent).toContain('menu');
+
     // Moving cursor away clears post-click hover suppression, then hovering expands smoothly
     sidebar.dispatchEvent(new MouseEvent('mouseleave'));
     sidebar.dispatchEvent(new MouseEvent('mouseenter'));

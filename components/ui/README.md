@@ -188,6 +188,7 @@ Estructura de aplicación responsiva de altura completa (`100dvh`, donde la barr
 | `showTopbar` | `boolean` | `true` | Muestra u oculta la barra de navegación superior (en móvil sin topbar muestra un botón flotante para abrir el menú). |
 | `stickyTopbar` | `boolean` | `true` | Mantiene fija la barra superior mientras solo `<main>` hace scroll; en `false`, la barra superior se desplaza junto con el contenido. |
 | `navAriaLabel` / `menuAriaLabel` / `expandLabel` / `collapseLabel` | `string` | `'Main navigation'` / `'Open menu'` / `'Expand sidebar'` / `'Collapse sidebar'` | Etiquetas accesibles para navegación y controles del sidebar. |
+| `expandIcon` / `collapseIcon` / `menuIcon` | `MaterialIcon` | `'chevron_right'` / `'chevron_left'` / `'menu'` | Iconos configurables para expandir/colapsar la barra lateral en escritorio y abrir el menú móvil. |
 | `collapsedChange` *(output)* | `boolean` | — | Se emite al fijar o contraer la barra lateral mediante el botón de colapso. |
 | `[coShellBrand]` *(slot)* | `ng-content` | Opcional | Logo o marca en la cabecera del sidebar (`CoBrandBadge` oculta automáticamente el wordmark al colapsar para mostrar solo el isotipo). |
 | `[coShellSidebarFooter]` *(slot)* | `ng-content` | Opcional | Pie de la barra lateral (permanece visible al colapsar salvo `hideFooterWhenCollapsed="true"` o si se provee `[coShellSidebarFooterCollapsed]`). |
