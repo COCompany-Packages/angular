@@ -6,6 +6,15 @@ Todas las publicaciones automáticas en npm y cambios de `@co-company/angular` s
 
 <!-- releases -->
 
+## [v1.4.0] - 2026-12-26
+
+- **Paquete npm:** [`@co-company/angular@1.4.0`](https://www.npmjs.com/package/@co-company/angular/v/1.4.0)
+- **Publicado en (UTC):** `2026-12-26T21:04:49.322958984Z`
+- **Tipo de versión:** `minor` | **Pipeline:** GitHub Actions | **Commit:** `a4725e7`
+
+### Nuevas funcionalidades
+- feat: new components and rename componets (`a4725e7`)
+
 ## [v1.3.1] - 2026-12-24
 
 - **Paquete npm:** [`@co-company/angular@1.3.1`](https://www.npmjs.com/package/@co-company/angular/v/1.3.1)
