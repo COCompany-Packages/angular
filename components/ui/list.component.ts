@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { type BadgeVariant, type MaterialIcon } from '@co-company/angular';
 import { CoBadge } from './badge.component';
@@ -73,6 +74,7 @@ function toRoman(num: number): string {
 @Component({
   selector: 'co-list',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CoIcon, CoBadge],
   template: `

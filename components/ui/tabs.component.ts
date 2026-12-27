@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -46,6 +47,7 @@ interface IndicatorRect {
 @Component({
   selector: 'co-tabs',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

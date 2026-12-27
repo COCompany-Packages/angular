@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -39,6 +40,7 @@ const CMD_EXIT_MS = 190;
 @Component({
   selector: 'co-command-palette',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoBadge, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -4,28 +4,22 @@ import {
   computed,
   effect,
   ElementRef,
-  forwardRef,
   input,
-  model,
-  type OnInit,
   output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import {
-  NG_VALUE_ACCESSOR,
-  type ControlValueAccessor,
-  type FormControl,
-} from '@angular/forms';
-import {
   MatAutocompleteModule,
   type MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
+import { type ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import type { ErrorMessages, MaterialIcon } from '@co-company/angular';
+import { MatInput, MatInputModule } from '@angular/material/input';
+import type { MaterialIcon } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
+import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 
 export interface CoAutocompleteOption<T = string> {
   readonly value: T;
@@ -44,18 +38,14 @@ export interface CoAutocompleteOption<T = string> {
 @Component({
   selector: 'co-autocomplete',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatFormFieldModule, MatInputModule, MatAutocompleteModule, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => CoAutocomplete),
-      multi: true,
-    },
-  ],
   template: `
     <mat-form-field appearance="outline" class="co-form-field">
-      <mat-label>{{ name() }}</mat-label>
+      @if (displayLabel()) {
+        <mat-label>{{ displayLabel() }}</mat-label>
+      }
 
       @if (prefixIcon()) {
         <span matIconPrefix class="co-ac-prefix" aria-hidden="true">
@@ -69,9 +59,11 @@ export interface CoAutocompleteOption<T = string> {
         matInput
         [value]="queryText()"
         [placeholder]="placeHolder()"
-        [required]="required()"
+        [readonly]="isReadonly()"
+        [required]="isRequired()"
         [disabled]="isDisabled()"
         [matAutocomplete]="auto"
+        [errorStateMatcher]="errorStateMatcher"
         (input)="onQueryInput($event)"
         (focus)="onFocus()"
         (blur)="onBlur()"
@@ -96,8 +88,10 @@ export interface CoAutocompleteOption<T = string> {
 
       <mat-autocomplete
         #auto="matAutocomplete"
+        [class]="overlayPanelClass"
         [autoActiveFirstOption]="true"
         [displayWith]="displayOption"
+        (opened)="syncOverlayColor(true)"
         (optionSelected)="onOptionSelected($event)"
       >
         @if (filteredOptions().length === 0) {
@@ -210,24 +204,19 @@ export interface CoAutocompleteOption<T = string> {
     `,
   ],
 })
-export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit {
+export class CoAutocomplete<T = string> extends CoFormControlBase<T | null> {
   private readonly inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
+  private readonly matInputRef = viewChild(MatInput);
 
-  readonly name = input.required<string>();
   readonly options = input<readonly CoAutocompleteOption<T>[]>([]);
-  readonly value = model<T | null>(null);
-  readonly control = input<FormControl<T | null> | null>(null);
   readonly placeHolder = input<string>('');
   readonly prefixIcon = input<MaterialIcon | null>('search');
-  readonly required = input<boolean>(false);
-  readonly disabled = input<boolean>(false);
   readonly clearable = input<boolean>(true);
   readonly allowFreeText = input<boolean>(false);
   readonly loading = input<boolean>(false);
   readonly hint = input<string>('');
   readonly noResultsLabel = input<string>('No matching options');
   readonly clearAriaLabel = input<string>('Clear selection');
-  readonly errorMessages = input<ErrorMessages>({});
   readonly filterFn = input<((option: CoAutocompleteOption<T>, query: string) => boolean) | null>(
     null,
   );
@@ -236,20 +225,14 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
   readonly optionSelect = output<CoAutocompleteOption<T> | null>();
 
   protected readonly queryText = signal<string>('');
-  private readonly cvaDisabled = signal<boolean>(false);
-  private readonly controlStatusTick = signal<number>(0);
-
-  private onChangeFn: (val: T | null) => void = () => undefined;
-  private onTouchedFn: () => void = () => undefined;
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
 
   protected readonly displayOption = (val: CoAutocompleteOption<T> | string | null): string => {
     if (typeof val === 'string') return val;
     return val?.label ?? '';
   };
-
-  protected readonly isDisabled = computed(
-    () => this.disabled() || this.cvaDisabled() || Boolean(this.control()?.disabled),
-  );
 
   protected readonly filteredOptions = computed(() => {
     const q = this.queryText().trim().toLowerCase();
@@ -267,88 +250,36 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
     );
   });
 
-  protected readonly errorMessage = computed(() => {
-    this.controlStatusTick();
-    const ctrl = this.control();
-    const errors = ctrl?.errors;
-    if (!errors) return '';
-    const custom = this.errorMessages();
-    const firstKey = Object.keys(errors)[0];
-    if (!firstKey) return '';
-    if (custom[firstKey]) return custom[firstKey];
-    if (firstKey === 'required') return 'This field is required';
-    return 'Invalid selection';
-  });
-
-  protected readonly showError = computed(() => {
-    this.controlStatusTick();
-    const ctrl = this.control();
-    return Boolean(ctrl && ctrl.touched && this.errorMessage());
-  });
-
   constructor() {
-    // Sync value model + options -> displayed query text
+    super();
     effect(() => {
-      const val = this.value();
+      this.showError();
+      this.matInputRef()?.updateErrorState();
+    });
+    effect(() => {
+      const val = this.currentValue();
       const opts = this.options();
       untracked(() => {
-        if (val === null || val === undefined || val === '') {
-          return;
-        }
-        const matched = opts.find((o) => o.value === val);
-        this.setDisplayText(matched ? matched.label : String(val));
-      });
-    });
-
-    // Optional FormControl synchronization
-    effect((onCleanup) => {
-      const ctrl = this.control();
-      if (!ctrl) return;
-      untracked(() => this.syncFromValue(ctrl.value));
-      const subVal = ctrl.valueChanges.subscribe((next) => {
-        this.controlStatusTick.update((n) => n + 1);
-        this.syncFromValue(next);
-      });
-      const subStatus = ctrl.statusChanges.subscribe(() => {
-        this.controlStatusTick.update((n) => n + 1);
-      });
-      onCleanup(() => {
-        subVal.unsubscribe();
-        subStatus.unsubscribe();
+        this.syncDisplayFromValue(val, opts);
       });
     });
   }
 
-  ngOnInit(): void {
-    const ctrl = this.control();
-    if (ctrl && ctrl.value !== null && ctrl.value !== undefined) {
-      this.syncFromValue(ctrl.value);
-    } else if (this.value() !== null && this.value() !== undefined) {
-      this.syncFromValue(this.value());
-    }
+  protected override getEmptyValue(): T | null {
+    return null;
   }
 
-  writeValue(val: T | null | undefined): void {
-    this.syncFromValue(val ?? null);
-  }
-
-  registerOnChange(fn: (val: T | null) => void): void {
-    this.onChangeFn = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouchedFn = fn;
-  }
-
-  setDisabledState(isDisabled: boolean): void {
-    this.cvaDisabled.set(isDisabled);
+  protected override onExternalValueSync(val: T | null): void {
+    this.syncDisplayFromValue(val, this.options());
   }
 
   clear(): void {
+    if (this.isDisabled() || this.isReadonly()) return;
     this.setDisplayText('');
     this.searchChange.emit('');
     this.optionSelect.emit(null);
-    this.commitValue(null);
+    this.commitUserValue(null);
+    this.markTouched();
   }
 
   protected onFocus(): void {
@@ -361,9 +292,9 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
     this.searchChange.emit(raw);
 
     if (!raw.trim()) {
-      this.commitValue(null);
+      this.commitUserValue(null);
     } else if (this.allowFreeText()) {
-      this.commitValue(raw as unknown as T);
+      this.commitUserValue(raw as unknown as T);
     }
   }
 
@@ -372,18 +303,15 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
     if (!opt) return;
     this.setDisplayText(opt.label);
     this.optionSelect.emit(opt);
-    this.commitValue(opt.value);
+    this.commitUserValue(opt.value);
+    this.markTouched();
   }
 
   protected onBlur(): void {
-    this.onTouchedFn();
-    const ctrl = this.control();
-    if (ctrl) {
-      ctrl.markAsTouched();
-      this.controlStatusTick.update((n) => n + 1);
-    }
+    this.markTouched();
+    this.matInputRef()?.updateErrorState();
     if (!this.allowFreeText()) {
-      const currentVal = this.value();
+      const currentVal = this.currentValue();
       const matched = this.options().find((o) => o.value === currentVal);
       if (matched) {
         this.setDisplayText(matched.label);
@@ -394,10 +322,10 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
         if (exactByLabel && !exactByLabel.disabled) {
           this.setDisplayText(exactByLabel.label);
           this.optionSelect.emit(exactByLabel);
-          this.commitValue(exactByLabel.value);
+          this.commitUserValue(exactByLabel.value);
         } else {
           this.setDisplayText('');
-          if (currentVal !== null) this.commitValue(null);
+          if (currentVal !== null) this.commitUserValue(null);
         }
       }
     }
@@ -411,26 +339,12 @@ export class CoAutocomplete<T = string> implements ControlValueAccessor, OnInit 
     }
   }
 
-  private syncFromValue(val: T | null): void {
-    this.value.set(val);
+  private syncDisplayFromValue(val: T | null, opts: readonly CoAutocompleteOption<T>[]): void {
     if (val === null || val === undefined || val === '') {
       this.setDisplayText('');
       return;
     }
-    const matched = this.options().find((o) => o.value === val);
+    const matched = opts.find((o) => o.value === val);
     this.setDisplayText(matched ? matched.label : String(val));
-  }
-
-  private commitValue(next: T | null): void {
-    this.value.set(next);
-    this.onChangeFn(next);
-    this.onTouchedFn();
-    const ctrl = this.control();
-    if (ctrl && ctrl.value !== next) {
-      ctrl.setValue(next);
-      ctrl.markAsDirty();
-      ctrl.markAsTouched();
-      this.controlStatusTick.update((n) => n + 1);
-    }
   }
 }

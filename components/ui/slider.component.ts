@@ -2,19 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
-  effect,
-  forwardRef,
-  inject,
   input,
-  model,
   signal,
 } from '@angular/core';
-import {
-  NG_VALUE_ACCESSOR,
-  type ControlValueAccessor,
-  type FormControl,
-} from '@angular/forms';
+import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 import { CoBadge } from './badge.component';
 
 export type CoSliderSize = 'sm' | 'md' | 'lg';
@@ -28,15 +19,9 @@ export type CoSliderLayout = 'stacked' | 'inline';
 @Component({
   selector: 'co-slider',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => CoSlider),
-      multi: true,
-    },
-  ],
   host: {
     '[class.co-slider-host--inline]': 'layout() === "inline"',
     '[class.co-slider-host--stacked]': 'layout() === "stacked"',
@@ -54,10 +39,10 @@ export type CoSliderLayout = 'stacked' | 'inline';
       [style.--co-slider-custom-accent]="customColor()"
     >
       @if (layout() === 'stacked') {
-        @if (label() || showValue()) {
+        @if (displayLabel() || showValue()) {
           <div class="co-slider-header">
-            @if (label()) {
-              <label class="co-slider-label" [attr.for]="inputId">{{ label() }}</label>
+            @if (displayLabel()) {
+              <label class="co-slider-label" [attr.for]="inputId">{{ displayLabel() }}</label>
             }
             @if (showValue()) {
               <co-badge
@@ -72,8 +57,8 @@ export type CoSliderLayout = 'stacked' | 'inline';
             }
           </div>
         }
-      } @else if (label()) {
-        <label class="co-slider-label" [attr.for]="inputId">{{ label() }}</label>
+      } @else if (displayLabel()) {
+        <label class="co-slider-label" [attr.for]="inputId">{{ displayLabel() }}</label>
       }
 
       <div class="co-slider-control" [style.width]="layout() === 'inline' ? trackWidth() : null">
@@ -115,8 +100,11 @@ export type CoSliderLayout = 'stacked' | 'inline';
         />
       }
 
-      @if (layout() === 'stacked' && hint()) {
+      @if (layout() === 'stacked' && hint() && !showError()) {
         <small class="co-slider-hint">{{ hint() }}</small>
+      }
+      @if (layout() === 'stacked' && showError()) {
+        <small class="co-slider-error" role="alert">{{ errorMessage() }}</small>
       }
     </div>
   `,
@@ -291,6 +279,10 @@ export type CoSliderLayout = 'stacked' | 'inline';
         font-size: 0.74rem;
         color: var(--co-text-helper, #61615c);
       }
+      .co-slider-error {
+        font-size: 0.74rem;
+        color: var(--co-status-error, #c91d26);
+      }
       @media (prefers-reduced-motion: reduce) {
         .co-slider--inline,
         .co-slider-fill,
@@ -301,15 +293,12 @@ export type CoSliderLayout = 'stacked' | 'inline';
     `,
   ],
 })
-export class CoSlider implements ControlValueAccessor {
+export class CoSlider extends CoFormControlBase<number> {
   private static nextId = 0;
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly inputId = `co-slider-${++CoSlider.nextId}`;
 
-  readonly label = input<string>('');
-  readonly value = model<number>(0);
-  readonly min = input<number>(0);
-  readonly max = input<number>(100);
+  readonly min = input<number, number | undefined>(0, { transform: (v) => v ?? 0 });
+  readonly max = input<number, number | undefined>(100, { transform: (v) => v ?? 100 });
   readonly step = input<number>(1);
   /** Optional unit suffix rendered inside the value badge (e.g. `'px'`, `'%'`). */
   readonly unit = input<string>('');
@@ -318,27 +307,17 @@ export class CoSlider implements ControlValueAccessor {
   readonly layout = input<CoSliderLayout>('stacked');
   /** Width of the slider track when `layout === 'inline'`. */
   readonly trackWidth = input<string>('96px');
-  readonly color = input<string | null>(null);
-  readonly disabled = input<boolean>(false);
   readonly hint = input<string>('');
   readonly ariaLabel = input<string>('');
-  /** Optional Angular Reactive FormControl to bind directly without `formControlName`. */
-  readonly control = input<FormControl<number | null> | null>(null);
 
   protected readonly dragging = signal<boolean>(false);
-  private readonly cvaDisabled = signal<boolean>(false);
-  private onChangeFn: (val: number) => void = () => undefined;
-  private onTouchedFn: () => void = () => undefined;
 
-  protected readonly isDisabled = computed(
-    () => this.disabled() || this.cvaDisabled() || Boolean(this.control()?.disabled),
-  );
-  protected readonly customColor = computed(() => this.color()?.trim() || null);
+  protected readonly customColor = computed(() => this.colorDir?.resolvedColor() ?? null);
 
   protected readonly clampedValue = computed(() => {
     const lo = this.min();
     const hi = this.max();
-    const raw = Number(this.value());
+    const raw = Number(this.currentValue());
     if (Number.isNaN(raw)) return lo;
     return Math.min(hi, Math.max(lo, raw));
   });
@@ -352,56 +331,23 @@ export class CoSlider implements ControlValueAccessor {
 
   protected readonly displayValue = computed(() => `${this.clampedValue()}${this.unit()}`);
 
-  constructor() {
-    effect(() => {
-      const ctrl = this.control();
-      if (!ctrl) return;
-      const initial = ctrl.value;
-      if (typeof initial === 'number' && !Number.isNaN(initial)) {
-        this.value.set(initial);
-      }
-      const sub = ctrl.valueChanges.subscribe((next) => {
-        if (typeof next === 'number' && !Number.isNaN(next) && next !== this.value()) {
-          this.value.set(next);
-        }
-      });
-      this.destroyRef.onDestroy(() => sub.unsubscribe());
-    });
+  protected override getEmptyValue(): number {
+    return 0;
   }
 
-  writeValue(val: number | null | undefined): void {
-    if (typeof val === 'number' && !Number.isNaN(val)) {
-      this.value.set(val);
-    }
-  }
-
-  registerOnChange(fn: (val: number) => void): void {
-    this.onChangeFn = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouchedFn = fn;
-  }
-
-  setDisabledState(isDisabled: boolean): void {
-    this.cvaDisabled.set(isDisabled);
+  protected override normalizeIncomingValue(raw: unknown): number {
+    const num = Number(raw);
+    return typeof raw === 'number' && !Number.isNaN(num) ? num : 0;
   }
 
   protected onRangeInput(event: Event): void {
     const next = Number((event.target as HTMLInputElement).value);
     if (Number.isNaN(next)) return;
-    this.value.set(next);
-    this.onChangeFn(next);
-    const ctrl = this.control();
-    if (ctrl && ctrl.value !== next) {
-      ctrl.setValue(next);
-      ctrl.markAsDirty();
-    }
+    this.commitUserValue(next);
   }
 
   protected onBlur(): void {
     this.dragging.set(false);
-    this.onTouchedFn();
-    this.control()?.markAsTouched();
+    this.markTouched();
   }
 }

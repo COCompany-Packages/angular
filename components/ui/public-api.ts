@@ -31,7 +31,7 @@ import {
   type StatePanelMode,
   type UploadableFileType,
 } from '@co-company/angular';
-import { CoCardFooter, CoCardHeader } from '@co-company/angular/directives';
+import { CoCardFooter, CoCardHeader, CoColorDirective } from '@co-company/angular/directives';
 import { CoThemeService } from '@co-company/angular/services';
 import { formatBytes } from '@co-company/utils';
 import { CoButton } from './button.component';
@@ -73,6 +73,7 @@ export {
   type CoProgressSize,
   type CoProgressVariant,
 } from './progress-bar.component';
+export { CoMenuPanel } from './menu-panel.component';
 export {
   CoMenu,
   type CoMenuAlign,
@@ -104,11 +105,13 @@ export {
 @Component({
   selector: 'co-card',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatCardModule],
   template: `
     <mat-card
       class="co-card"
       [class.co-card--elevated]="elevated()"
+      [class.co-card--flush]="flush()"
       [appearance]="elevated() ? 'raised' : 'outlined'"
     >
       @if (headerSlot()) {
@@ -116,7 +119,7 @@ export {
           <ng-content select="[coCardHeader]" />
         </mat-card-header>
       }
-      <mat-card-content class="co-card-content">
+      <mat-card-content class="co-card-content" [class.co-card-content--flush]="flush()">
         <ng-content />
       </mat-card-content>
       @if (footerSlot()) {
@@ -136,9 +139,10 @@ export {
         height: 100%;
         display: flex;
         flex-direction: column;
-        background-color: var(--co-surface-layer-1, #ffffff);
-        border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-radius: var(--co-radius-md, 8px);
+        background-color: var(--co-card-bg, var(--co-surface-layer-1, #ffffff));
+        border: 1px solid var(--co-card-border, var(--co-border-subtle, #e2e6ea));
+        border-radius: var(--co-card-radius, var(--co-radius-md, 8px));
+        color: var(--co-card-text, var(--co-text-primary, #1d1d1b));
         overflow: hidden;
       }
       .co-card--elevated {
@@ -152,6 +156,13 @@ export {
         flex: 1;
         padding: var(--co-space-5, 1.5rem);
       }
+      .co-card-content--flush,
+      .co-card-content--flush:first-child,
+      .co-card-content--flush:last-child {
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+      }
       .co-card-footer {
         padding: var(--co-space-3, 0.75rem) var(--co-space-5, 1.5rem);
         border-top: 1px solid var(--co-border-subtle, #e2e6ea);
@@ -162,6 +173,8 @@ export {
 })
 export class CoCard {
   readonly elevated = input<boolean>(false);
+  /** Removes internal content padding so composite cards (e.g. `CoMediaCard`) can render edge-to-edge media. */
+  readonly flush = input<boolean>(false);
 
   protected readonly headerSlot = contentChild(CoCardHeader);
   protected readonly footerSlot = contentChild(CoCardFooter);
@@ -170,6 +183,7 @@ export class CoCard {
 @Component({
   selector: 'co-page-header',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [RouterLink, CoIcon],
   template: `
     <header class="co-page-header">
@@ -282,6 +296,7 @@ export class CoPageHeader {
 @Component({
   selector: 'co-state-panel',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatProgressSpinnerModule, CoButton, CoIcon],
   host: { '[attr.title]': 'null' },
   template: `
@@ -369,6 +384,7 @@ export class CoStatePanel {
 @Component({
   selector: 'co-loading-screen',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatProgressSpinnerModule],
   template: `
     <div class="co-loading-overlay" role="status" aria-live="polite">
@@ -407,6 +423,7 @@ export class CoLoadingScreen {
 @Component({
   selector: 'co-theme-toggle',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatButtonModule, MatTooltipModule, CoIcon],
   template: `
     <button
@@ -444,6 +461,7 @@ export class CoThemeToggle {
 @Component({
   selector: 'co-brand-badge',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   template: `
     <div class="co-brand-badge" [class.compact]="compact()">
       @if (prefix()) {
@@ -755,6 +773,7 @@ function collectDefaultExpandedKeys(
 @Component({
   selector: 'co-app-shell',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatButtonModule, NgTemplateOutlet, RouterLink, CoIcon],
   template: `
     <div
@@ -1819,6 +1838,7 @@ export class CoAppShell {
 @Component({
   selector: 'co-upload-file',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
     <div class="co-upload">

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type BadgeVariant, type MaterialIcon } from '@co-company/angular';
+import { CoColorDirective } from '@co-company/angular/directives';
 import { CoIcon } from './icon.component';
 
 export type CoBadgeShape = 'pill' | 'rounded' | 'square';
@@ -15,6 +16,7 @@ export type CoBadgeSize = 'sm' | 'md';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CoIcon],
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   template: `
     <span
       class="co-badge"
@@ -178,10 +180,10 @@ export type CoBadgeSize = 'sm' | 'md';
   ],
 })
 export class CoBadge {
+  protected readonly colorDir = inject(CoColorDirective);
+
   readonly text = input.required<string>();
   readonly variant = input<BadgeVariant>('neutral');
-  /** Optional custom CSS color (e.g. `#7C3AED` or `var(--co-accent)`) overriding the variant palette. */
-  readonly color = input<string | null>(null);
   readonly shape = input<CoBadgeShape>('pill');
   readonly size = input<CoBadgeSize>('md');
   readonly bordered = input<boolean>(false);
@@ -193,7 +195,9 @@ export class CoBadge {
 
   protected readonly showDot = computed(() => this.pulse() || this.variant() === 'live');
   protected readonly iconSize = computed(() => (this.size() === 'sm' ? '0.8rem' : '0.92rem'));
-  protected readonly customColor = computed(() => this.color()?.trim() || null);
+  protected readonly customColor = computed(() =>
+    this.variant() === 'error' ? null : this.colorDir.resolvedColor(),
+  );
   protected readonly customBg = computed(() => {
     const c = this.customColor();
     return c ? `color-mix(in srgb, ${c} 16%, transparent)` : null;

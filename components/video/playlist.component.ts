@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { isPlatformBrowser } from '@angular/common';
 import {
   Component,
@@ -71,6 +72,7 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
 @Component({
   selector: 'co-video-playlist',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatButtonModule, CoBadge, CoIcon, CoVideoPlayerComponent],
   host: { '[attr.title]': 'null' },
   template: `

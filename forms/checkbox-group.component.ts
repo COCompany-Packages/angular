@@ -2,21 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
-  forwardRef,
   input,
-  model,
   output,
-  signal,
 } from '@angular/core';
-import {
-  type ControlValueAccessor,
-  type FormControl,
-  NG_VALUE_ACCESSOR,
-} from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { type ErrorMessages, type MaterialIcon } from '@co-company/angular';
+import { type MaterialIcon } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
+import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 
 export interface CoCheckboxOption<T = string> {
   readonly value: T;
@@ -37,22 +29,16 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
   selector: 'co-checkbox-group',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatFormFieldModule, CoIcon],
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => CoCheckboxGroup),
-      multi: true,
-    },
-  ],
   template: `
     <fieldset class="co-cbg-fieldset" [disabled]="isDisabled()">
-      @if (name() || showSelectAll()) {
+      @if (displayLabel() || showSelectAll()) {
         <div class="co-cbg-header">
-          @if (name()) {
+          @if (displayLabel()) {
             <legend class="co-cbg-legend">
-              {{ name() }}
-              @if (required()) {
+              {{ displayLabel() }}
+              @if (isRequired()) {
                 <span aria-hidden="true">*</span>
               }
             </legend>
@@ -97,7 +83,7 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
         [class.co-cbg-list--row]="orientation() === 'horizontal'"
         [class.co-cbg-list--cards]="variant() === 'cards'"
         role="group"
-        [attr.aria-label]="name() || 'Checkbox group'"
+        [attr.aria-label]="displayLabel() || 'Checkbox group'"
       >
         @for (opt of options(); track opt.value) {
           <button
@@ -157,11 +143,11 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
         }
       </div>
 
-      @if (hint()) {
+      @if (hint() && !showError()) {
         <span class="co-cbg-hint">{{ hint() }}</span>
       }
-      @if (controlError()) {
-        <mat-error class="co-cbg-error">{{ controlError() }}</mat-error>
+      @if (showError()) {
+        <mat-error class="co-cbg-error">{{ errorMessage() }}</mat-error>
       }
     </fieldset>
   `,
@@ -395,38 +381,20 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
     `,
   ],
 })
-export class CoCheckboxGroup<T = string> implements ControlValueAccessor {
-  readonly name = input<string>('');
+export class CoCheckboxGroup<T = string> extends CoFormControlBase<readonly T[]> {
   readonly options = input.required<readonly CoCheckboxOption<T>[]>();
-  readonly control = input<FormControl<readonly T[] | null> | null>(null);
-  readonly value = model<readonly T[]>([]);
   readonly variant = input<CoCheckboxGroupVariant>('standard');
   readonly orientation = input<'vertical' | 'horizontal'>('vertical');
   readonly showSelectAll = input<boolean>(false);
   readonly selectAllLabel = input<string>('Select all');
-  readonly required = input<boolean>(false);
-  readonly disabled = input<boolean>(false);
   readonly maxSelected = input<number | null>(null);
   readonly hint = input<string>('');
-  readonly errorMessages = input<ErrorMessages>({});
 
   readonly selectionChange = output<readonly T[]>();
 
-  private readonly formDisabled = signal(false);
-  private readonly controlTick = signal(0);
-
-  private onChange: (val: readonly T[]) => void = () => undefined;
-  private onTouched: () => void = () => undefined;
-
-  protected readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
-
   protected readonly selectedValues = computed<readonly T[]>(() => {
-    this.controlTick();
-    const ctrl = this.control();
-    if (ctrl) {
-      return ctrl.value ?? [];
-    }
-    return this.value();
+    const val = this.currentValue();
+    return Array.isArray(val) ? val : [];
   });
 
   protected readonly selectableOptions = computed(() =>
@@ -454,42 +422,12 @@ export class CoCheckboxGroup<T = string> implements ControlValueAccessor {
     return 'false';
   });
 
-  protected readonly controlError = computed<string | null>(() => {
-    this.controlTick();
-    const ctrl = this.control();
-    if (!ctrl || !ctrl.touched || !ctrl.errors) return null;
-    const custom = this.errorMessages();
-    const [firstKey] = Object.keys(ctrl.errors);
-    if (!firstKey) return null;
-    const handler = custom[firstKey];
-    if (typeof handler === 'function') return handler(ctrl.errors);
-    if (typeof handler === 'string') return handler;
-    return firstKey === 'required' ? 'This field is required' : 'Invalid selection';
-  });
-
-  constructor() {
-    effect((onCleanup) => {
-      const ctrl = this.control();
-      if (!ctrl) return;
-      const sub = ctrl.events.subscribe(() => this.controlTick.update((n) => n + 1));
-      onCleanup(() => sub.unsubscribe());
-    });
+  protected override getEmptyValue(): readonly T[] {
+    return [];
   }
 
-  writeValue(val: readonly T[] | null | undefined): void {
-    this.value.set(Array.isArray(val) ? [...val] : []);
-  }
-
-  registerOnChange(fn: (val: readonly T[]) => void): void {
-    this.onChange = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouched = fn;
-  }
-
-  setDisabledState(disabled: boolean): void {
-    this.formDisabled.set(disabled);
+  protected override normalizeIncomingValue(raw: unknown): readonly T[] {
+    return Array.isArray(raw) ? [...(raw as T[])] : [];
   }
 
   protected isChecked(val: T): boolean {
@@ -506,7 +444,7 @@ export class CoCheckboxGroup<T = string> implements ControlValueAccessor {
   }
 
   protected toggleOption(opt: CoCheckboxOption<T>): void {
-    if (this.isOptionDisabled(opt)) return;
+    if (this.isOptionDisabled(opt) || this.isReadonly()) return;
     const current = this.selectedValues();
     const exists = current.includes(opt.value);
     const next = exists ? current.filter((v) => v !== opt.value) : [...current, opt.value];
@@ -514,7 +452,7 @@ export class CoCheckboxGroup<T = string> implements ControlValueAccessor {
   }
 
   protected toggleSelectAll(): void {
-    if (this.isDisabled()) return;
+    if (this.isDisabled() || this.isReadonly()) return;
     const selectable = this.selectableOptions();
     if (this.allSelected()) {
       const selectableSet = new Set(selectable.map((o) => o.value));
@@ -535,16 +473,8 @@ export class CoCheckboxGroup<T = string> implements ControlValueAccessor {
   }
 
   private commitSelection(next: readonly T[]): void {
-    this.value.set(next);
-    const ctrl = this.control();
-    if (ctrl) {
-      ctrl.setValue(next);
-      ctrl.markAsDirty();
-      ctrl.markAsTouched();
-      this.controlTick.update((n) => n + 1);
-    }
-    this.onTouched();
-    this.onChange(next);
+    this.commitUserValue(next);
+    this.markTouched();
     this.selectionChange.emit(next);
   }
 }

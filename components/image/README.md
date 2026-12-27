@@ -1,116 +1,92 @@
 # `@co-company/angular/components/image`
 
-Componente de imagen accesible y libre de saltos de diseño (**zero-CLS**) con manejo progresivo de fallos en cascada: imagen principal → imagen secundaria de respaldo (`fallbackSrc`) → texto centrado configurable (`fallbackText`), manteniendo estrictamente la relación de aspecto y animando un esqueleto shimmer durante la carga.
+Componente de imagen accesible, dinámico y libre de saltos de diseño (**zero-CLS**) con:
+
+- **Integración automática con `NgOptimizedImage` (`ngSrc` + `fill`)** cuando la URL es compatible (HTTP/HTTPS/relativa), con fallback transparente a `<img [src]>` para URLs `data:` y `blob:`.
+- **Cascada progresiva de respaldo**: imagen principal (`src`) → imagen secundaria (`fallbackSrc`) → texto centrado con `toTitleCase` y degradado monocromático adaptable a tema claro/oscuro (`fallbackText`).
+- **Controles de disuasión opt-in y dinámicos**: bloqueo individual de menú contextual, arrastre, selección y pulsación larga en móvil, además del preset `protected`.
+- **Botón de descarga opcional (`downloadable`)** con precedencia explícita de `protected`.
 
 ```ts
 import {
   CoImage,
-  type ImageStage,
+  type CoImageDownloadEvent,
+  type CoImageProtectionOptions,
   type ImageObjectFit,
+  type ImageStage,
 } from '@co-company/angular/components/image';
 ```
 
 ---
 
-## `CoImage`
+## Aviso de seguridad sobre protección de imágenes
 
-- **Selector:** `co-image`
-- **Importación:** `@co-company/angular/components/image`
-- **Standalone:** Sí (`ChangeDetectionStrategy.OnPush`)
-- **Logging:** Inyecta opcionalmente `CO_LOGGER` (`@co-company/angular/services`) para registrar advertencias cuando falla una carga o se agota `timeoutMs`.
+> **Importante:** Las opciones `protected`, `blockContextMenu`, `blockDrag`, `blockSelection` y `blockLongPress` son **únicamente medidas disuasorias en la interfaz del navegador**. **No impiden** que un usuario descargue u obtenga la imagen mediante las herramientas de desarrollo (DevTools), la pestaña de red, la caché del navegador o capturas de pantalla.
 
-Detecta fallos por evento `error`, tiempo máximo excedido (`timeoutMs`) o rechazo de `img.decode()`. Si falla `src`, intenta automáticamente cargar `fallbackSrc`; si este tampoco carga o no se proporcionó, renderiza un bloque accesible con `role="img"` mostrando `fallbackText` (o `alt` / `'Image unavailable'`).
+---
+
+## Regla de precedencia: `protected` + `downloadable`
+
+- Por defecto (`protected = false`), la imagen se puede copiar y descargar libremente; la protección es **opt-in**.
+- Si se combinan `[protected]="true"` y `[downloadable]="true"`, **`protected` prevalece**: el botón de descarga se oculta/deshabilita y se emite una advertencia vía `CO_LOGGER` para evitar contradicciones.
+- Si deseas disuasión parcial junto con un botón de descarga controlado, activa únicamente las banderas granulares necesarias (por ejemplo `[blockContextMenu]="true" [blockDrag]="true" [downloadable]="true"`).
+
+---
+
+## `CoImage` (`co-image`)
 
 ### Inputs (`input()`)
 
 | Nombre | Tipo | Por defecto | Qué hace |
 | --- | --- | --- | --- |
-| `src` | `string \| null \| undefined` | `null` | URL principal de la imagen a mostrar. |
-| `fallbackSrc` | `string \| null \| undefined` | `null` | URL secundaria a intentar si falla la imagen principal. |
-| `fallbackText` | `string` | `''` | Texto centrado mostrado cuando ninguna imagen puede cargarse. Si está vacío, usa `alt` y finalmente `'Image unavailable'`. |
-| `alt` | `string` | `''` | Texto alternativo accesible de la imagen (`alt` en `<img>` y `aria-label` en el estado de texto). |
-| `aspectRatio` | `string` | `'16 / 9'` | Relación de aspecto CSS reservada desde el primer render para evitar CLS (por ejemplo `'1 / 1'`, `'4 / 3'`, `'21 / 9'`). |
-| `width` | `string \| null` | `null` | Ancho CSS explícito del contenedor; si es `null`, ocupa `'100%'`. |
-| `borderRadius` | `string` | `'var(--co-radius-md, 8px)'` | Radio de borde aplicado al marco de la imagen. |
-| `objectFit` | `ImageObjectFit` (`'cover' \| 'contain' \| 'fill' \| 'scale-down' \| 'none'`) | `'cover'` | Modo de ajuste `object-fit` de la imagen dentro del marco. |
-| `loading` | `'lazy' \| 'eager'` | `'lazy'` | Estrategia de carga nativa del navegador (`loading` en `<img>`). |
-| `decoding` | `'async' \| 'sync' \| 'auto'` | `'async'` | Estrategia de decodificación del navegador (`decoding` en `<img>`). |
-| `timeoutMs` | `number \| null` | `null` | Tiempo máximo opcional en milisegundos; si la imagen sigue cargando al vencerse, dispara el respaldo con razón `'timeout'`. |
+| `src` | `string \| null \| undefined` | `null` | URL principal de la imagen. |
+| `alt` | `string` (**obligatorio**) | — | Texto alternativo accesible (`input.required<string>()`). |
+| `fallbackSrc` | `string \| null \| undefined` | `null` | URL secundaria si falla la imagen principal. |
+| `fallbackText` | `string` | `''` | Texto centrado si fallan ambas imágenes (formateado con `toTitleCase`). |
+| `aspectRatio` | `string` | `'16 / 9'` | Relación de aspecto reservada para evitar CLS. |
+| `objectFit` | `ImageObjectFit` | `'cover'` | Ajuste CSS `object-fit`. |
+| `width` | `string \| null` | `null` | Ancho CSS explícito (`100%` si es `null`). |
+| `borderRadius` | `string` | `'var(--co-radius-md, 8px)'` | Radio de borde del marco. |
+| `optimized` | `boolean` | `true` | Usa `NgOptimizedImage` automáticamente en URLs compatibles. |
+| `priority` | `boolean` | `false` | Marca la imagen como LCP (`fetchpriority="high"`, carga eager). |
+| `sizes` | `string \| undefined` | `undefined` | Atributo responsive `sizes` para `NgOptimizedImage`. |
+| `ngSrcset` | `string \| undefined` | `undefined` | Descriptor `ngSrcset` (requiere `IMAGE_LOADER`). |
+| `disableOptimizedSrcset` | `boolean` | `false` | Desactiva generación automática de `srcset`. |
+| `placeholder` | `string \| boolean \| undefined` | `undefined` | Placeholder de `NgOptimizedImage`. |
+| `loading` | `'lazy' \| 'eager' \| 'auto'` | `'lazy'` | Estrategia de carga (omitida en `NgOptimizedImage` cuando `priority` es `true`). |
+| `decoding` | `'async' \| 'sync' \| 'auto'` | `'async'` | Estrategia de decodificación. |
+| `timeoutMs` | `number \| null` | `null` | Tiempo máximo en ms antes de activar fallback. |
+| `protected` | `boolean` | `false` | Preset opt-in que activa los 4 bloqueos y oculta `downloadable`. |
+| `blockContextMenu` | `boolean` | `false` | Bloquea clic derecho (`contextmenu`). |
+| `blockDrag` | `boolean` | `false` | Bloquea arrastre (`draggable="false"` y `dragstart`). |
+| `blockSelection` | `boolean` | `false` | Desactiva selección (`user-select: none` y `selectstart`). |
+| `blockLongPress` | `boolean` | `false` | Desactiva callout de pulsación larga en móvil (`-webkit-touch-callout: none` + escudo transparente). |
+| `downloadable` | `boolean` | `false` | Muestra un botón flotante de descarga (suprimido si `protected` es `true`). |
+| `downloadFilename` | `string` | `''` | Nombre sugerido del archivo descargado. |
+| `downloadAriaLabel` | `string` | `'Download image'` | Etiqueta accesible del botón de descarga. |
 
 ### Outputs (`output()`)
 
-| Nombre | Tipo | Por defecto | Qué hace |
-| --- | --- | --- | --- |
-| `stageChange` | `ImageStage` (`'loading' \| 'primary' \| 'secondary' \| 'text'`) | — | Se emite cada vez que cambia la etapa visual del componente. |
-| `loadFailed` | `{ readonly failedSrc: string; readonly reason: string }` | — | Se emite cuando falla una URL, indicando la fuente fallida y la causa (`'error-event'`, `'decode-failed'` o `'timeout'`). |
-
-### Señales y propiedades públicas
-
-| Nombre | Tipo | Por defecto | Qué hace |
-| --- | --- | --- | --- |
-| `stage` | `WritableSignal<ImageStage>` | `'loading'` | Etapa actual de renderizado (`'loading'`, `'primary'`, `'secondary'` o `'text'`). |
-| `activeSrc` | `Signal<string>` | `''` | URL actualmente asignada al elemento `<img>`. |
-| `resolvedFallbackText` | `Signal<string>` | `'Image unavailable'` | Texto final calculado para el estado `'text'`. |
-
-### Variables CSS (`--co-*`)
-
-| Nombre | Tipo | Por defecto | Qué hace |
-| --- | --- | --- | --- |
-| `--co-surface-layer-2` | Color CSS | `#f1f5f9` | Fondo del marco, del shimmer base y del contenedor de texto de respaldo. |
-| `--co-surface-layer-3` | Color CSS | `#e2e8f0` | Brillo intermedio de la animación shimmer durante la carga. |
-| `--co-border-subtle` | Color CSS | `#e2e8f0` | Borde del contenedor de imagen. |
-| `--co-text-primary` | Color CSS | `#0f172a` | Color del texto de respaldo centrado. |
-| `--co-radius-md` | Longitud CSS | `8px` | Radio de borde por defecto del marco. |
+| Nombre | Tipo | Descripción |
+| --- | --- | --- |
+| `stageChange` | `ImageStage` | Emite `'loading' \| 'primary' \| 'secondary' \| 'text'`. |
+| `loadFailed` | `{ failedSrc: string; reason: string }` | Emite cuando una imagen falla o excede `timeoutMs`. |
+| `downloadRequested` | `CoImageDownloadEvent` | Emite `{ src, filename }` cuando el usuario pulsa descargar. |
 
 ---
 
-## Tipos exportados
+## Ejemplo de uso dinámico
 
-| Nombre | Tipo | Por defecto | Qué hace |
-| --- | --- | --- | --- |
-| `ImageStage` | `'loading' \| 'primary' \| 'secondary' \| 'text'` | — | Etapas del ciclo de vida visual de `CoImage`. |
-| `ImageObjectFit` | `'cover' \| 'contain' \| 'fill' \| 'scale-down' \| 'none'` | — | Valores permitidos para `objectFit`. |
-
----
-
-## Ejemplo práctico completo
-
-```ts
-import { Component, signal } from '@angular/core';
-import {
-  CoImage,
-  type ImageStage,
-} from '@co-company/angular/components/image';
-
-@Component({
-  selector: 'app-product-banner',
-  standalone: true,
-  imports: [CoImage],
-  template: `
-    <co-image
-      [src]="primaryUrl()"
-      fallbackSrc="/assets/placeholders/product-default.webp"
-      fallbackText="Vista previa no disponible"
-      alt="Fotografía del dispositivo"
-      aspectRatio="16 / 9"
-      width="420px"
-      borderRadius="var(--co-radius-lg)"
-      objectFit="cover"
-      loading="lazy"
-      decoding="async"
-      [timeoutMs]="4000"
-      (stageChange)="stage.set($event)"
-      (loadFailed)="onImageFailed($event)"
-    />
-    <p>Etapa actual: {{ stage() }}</p>
-  `,
-})
-export class ProductBannerComponent {
-  readonly primaryUrl = signal('https://cdn.example.com/media/banner-hero.webp');
-  readonly stage = signal<ImageStage>('loading');
-
-  onImageFailed(info: { failedSrc: string; reason: string }): void {
-    console.warn(`Imagen fallida (${info.reason}):`, info.failedSrc);
-  }
-}
+```html
+<co-image
+  [src]="imageUrl()"
+  alt="Fotografía editorial de producto"
+  aspectRatio="16 / 9"
+  objectFit="cover"
+  [protected]="isProtected()"
+  [blockContextMenu]="blockRightClick()"
+  [downloadable]="allowDownload()"
+  downloadFilename="producto-editorial.webp"
+  (downloadRequested)="onDownload($event)"
+/>
 ```

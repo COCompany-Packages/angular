@@ -1,14 +1,15 @@
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { TextFieldModule } from '@angular/cdk/text-field';
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -22,15 +23,17 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule, type MatCheckboxChange } from '@angular/material/checkbox';
-import { MatChipsModule, type MatChipInputEvent } from '@angular/material/chips';
+import { MatChipsModule, MatChipGrid, type MatChipInputEvent } from '@angular/material/chips';
+import { type ErrorStateMatcher } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatRadioModule, type MatRadioChange } from '@angular/material/radio';
-import { MatSelectModule, type MatSelectChange } from '@angular/material/select';
+import { MatSelect, MatSelectModule, type MatSelectChange } from '@angular/material/select';
 import { MatSlideToggleModule, type MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import {
+  applyColorVarsToElement,
   CO_FORM_ERROR_MESSAGES,
   type DateRangeText,
   type ErrorMessages,
@@ -41,7 +44,14 @@ import {
   type TemporalRangeValue,
 } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
+import {
+  CO_DEFAULT_FORM_ERROR_MESSAGES,
+  CoBooleanControlBase,
+  CoColorDirective,
+  CoFormControlBase,
+} from '@co-company/angular/directives';
 import { merge, startWith, switchMap } from 'rxjs';
+
 export {
   CoColorPicker,
   CoProgressBar,
@@ -56,6 +66,11 @@ export {
   type CoSliderSize,
 } from '@co-company/angular/components/ui';
 export {
+  CO_DEFAULT_FORM_ERROR_MESSAGES,
+  CoBooleanControlBase,
+  CoFormControlBase,
+} from '@co-company/angular/directives';
+export {
   CoCheckboxGroup,
   type CoCheckboxGroupVariant,
   type CoCheckboxOption,
@@ -69,15 +84,7 @@ import {
 
 export { provideTemporalDateAdapter, TEMPORAL_DATE_FORMATS, TemporalDateAdapter };
 
-export const DEFAULT_FORM_ERROR_MESSAGES: ErrorMessages = {
-  required: 'This field is required.',
-  email: 'Please enter a valid email address.',
-  minlength: (e) => `Minimum length is ${e['requiredLength']} characters.`,
-  maxlength: (e) => `Maximum length is ${e['requiredLength']} characters.`,
-  min: (e) => `Minimum allowed value is ${e['min']}.`,
-  max: (e) => `Maximum allowed value is ${e['max']}.`,
-  pattern: 'The entered format is not valid.',
-};
+export const DEFAULT_FORM_ERROR_MESSAGES: ErrorMessages = CO_DEFAULT_FORM_ERROR_MESSAGES;
 
 export function createControlErrorSignal(
   controlSignal: Signal<AbstractControl | null | undefined>,
@@ -118,13 +125,19 @@ export function createControlErrorSignal(
   });
 }
 
+// ─── 1. CoInput ───────────────────────────────────────────────────────
+
 @Component({
   selector: 'co-input',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, CoIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatFormFieldModule, MatInputModule, MatButtonModule, CoIcon],
   template: `
     <mat-form-field appearance="outline" class="co-form-field">
-      <mat-label>{{ name() }}</mat-label>
+      @if (displayLabel()) {
+        <mat-label>{{ displayLabel() }}</mat-label>
+      }
       <input
         matInput
         [attr.name]="fieldName() || null"
@@ -133,19 +146,24 @@ export function createControlErrorSignal(
         [autocomplete]="autocomplete()"
         [attr.enterkeyhint]="enterkeyhint() || null"
         [attr.spellcheck]="disableSpellcheck() ? 'false' : null"
-        [readonly]="readonly()"
-        [required]="required()"
+        [readonly]="isReadonly()"
+        [disabled]="isDisabled()"
+        [required]="isRequired()"
         [min]="min()"
         [max]="max()"
-        [formControl]="control()"
+        [attr.maxlength]="maxLength()"
+        [value]="displayValue()"
+        [errorStateMatcher]="errorStateMatcher"
         (keydown.enter)="onEnter($event)"
-        (input)="valueChange.emit(control().value)"
+        (input)="onNativeInput($event)"
+        (blur)="markTouched()"
       />
       @if (type() === 'password') {
         <button
           mat-icon-button
           matSuffix
           type="button"
+          [disabled]="isDisabled()"
           [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
           (click)="hidePassword.set(!hidePassword())"
         >
@@ -162,48 +180,80 @@ export function createControlErrorSignal(
   `,
   styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
-export class CoInput {
-  private readonly destroyRef = inject(DestroyRef);
-
-  readonly name = input.required<string>();
-  readonly control = input.required<FormControl>();
+export class CoInput extends CoFormControlBase<string | number | null> {
   readonly fieldName = input<string>('');
   readonly placeHolder = input<string>('');
   readonly type = input<HTMLInputTypeAttributeText>('text');
   readonly autocomplete = input<string>('off');
   readonly enterkeyhint = input<string>('');
-  readonly required = input<boolean>(false);
-  readonly readonly = input<boolean>(false);
   readonly hint = input<string>('');
   readonly submitOnEnter = input<boolean>(true);
-  readonly min = input<number | null>(null);
-  readonly max = input<number | null>(null);
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly valueChange = output<unknown>();
+  readonly min = input<string | number | null | undefined>(null);
+  readonly max = input<string | number | null | undefined>(null);
+  readonly maxLength = input<number | null | undefined>(null);
 
   protected readonly hidePassword = signal<boolean>(true);
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
+  private readonly matInputRef = viewChild(MatInput);
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
+
   protected readonly resolvedType = computed(() =>
     this.type() === 'password' && !this.hidePassword() ? 'text' : this.type(),
   );
   protected readonly disableSpellcheck = computed(
     () => this.type() === 'email' || this.type() === 'url' || this.type() === 'password',
   );
+  protected readonly displayValue = computed<string>(() => {
+    const v = this.currentValue();
+    return v === null || v === undefined ? '' : String(v);
+  });
 
   constructor() {
+    super();
     effect(() => {
+      this.showError();
+      this.matInputRef()?.updateErrorState();
+    });
+    effect((onCleanup) => {
       const ctrl = this.control();
       const minVal = this.min();
       const maxVal = this.max();
+      if (!ctrl) return;
       const validators: ValidatorFn[] = [];
-      if (minVal !== null) validators.push(Validators.min(minVal));
-      if (maxVal !== null) validators.push(Validators.max(maxVal));
+      if (typeof minVal === 'number') validators.push(Validators.min(minVal));
+      if (typeof maxVal === 'number') validators.push(Validators.max(maxVal));
       if (validators.length > 0) {
         ctrl.addValidators(validators);
         ctrl.updateValueAndValidity({ emitEvent: false });
-        this.destroyRef.onDestroy(() => ctrl.removeValidators(validators));
+        onCleanup(() => ctrl.removeValidators(validators));
       }
     });
+  }
+
+  protected override getEmptyValue(): string | number | null {
+    return null;
+  }
+
+  protected override markTouched(): void {
+    super.markTouched();
+    this.matInputRef()?.updateErrorState();
+  }
+
+  protected onNativeInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value;
+    if (this.type() === 'number') {
+      if (raw === '') {
+        this.commitUserValue(null);
+      } else {
+        const parsed = Number(raw);
+        this.commitUserValue(Number.isNaN(parsed) ? null : parsed);
+      }
+      this.matInputRef()?.updateErrorState();
+      return;
+    }
+    this.commitUserValue(raw);
+    this.matInputRef()?.updateErrorState();
   }
 
   protected onEnter(event: Event): void {
@@ -211,19 +261,30 @@ export class CoInput {
   }
 }
 
+// ─── 2. CoSelect<T> ───────────────────────────────────────────────────
+
 @Component({
   selector: 'co-select',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatFormFieldModule, MatSelectModule],
   template: `
     <mat-form-field appearance="outline" class="co-form-field">
-      <mat-label>{{ name() }}</mat-label>
+      @if (displayLabel()) {
+        <mat-label>{{ displayLabel() }}</mat-label>
+      }
       <mat-select
-        [formControl]="activeControl()"
+        [value]="currentValue()"
         [multiple]="isMultiple()"
-        [required]="required()"
+        [disabled]="isDisabled()"
+        [required]="isRequired()"
         [compareWith]="compareValues"
-        (selectionChange)="selectionChange.emit($event)"
+        [panelClass]="overlayPanelClass"
+        [errorStateMatcher]="errorStateMatcher"
+        (openedChange)="syncOverlayColor($event)"
+        (selectionChange)="onSelectChange($event)"
+        (blur)="markTouched()"
       >
         @for (opt of options(); track opt.value) {
           <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
@@ -239,84 +300,122 @@ export class CoInput {
   `,
   styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
-export class CoSelect {
-  readonly name = input.required<string>();
-  readonly options = input.required<readonly SelectOptionsData[]>();
-  readonly control = input<FormControl | null>(null);
-  readonly required = input<boolean>(false);
+export class CoSelect<T = string | number> extends CoFormControlBase<T | readonly T[] | null> {
+  private readonly matSelectRef = viewChild(MatSelect);
+  readonly options = input.required<readonly SelectOptionsData<T>[]>();
   readonly isMultiple = input<boolean>(false);
   readonly hint = input<string>('');
-  readonly errorMessages = input<ErrorMessages>({});
   readonly selectionChange = output<MatSelectChange>();
 
-  private readonly fallbackControl = new FormControl<string | number | (string | number)[] | null>(
-    null,
-  );
-  protected readonly activeControl = computed(() => this.control() ?? this.fallbackControl);
-  protected readonly errorMessage = createControlErrorSignal(
-    this.activeControl,
-    this.errorMessages,
-  );
-  protected readonly compareValues = (a: unknown, b: unknown): boolean =>
-    a === b ||
-    (a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b));
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
 
   constructor() {
+    super();
     effect(() => {
-      if (!this.control()) {
-        this.fallbackControl.setValidators(this.required() ? [Validators.required] : []);
-        this.fallbackControl.updateValueAndValidity({ emitEvent: false });
-      }
+      this.showError();
+      this.matSelectRef()?.updateErrorState();
     });
   }
+
+  protected override markTouched(): void {
+    super.markTouched();
+    this.matSelectRef()?.updateErrorState();
+  }
+
+  protected readonly compareValues = (a: unknown, b: unknown): boolean =>
+    Object.is(a, b) ||
+    (a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b));
+
+  protected override getEmptyValue(): T | readonly T[] | null {
+    return null;
+  }
+
+  protected onSelectChange(event: MatSelectChange): void {
+    const next = event.value as T | readonly T[] | null;
+    this.commitUserValue(next);
+    this.selectionChange.emit(event);
+  }
 }
+
+// ─── 3. CoToggle ──────────────────────────────────────────────────────
 
 @Component({
   selector: 'co-toggle',
   standalone: true,
-  imports: [ReactiveFormsModule, MatSlideToggleModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatSlideToggleModule, MatFormFieldModule],
   template: `
-    <div class="co-toggle">
-      <mat-slide-toggle
-        [formControl]="activeControl()"
-        [labelPosition]="labelPosition()"
-        (change)="toggleChange.emit($event)"
-      >
-        {{ name() }}
-      </mat-slide-toggle>
+    <div class="co-toggle-wrap">
+      <div class="co-toggle">
+        <mat-slide-toggle
+          [checked]="currentChecked()"
+          [disabled]="isDisabled()"
+          [required]="isRequired()"
+          [labelPosition]="labelPosition()"
+          (change)="onMatToggle($event)"
+          (blur)="markTouched()"
+        >
+          {{ displayLabel() }}
+        </mat-slide-toggle>
+      </div>
+      @if (showError()) {
+        <mat-error class="co-toggle-error">{{ errorMessage() }}</mat-error>
+      }
     </div>
   `,
   styles: [
     `
+      .co-toggle-wrap {
+        display: inline-flex;
+        flex-direction: column;
+        gap: var(--co-space-1, 0.25rem);
+      }
       .co-toggle {
         display: inline-flex;
         align-items: center;
         gap: var(--co-space-2, 0.5rem);
         color: var(--co-text-primary, #1d1d1b);
       }
+      .co-toggle-error {
+        font-size: 0.75rem;
+      }
     `,
   ],
 })
-export class CoToggle {
-  readonly name = input.required<string>();
-  readonly control = input<FormControl<boolean | null> | null>(null);
+export class CoToggle extends CoBooleanControlBase {
   readonly labelPosition = input<'before' | 'after'>('after');
   readonly toggleChange = output<MatSlideToggleChange>();
 
-  private readonly fallbackControl = new FormControl<boolean | null>(false);
-  protected readonly activeControl = computed(() => this.control() ?? this.fallbackControl);
+  protected onMatToggle(ev: MatSlideToggleChange): void {
+    this.commitUserChecked(ev.checked);
+    this.markTouched();
+    this.toggleChange.emit(ev);
+  }
 }
+
+// ─── 4. CoCheckbox ────────────────────────────────────────────────────
 
 @Component({
   selector: 'co-checkbox',
   standalone: true,
-  imports: [ReactiveFormsModule, MatCheckboxModule, MatFormFieldModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatCheckboxModule, MatFormFieldModule],
   template: `
     <div class="co-checkbox">
-      <mat-checkbox [formControl]="control()" [required]="required()" (change)="onChange($event)">
-        {{ name() }}
+      <mat-checkbox
+        [checked]="currentChecked()"
+        [disabled]="isDisabled()"
+        [required]="isRequired()"
+        (change)="onMatCheckbox($event)"
+        (blur)="markTouched()"
+      >
+        {{ displayLabel() }}
       </mat-checkbox>
-      @if (control().touched && errorMessage()) {
+      @if (showError()) {
         <mat-error class="co-checkbox-error">{{ errorMessage() }}</mat-error>
       }
     </div>
@@ -334,32 +433,36 @@ export class CoToggle {
     `,
   ],
 })
-export class CoCheckbox {
-  readonly name = input.required<string>();
-  readonly control = input.required<FormControl<boolean | null>>();
-  readonly required = input<boolean>(false);
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly checkedChange = output<boolean>();
-
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
-
-  protected onChange(ev: MatCheckboxChange): void {
-    this.checkedChange.emit(ev.checked);
+export class CoCheckbox extends CoBooleanControlBase {
+  protected onMatCheckbox(ev: MatCheckboxChange): void {
+    this.commitUserChecked(ev.checked);
+    this.markTouched();
   }
 }
+
+// ─── 5. CoInputChips ──────────────────────────────────────────────────
 
 @Component({
   selector: 'co-input-chips',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatChipsModule, CoIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatFormFieldModule, MatInputModule, MatChipsModule, CoIcon],
   template: `
     <mat-form-field appearance="outline" class="co-form-field">
-      <mat-label>{{ name() }}</mat-label>
-      <mat-chip-grid #chipGrid [formControl]="control()" [required]="required()">
+      @if (displayLabel()) {
+        <mat-label>{{ displayLabel() }}</mat-label>
+      }
+      <mat-chip-grid
+        #chipGrid
+        [disabled]="isDisabled()"
+        [required]="isRequired()"
+        [errorStateMatcher]="errorStateMatcher"
+      >
         @for (item of items(); track item + $index) {
-          <mat-chip-row [removable]="!readonly()" (removed)="remove(item)">
+          <mat-chip-row [removable]="!isReadonly() && !isDisabled()" (removed)="remove(item)">
             {{ item }}
-            @if (!readonly()) {
+            @if (!isReadonly() && !isDisabled()) {
               <button matChipRemove [attr.aria-label]="'Remove ' + item">
                 <co-icon icon="close" size="1rem" />
               </button>
@@ -368,11 +471,13 @@ export class CoCheckbox {
         }
         <input
           [placeholder]="placeHolder()"
-          [readonly]="readonly() || isAtLimit()"
+          [readonly]="isReadonly() || isAtLimit()"
+          [disabled]="isDisabled()"
           [matChipInputFor]="chipGrid"
           [matChipInputSeparatorKeyCodes]="separatorKeys()"
           [matChipInputAddOnBlur]="true"
           (matChipInputTokenEnd)="add($event)"
+          (blur)="markTouched()"
         />
       </mat-chip-grid>
       @if (hint()) {
@@ -385,60 +490,84 @@ export class CoCheckbox {
   `,
   styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
-export class CoInputChips {
-  readonly name = input.required<string>();
-  readonly control = input.required<FormControl<string[] | null>>();
+export class CoInputChips extends CoFormControlBase<readonly string[]> {
+  private readonly chipGridRef = viewChild(MatChipGrid);
   readonly placeHolder = input<string>('');
-  readonly required = input<boolean>(false);
-  readonly readonly = input<boolean>(false);
   readonly hint = input<string>('');
   readonly allowDuplicates = input<boolean>(false);
   readonly maxItems = input<number | null>(null);
   readonly separatorKeys = input<readonly number[]>([ENTER, COMMA]);
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly valueChange = output<string[]>();
 
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
-  protected readonly items = computed(() => this.control().value ?? []);
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
+
+  constructor() {
+    super();
+    effect(() => {
+      this.showError();
+      this.chipGridRef()?.updateErrorState();
+    });
+  }
+
+  protected override markTouched(): void {
+    super.markTouched();
+    this.chipGridRef()?.updateErrorState();
+  }
+
+  protected readonly items = computed<readonly string[]>(() => {
+    const val = this.currentValue();
+    return Array.isArray(val) ? val : [];
+  });
+
   protected readonly isAtLimit = computed(() => {
     const max = this.maxItems();
     return max !== null && this.items().length >= max;
   });
 
+  protected override getEmptyValue(): readonly string[] {
+    return [];
+  }
+
+  protected override normalizeIncomingValue(raw: unknown): readonly string[] {
+    return Array.isArray(raw) ? [...(raw as string[])] : [];
+  }
+
   protected add(event: MatChipInputEvent): void {
-    if (this.readonly() || this.isAtLimit()) {
+    if (this.isReadonly() || this.isDisabled() || this.isAtLimit()) {
       event.chipInput.clear();
       return;
     }
-    const value = (event.value || '').trim();
-    if (value) {
+    const raw = (event.value || '').trim();
+    if (raw) {
       const current = [...this.items()];
-      if (this.allowDuplicates() || !current.includes(value)) {
-        current.push(value);
-        this.control().setValue(current);
-        this.control().markAsDirty();
-        this.valueChange.emit(current);
+      if (this.allowDuplicates() || !current.includes(raw)) {
+        current.push(raw);
+        this.commitUserValue(current);
       }
     }
     event.chipInput.clear();
   }
 
-  protected remove(value: string): void {
-    if (this.readonly()) return;
-    const current = this.items().filter((item) => item !== value);
-    this.control().setValue(current);
-    this.control().markAsDirty();
-    this.valueChange.emit(current);
+  protected remove(item: string): void {
+    if (this.isReadonly() || this.isDisabled()) return;
+    const next = this.items().filter((v) => v !== item);
+    this.commitUserValue(next);
   }
 }
 
+// ─── 6. CoDatePicker (Temporal.PlainDateTime / TemporalRangeValue) ───
+
 /**
  * Unified Temporal-native date, date-range, and time picker backed by `TemporalDateAdapter`
- * (`Temporal.PlainDateTime`, zero legacy `Date` usage).
+ * (`Temporal.PlainDateTime` / `TemporalRangeValue`, zero legacy `Date` usage), supporting
+ * all 5 form binding modes and overlay `[color]` propagation.
  */
 @Component({
   selector: 'co-date-picker',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   providers: [provideTemporalDateAdapter()],
   imports: [
     ReactiveFormsModule,
@@ -451,19 +580,29 @@ export class CoInputChips {
   template: `
     @if (type() === 'date:single') {
       <mat-form-field appearance="outline" class="co-form-field">
-        <mat-label>{{ name() }}</mat-label>
+        @if (displayLabel()) {
+          <mat-label>{{ displayLabel() }}</mat-label>
+        }
         <input
           matInput
           [matDatepicker]="picker"
-          [formControl]="control()"
-          [required]="required()"
+          [formControl]="singleControl"
+          [readonly]="isReadonly()"
+          [required]="isRequired()"
           [min]="minDate()"
           [max]="maxDate()"
+          [errorStateMatcher]="errorStateMatcher"
+          (dateChange)="onSingleDateChange($event.value)"
+          (blur)="markTouched()"
         />
-        <mat-datepicker-toggle matIconSuffix [for]="picker">
+        <mat-datepicker-toggle matIconSuffix [for]="picker" [disabled]="isDisabled()">
           <co-icon matDatepickerToggleIcon [icon]="icon()" />
         </mat-datepicker-toggle>
-        <mat-datepicker #picker />
+        <mat-datepicker
+          #picker
+          [panelClass]="overlayPanelClass"
+          (opened)="syncOverlayColor(true)"
+        />
         @if (hint()) {
           <mat-hint>{{ hint() }}</mat-hint>
         }
@@ -473,20 +612,41 @@ export class CoInputChips {
       </mat-form-field>
     } @else if (type() === 'date:range') {
       <mat-form-field appearance="outline" class="co-form-field">
-        <mat-label>{{ name() }}</mat-label>
+        @if (displayLabel()) {
+          <mat-label>{{ displayLabel() }}</mat-label>
+        }
         <mat-date-range-input
           [formGroup]="rangeGroup"
           [rangePicker]="rangePicker"
           [min]="minDate()"
           [max]="maxDate()"
+          [required]="isRequired()"
         >
-          <input matStartDate formControlName="start" [placeholder]="namesRange().start" />
-          <input matEndDate formControlName="end" [placeholder]="namesRange().end" />
+          <input
+            matStartDate
+            formControlName="start"
+            [readonly]="isReadonly()"
+            [placeholder]="namesRange().start"
+            (dateChange)="onRangeUserChange()"
+            (blur)="markTouched()"
+          />
+          <input
+            matEndDate
+            formControlName="end"
+            [readonly]="isReadonly()"
+            [placeholder]="namesRange().end"
+            (dateChange)="onRangeUserChange()"
+            (blur)="markTouched()"
+          />
         </mat-date-range-input>
-        <mat-datepicker-toggle matIconSuffix [for]="rangePicker">
+        <mat-datepicker-toggle matIconSuffix [for]="rangePicker" [disabled]="isDisabled()">
           <co-icon matDatepickerToggleIcon [icon]="icon()" />
         </mat-datepicker-toggle>
-        <mat-date-range-picker #rangePicker />
+        <mat-date-range-picker
+          #rangePicker
+          [panelClass]="overlayPanelClass"
+          (opened)="syncOverlayColor(true)"
+        />
         @if (hint()) {
           <mat-hint>{{ hint() }}</mat-hint>
         }
@@ -496,15 +656,25 @@ export class CoInputChips {
       </mat-form-field>
     } @else {
       <mat-form-field appearance="outline" class="co-form-field">
-        <mat-label>{{ name() }}</mat-label>
+        @if (displayLabel()) {
+          <mat-label>{{ displayLabel() }}</mat-label>
+        }
         <input
           matInput
           [matTimepicker]="timePicker"
-          [formControl]="control()"
-          [required]="required()"
+          [formControl]="singleControl"
+          [readonly]="isReadonly()"
+          [required]="isRequired()"
+          [errorStateMatcher]="errorStateMatcher"
+          (blur)="markTouched()"
         />
-        <mat-timepicker-toggle matIconSuffix [for]="timePicker" />
-        <mat-timepicker #timePicker [interval]="interval()" />
+        <mat-timepicker-toggle matIconSuffix [for]="timePicker" [disabled]="isDisabled()" />
+        <mat-timepicker
+          #timePicker
+          [interval]="interval()"
+          (opened)="syncTimepickerOverlayColor()"
+          (selected)="onSingleDateChange($event.value)"
+        />
         @if (hint()) {
           <mat-hint>{{ hint() }}</mat-hint>
         }
@@ -516,27 +686,27 @@ export class CoInputChips {
   `,
   styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
-export class CoDatePicker {
-  private readonly destroyRef = inject(DestroyRef);
-
-  readonly name = input.required<string>();
-  readonly control = input.required<FormControl>();
+export class CoDatePicker extends CoFormControlBase<
+  Temporal.PlainDateTime | TemporalRangeValue | null
+> {
   readonly namesRange = input<DateRangeText>({ start: 'Start', end: 'End' });
   readonly type = input<PickerTypes>('date:single');
   readonly interval = input<string>('15m');
-  readonly required = input<boolean>(false);
   readonly hint = input<string>('');
   readonly icon = input<MaterialIcon>('calendar_today');
   readonly disablePast = input<boolean>(false);
   readonly disableFuture = input<boolean>(false);
-  readonly errorMessages = input<ErrorMessages>({});
 
+  protected readonly singleControl = new FormControl<Temporal.PlainDateTime | null>(null);
   protected readonly rangeGroup = new FormGroup({
     start: new FormControl<Temporal.PlainDateTime | null>(null),
     end: new FormControl<Temporal.PlainDateTime | null>(null),
   });
 
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
+
   protected readonly minDate = computed(() =>
     this.disablePast() ? Temporal.Now.plainDateTimeISO() : null,
   );
@@ -545,40 +715,94 @@ export class CoDatePicker {
   );
 
   constructor() {
-    this.rangeGroup.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((val) => {
-        if (this.type() === 'date:range') {
-          const next: TemporalRangeValue = { start: val.start ?? null, end: val.end ?? null };
-          this.control().setValue(next, { emitEvent: true });
-        }
-      });
+    super();
+
+    effect(() => {
+      const disabled = this.isDisabled();
+      if (disabled) {
+        this.singleControl.disable({ emitEvent: false });
+        this.rangeGroup.disable({ emitEvent: false });
+      } else {
+        this.singleControl.enable({ emitEvent: false });
+        this.rangeGroup.enable({ emitEvent: false });
+      }
+    });
 
     effect(() => {
       if (this.type() === 'date:range') {
-        const current = this.control().value as TemporalRangeValue | null;
-        if (current) {
-          this.rangeGroup.patchValue(
-            { start: current.start ?? null, end: current.end ?? null },
-            { emitEvent: false },
-          );
+        if (this.showError()) {
+          this.rangeGroup.markAllAsTouched();
+          this.rangeGroup.setErrors({ invalid: true });
+        } else if (this.rangeGroup.hasError('invalid')) {
+          this.rangeGroup.setErrors(null);
         }
       }
     });
+
+    // Forward manual typing on single/time inputs into commitUserValue
+    this.singleControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((val) => {
+      if (this.type() !== 'date:range') {
+        this.commitUserValue(val ?? null);
+      }
+    });
+  }
+
+  protected override getEmptyValue(): Temporal.PlainDateTime | TemporalRangeValue | null {
+    return null;
+  }
+
+  protected override onExternalValueSync(
+    val: Temporal.PlainDateTime | TemporalRangeValue | null,
+  ): void {
+    if (this.type() === 'date:range') {
+      const range = val && typeof val === 'object' && 'start' in val ? val : null;
+      this.rangeGroup.patchValue(
+        { start: range?.start ?? null, end: range?.end ?? null },
+        { emitEvent: false },
+      );
+    } else {
+      const dt = val instanceof Temporal.PlainDateTime ? val : null;
+      this.singleControl.setValue(dt, { emitEvent: false });
+    }
+  }
+
+  protected onSingleDateChange(val: Temporal.PlainDateTime | null): void {
+    this.commitUserValue(val ?? null);
+  }
+
+  protected onRangeUserChange(): void {
+    if (this.type() !== 'date:range') return;
+    const raw = this.rangeGroup.getRawValue();
+    this.commitUserValue({ start: raw.start ?? null, end: raw.end ?? null });
+  }
+
+  protected syncTimepickerOverlayColor(): void {
+    if (!this.isBrowser) return;
+    const color = this.colorDir?.resolvedColor() ?? null;
+    const apply = (): void => {
+      const panels = this.document.querySelectorAll<HTMLElement>('.mat-timepicker-panel');
+      panels.forEach((panel) => applyColorVarsToElement(panel, color));
+    };
+    apply();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(apply);
+    }
   }
 }
 
-/**
- * Multi-line Textarea form control (`co-textarea`) with optional CDK autosize,
- * character counter (`maxLength`), hints, and reactive error display.
- */
+// ─── 7. CoTextarea ────────────────────────────────────────────────────
+
 @Component({
   selector: 'co-textarea',
   standalone: true,
-  imports: [ReactiveFormsModule, TextFieldModule, MatFormFieldModule, MatInputModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [TextFieldModule, MatFormFieldModule, MatInputModule],
   template: `
     <mat-form-field appearance="outline" class="co-form-field">
-      <mat-label>{{ name() }}</mat-label>
+      @if (displayLabel()) {
+        <mat-label>{{ displayLabel() }}</mat-label>
+      }
       <textarea
         matInput
         [cdkTextareaAutosize]="autoResize()"
@@ -586,16 +810,19 @@ export class CoDatePicker {
         [cdkAutosizeMaxRows]="maxRows()"
         [rows]="rows()"
         [placeholder]="placeHolder()"
-        [readonly]="readonly()"
-        [required]="required()"
+        [readonly]="isReadonly()"
+        [disabled]="isDisabled()"
+        [required]="isRequired()"
         [attr.maxlength]="maxLength()"
-        [formControl]="control()"
-        (input)="valueChange.emit(control().value)"
+        [value]="displayValue()"
+        [errorStateMatcher]="errorStateMatcher"
+        (input)="onNativeInput($event)"
+        (blur)="markTouched()"
       ></textarea>
       @if (hint()) {
         <mat-hint>{{ hint() }}</mat-hint>
       }
-      @if (maxLength() !== null) {
+      @if (maxLength() !== null && maxLength() !== undefined) {
         <mat-hint align="end">{{ currentLength() }} / {{ maxLength() }}</mat-hint>
       }
       @if (errorMessage()) {
@@ -605,29 +832,46 @@ export class CoDatePicker {
   `,
   styles: [`:host { display: block; width: 100%; } .co-form-field { width: 100%; }`],
 })
-export class CoTextarea {
-  readonly name = input.required<string>();
-  readonly control = input.required<FormControl<string | null>>();
+export class CoTextarea extends CoFormControlBase<string | null> {
+  private readonly matInputRef = viewChild(MatInput);
   readonly placeHolder = input<string>('');
   readonly rows = input<number>(3);
   readonly maxRows = input<number>(8);
   readonly autoResize = input<boolean>(true);
-  readonly maxLength = input<number | null>(null);
-  readonly required = input<boolean>(false);
-  readonly readonly = input<boolean>(false);
+  readonly maxLength = input<number | null | undefined>(null);
   readonly hint = input<string>('');
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly valueChange = output<string | null>();
 
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
-  private readonly valueTick = toSignal(
-    toObservable(this.control).pipe(
-      switchMap((ctrl) => ctrl.valueChanges.pipe(startWith(ctrl.value))),
-    ),
-    { initialValue: '' as string | null },
-  );
-  protected readonly currentLength = computed(() => String(this.valueTick() ?? '').length);
+  protected readonly errorStateMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.showError(),
+  };
+
+  protected readonly displayValue = computed<string>(() => this.currentValue() ?? '');
+  protected readonly currentLength = computed<number>(() => this.displayValue().length);
+
+  constructor() {
+    super();
+    effect(() => {
+      this.showError();
+      this.matInputRef()?.updateErrorState();
+    });
+  }
+
+  protected override getEmptyValue(): string | null {
+    return null;
+  }
+
+  protected override markTouched(): void {
+    super.markTouched();
+    this.matInputRef()?.updateErrorState();
+  }
+
+  protected onNativeInput(event: Event): void {
+    this.commitUserValue((event.target as HTMLTextAreaElement).value);
+    this.matInputRef()?.updateErrorState();
+  }
 }
+
+// ─── 8. CoRadioGroup<T> ───────────────────────────────────────────────
 
 export interface CoRadioOption<T = string> {
   readonly value: T;
@@ -639,20 +883,18 @@ export interface CoRadioOption<T = string> {
 
 export type CoRadioVariant = 'standard' | 'cards';
 
-/**
- * Accessible Radio Group (`co-radio-group`) supporting classic Material radios (`standard`)
- * and selectable option cards (`cards`) with descriptions, icons, and reactive validation.
- */
 @Component({
   selector: 'co-radio-group',
   standalone: true,
-  imports: [ReactiveFormsModule, MatRadioModule, MatFormFieldModule, CoIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
+  imports: [MatRadioModule, MatFormFieldModule, CoIcon],
   template: `
-    <fieldset class="co-radio-fieldset">
-      @if (name()) {
+    <fieldset class="co-radio-fieldset" [disabled]="isDisabled()">
+      @if (displayLabel()) {
         <legend class="co-radio-legend">
-          {{ name() }}
-          @if (required()) {
+          {{ displayLabel() }}
+          @if (isRequired()) {
             <span aria-hidden="true">*</span>
           }
         </legend>
@@ -663,17 +905,18 @@ export type CoRadioVariant = 'standard' | 'cards';
           class="co-radio-cards"
           [class.co-radio-cards--row]="orientation() === 'horizontal'"
           role="radiogroup"
-          [attr.aria-label]="name() || 'Options'"
+          [attr.aria-label]="displayLabel() || 'Options'"
         >
           @for (opt of options(); track opt.value) {
             <button
               type="button"
               role="radio"
               class="co-radio-card"
-              [class.co-radio-card--selected]="control().value === opt.value"
-              [disabled]="opt.disabled ?? false"
-              [attr.aria-checked]="control().value === opt.value"
+              [class.co-radio-card--selected]="currentValue() === opt.value"
+              [disabled]="isDisabled() || (opt.disabled ?? false)"
+              [attr.aria-checked]="currentValue() === opt.value"
               (click)="selectCard(opt)"
+              (blur)="markTouched()"
             >
               @if (opt.icon) {
                 <co-icon class="co-radio-card-icon" [icon]="opt.icon" size="1.25rem" />
@@ -692,22 +935,28 @@ export type CoRadioVariant = 'standard' | 'cards';
         <mat-radio-group
           class="co-radio-group"
           [class.co-radio-group--row]="orientation() === 'horizontal'"
-          [formControl]="control()"
-          [attr.aria-label]="name() || 'Options'"
+          [value]="currentValue()"
+          [disabled]="isDisabled()"
+          [required]="isRequired()"
+          [attr.aria-label]="displayLabel() || 'Options'"
           (change)="onMatChange($event)"
         >
           @for (opt of options(); track opt.value) {
-            <mat-radio-button [value]="opt.value" [disabled]="opt.disabled ?? false">
+            <mat-radio-button
+              [value]="opt.value"
+              [disabled]="isDisabled() || (opt.disabled ?? false)"
+              (blur)="markTouched()"
+            >
               {{ opt.label }}
             </mat-radio-button>
           }
         </mat-radio-group>
       }
 
-      @if (hint() && !(control().touched && errorMessage())) {
+      @if (hint() && !showError()) {
         <small class="co-radio-hint">{{ hint() }}</small>
       }
-      @if (control().touched && errorMessage()) {
+      @if (showError()) {
         <mat-error class="co-radio-error">{{ errorMessage() }}</mat-error>
       }
     </fieldset>
@@ -836,28 +1085,24 @@ export type CoRadioVariant = 'standard' | 'cards';
     `,
   ],
 })
-export class CoRadioGroup<T = string> {
-  readonly name = input<string>('');
+export class CoRadioGroup<T = string> extends CoFormControlBase<T | null> {
   readonly options = input.required<readonly CoRadioOption<T>[]>();
-  readonly control = input.required<FormControl<T | null>>();
   readonly variant = input<CoRadioVariant>('standard');
   readonly orientation = input<'vertical' | 'horizontal'>('vertical');
-  readonly required = input<boolean>(false);
   readonly hint = input<string>('');
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly valueChange = output<T>();
 
-  protected readonly errorMessage = createControlErrorSignal(this.control, this.errorMessages);
+  protected override getEmptyValue(): T | null {
+    return null;
+  }
 
   protected selectCard(opt: CoRadioOption<T>): void {
-    if (opt.disabled) return;
-    this.control().setValue(opt.value);
-    this.control().markAsDirty();
-    this.control().markAsTouched();
-    this.valueChange.emit(opt.value);
+    if (opt.disabled || this.isDisabled() || this.isReadonly()) return;
+    this.commitUserValue(opt.value);
+    this.markTouched();
   }
 
   protected onMatChange(ev: MatRadioChange): void {
-    this.valueChange.emit(ev.value as T);
+    this.commitUserValue(ev.value as T);
+    this.markTouched();
   }
 }

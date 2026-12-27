@@ -11,3 +11,10 @@ export class CoCardHeader {}
   standalone: true,
 })
 export class CoCardFooter {}
+
+export { CoColorDirective } from './color.directive';
+export {
+  CO_DEFAULT_FORM_ERROR_MESSAGES,
+  CoBooleanControlBase,
+  CoFormControlBase,
+} from './form-control-base';

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
+import { CoColorDirective } from '@co-company/angular/directives';
 import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
 
@@ -25,6 +26,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
   standalone: true,
   imports: [CoButton, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   host: { '[attr.title]': 'null' },
   template: `
     @if (!dismissed()) {
@@ -309,10 +311,10 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
   ],
 })
 export class CoAlert {
+  protected readonly colorDir = inject(CoColorDirective);
+
   readonly variant = input<CoAlertVariant>('info');
   readonly mode = input<CoAlertMode>('detailed');
-  /** Optional custom CSS color (e.g. `#7C3AED`) that overrides the variant accent, border, and subtle background. */
-  readonly color = input<string | null>(null);
   readonly title = input<string>('');
   readonly message = input<string>('');
   readonly details = input<string>('');
@@ -331,7 +333,9 @@ export class CoAlert {
 
   protected readonly detailsExpanded = signal<boolean>(false);
 
-  protected readonly customColor = computed(() => this.color()?.trim() || null);
+  protected readonly customColor = computed(() =>
+    this.variant() === 'error' ? null : this.colorDir.resolvedColor(),
+  );
   protected readonly customBgStyle = computed(() => {
     const c = this.customColor();
     return c ? `color-mix(in srgb, ${c} 15%, transparent)` : null;

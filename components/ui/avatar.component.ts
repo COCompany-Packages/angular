@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal, untracked } from '@angular/core';
 
 export type CoAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -34,6 +35,7 @@ function computeInitials(name: string): string {
 @Component({
   selector: 'co-avatar',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span
@@ -152,6 +154,7 @@ export class CoAvatar {
 @Component({
   selector: 'co-avatar-group',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoAvatar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

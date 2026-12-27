@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { CoColorDirective } from '@co-company/angular/directives';
 
 export type CoProgressMode = 'determinate' | 'indeterminate' | 'buffer';
 export type CoProgressVariant = 'primary' | 'info' | 'success' | 'warning' | 'error';
@@ -13,12 +14,13 @@ export type CoProgressSize = 'sm' | 'md' | 'lg';
   selector: 'co-progress-bar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   host: { '[attr.title]': 'null' },
   template: `
     <div
       class="co-progress"
       [class]="'co-progress co-progress--' + variant() + ' co-progress--' + size()"
-      [style.--co-progress-fill]="color() || null"
+      [style.--co-progress-fill]="colorDir.resolvedColor()"
     >
       @if (label() || (showValue() && mode() !== 'indeterminate')) {
         <div class="co-progress-header">
@@ -186,6 +188,8 @@ export type CoProgressSize = 'sm' | 'md' | 'lg';
   ],
 })
 export class CoProgressBar {
+  protected readonly colorDir = inject(CoColorDirective);
+
   readonly value = input<number>(0);
   readonly max = input<number>(100);
   readonly bufferValue = input<number>(0);
@@ -197,7 +201,6 @@ export class CoProgressBar {
   readonly showValue = input<boolean>(false);
   readonly striped = input<boolean>(false);
   readonly animated = input<boolean>(true);
-  readonly color = input<string | null>(null);
   readonly ariaLabel = input<string>('');
 
   protected readonly clampedValue = computed(() => {

@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, ElementRef, input, signal, viewChild } from '@angular/core';
 import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
 
@@ -9,6 +10,7 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
 @Component({
   selector: 'co-chart-frame',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.title]': 'null',

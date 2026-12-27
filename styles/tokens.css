@@ -107,6 +107,20 @@
   --co-card-radius: var(--co-radius-md);
   --co-card-text: var(--co-text-primary);
 
+  --co-media-card-bg: var(--co-card-bg);
+  --co-media-card-border: var(--co-card-border);
+  --co-media-card-radius: var(--co-radius-lg);
+  --co-media-card-text: var(--co-text-primary);
+  --co-media-card-muted: var(--co-text-secondary);
+  --co-media-card-overlay-scrim: rgba(15, 15, 14, 0.78);
+  --co-media-card-overlay-text: #f6f6f6;
+  --co-media-card-overlay-muted: rgba(246, 246, 246, 0.84);
+  --co-media-card-font: var(--co-font-sans);
+
+  --co-img-download-bg: rgba(29, 29, 27, 0.72);
+  --co-img-download-hover-bg: rgba(29, 29, 27, 0.9);
+  --co-img-download-color: #f6f6f6;
+
   --co-alert-bg: var(--co-status-info-bg);
   --co-alert-border: transparent;
   --co-alert-text: var(--co-text-primary);
@@ -290,6 +304,15 @@
   --mat-sys-on-primary: var(--co-accent-contrast);
   --mat-sys-primary-container: var(--co-accent-subtle);
   --mat-sys-on-primary-container: var(--co-accent);
+  --mat-slide-toggle-selected-track-color: var(--co-accent);
+  --mat-slide-toggle-selected-hover-track-color: var(--co-accent-hover);
+  --mat-slide-toggle-selected-focus-track-color: var(--co-accent);
+  --mat-slide-toggle-selected-pressed-track-color: var(--co-accent-hover);
+  --mat-slide-toggle-selected-handle-color: var(--co-accent-contrast);
+  --mat-slide-toggle-selected-hover-handle-color: var(--co-accent-contrast);
+  --mat-slide-toggle-selected-focus-handle-color: var(--co-accent-contrast);
+  --mat-slide-toggle-selected-pressed-handle-color: var(--co-accent-contrast);
+  --mat-slide-toggle-selected-icon-color: var(--co-accent);
   --mat-sys-error: var(--co-status-error);
   --mat-sys-plain-font-family: var(--co-font-sans);
   --mat-sys-brand-font-family: var(--co-font-sans);
@@ -378,11 +401,21 @@
 }
 
 .co-doc-viewer-dialog .mat-mdc-dialog-surface,
-.co-filter-dialog .mat-mdc-dialog-surface {
+.co-filter-dialog .mat-mdc-dialog-surface,
+.co-cmd-dialog-panel .mat-mdc-dialog-surface {
   padding: 0;
   overflow: hidden;
-  border-radius: var(--co-radius-lg);
-  border: 1px solid var(--co-border-subtle);
+  border-radius: var(--co-cmd-radius, var(--co-radius-lg));
+  border: 1px solid var(--co-cmd-border, var(--co-border-subtle));
+  background: var(--co-cmd-bg, var(--co-surface-layer-1));
+  color: var(--co-cmd-text, var(--co-text-primary));
+  box-shadow: var(--co-shadow-lg);
+}
+
+.co-cmd-dialog-backdrop {
+  background: var(--co-cmd-backdrop, var(--co-backdrop));
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
 .co-sr-only {

@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { CoClipboardService } from '@co-company/angular/services';
 import { CoIcon } from './icon.component';
@@ -11,6 +12,7 @@ export type CoCopyVariant = 'button' | 'field';
 @Component({
   selector: 'co-copy-button',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -156,6 +156,7 @@ export interface UploadFileModalData {
   readonly maxSizeMb?: number;
   readonly multiple?: boolean;
   readonly maxFiles?: number | null;
+  readonly color?: string | null;
 }
 
 export interface ConfirmModalData {
@@ -164,6 +165,7 @@ export interface ConfirmModalData {
   readonly confirmText?: string;
   readonly cancelText?: string;
   readonly destructive?: boolean;
+  readonly color?: string | null;
 }
 
 export interface DocumentViewerModalData {
@@ -172,6 +174,7 @@ export interface DocumentViewerModalData {
   readonly mimeType?: string | null;
   readonly blob?: Blob;
   readonly loadBlob?: () => Promise<Blob>;
+  readonly color?: string | null;
 }
 
 // ─── Form Types (Temporal-native) ────────────────────────────────────
@@ -182,8 +185,8 @@ export type ErrorMessagesFunction = (errors: ValidationErrors) => string;
 
 export type ErrorMessages = Record<string, string | ErrorMessagesFunction>;
 
-export interface SelectOptionsData {
-  readonly value: string | number;
+export interface SelectOptionsData<T = string | number> {
+  readonly value: T;
   readonly label: string;
 }
 

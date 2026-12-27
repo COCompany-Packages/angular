@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 export type CoSkeletonVariant = 'text' | 'circle' | 'rect' | 'card' | 'table-row';
@@ -9,6 +10,7 @@ export type CoSkeletonVariant = 'text' | 'circle' | 'rect' | 'card' | 'table-row
 @Component({
   selector: 'co-skeleton',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div

@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { CoChartFrame } from './chart-frame.component';
 import {
@@ -87,6 +88,7 @@ function describeArcSlice(
 @Component({
   selector: 'co-bar-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
@@ -333,6 +335,7 @@ export class CoBarChart {
 @Component({
   selector: 'co-pie-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },

@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
 import { CoIcon } from './icon.component';
@@ -17,6 +18,7 @@ export interface CoChipFilterOption<T extends string | number = string> {
 @Component({
   selector: 'co-chip-filter',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

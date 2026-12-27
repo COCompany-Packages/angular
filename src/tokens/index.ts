@@ -1,6 +1,8 @@
 import { InjectionToken, type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import type { ErrorMessages, ThemePreference, ToastVariant } from '../types';
 
+export * from './color.utils';
+
 export interface CoThemeConfig {
   readonly storageKey?: string;
   readonly transitionClass?: string;

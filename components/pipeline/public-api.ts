@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,6 +37,7 @@ export interface PipelineRunResult<TOutput = unknown> {
 @Component({
   selector: 'co-pipeline',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CoBadge, CoButton],
   template: `

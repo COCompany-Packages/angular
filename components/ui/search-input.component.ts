@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -21,6 +22,7 @@ import { CoIcon } from './icon.component';
 @Component({
   selector: 'co-search-input',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoBadge, CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

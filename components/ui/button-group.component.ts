@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type CoButtonGroupOrientation = 'horizontal' | 'vertical';
@@ -9,6 +10,7 @@ export type CoButtonGroupOrientation = 'horizontal' | 'vertical';
 @Component({
   selector: 'co-button-group',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.co-bg-host--full]': 'fullWidth()',

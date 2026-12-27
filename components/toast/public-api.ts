@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { Component, computed, inject, Injectable, signal } from '@angular/core';
 import {
   MAT_SNACK_BAR_DATA,
@@ -27,6 +28,7 @@ const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
 @Component({
   selector: 'co-simple-toast',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
     <div class="co-toast" [class]="'co-toast co-toast--' + data.variant" role="status">
@@ -76,6 +78,7 @@ export class CoSimpleToast {
 @Component({
   selector: 'co-detailed-toast',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
     <div class="co-detailed-toast" [class]="'co-detailed-toast co-detailed-toast--' + data.variant">

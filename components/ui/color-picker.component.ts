@@ -1,26 +1,15 @@
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
-  forwardRef,
-  inject,
   input,
-  model,
-  PLATFORM_ID,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import {
-  NG_VALUE_ACCESSOR,
-  type ControlValueAccessor,
-  type FormControl,
-} from '@angular/forms';
-import type { ErrorMessages } from '@co-company/angular';
+import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 import { CoIcon } from './icon.component';
 
 export type CoColorPickerVariant = 'pill' | 'field';
@@ -129,15 +118,9 @@ function hsvToHex(h: number, s: number, v: number): string {
 @Component({
   selector: 'co-color-picker',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => CoColorPicker),
-      multi: true,
-    },
-  ],
   host: {
     '[attr.title]': 'null',
     '[class.co-color-host--field]': 'variant() === "field"',
@@ -744,18 +727,10 @@ function hsvToHex(h: number, s: number, v: number): string {
     `,
   ],
 })
-export class CoColorPicker implements ControlValueAccessor {
-  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef);
+export class CoColorPicker extends CoFormControlBase<string> {
   private readonly rootEl = viewChild<ElementRef<HTMLElement>>('rootEl');
   private readonly svPadEl = viewChild<ElementRef<HTMLElement>>('svPadEl');
 
-  readonly value = model<string>('#1652CC');
-  readonly control = input<FormControl<string | null> | null>(null);
-  /** Form field label (alias of `label` matching `CoInput`, `CoSelect`, `CoTextarea`). */
-  readonly name = input<string>('');
-  readonly label = input<string>('');
   readonly variant = input<CoColorPickerVariant>('pill');
   /** Trigger size for compact mode (`sm`: 32px, `md`: 38px, `lg`: 44px — matches `CoButton`). */
   readonly size = input<CoColorPickerSize>('md');
@@ -765,10 +740,7 @@ export class CoColorPicker implements ControlValueAccessor {
   readonly showHex = input<boolean>(true);
   readonly showPresets = input<boolean>(true);
   readonly showEyedropper = input<boolean>(true);
-  readonly required = input<boolean>(false);
   readonly hint = input<string>('');
-  readonly errorMessages = input<ErrorMessages>({});
-  readonly disabled = input<boolean>(false);
   readonly ariaLabel = input<string>('Select color');
 
   protected readonly open = signal<boolean>(false);
@@ -777,42 +749,12 @@ export class CoColorPicker implements ControlValueAccessor {
   protected readonly alignRight = signal<boolean>(false);
   protected readonly hsv = signal<HsvColor>(hexToHsv('#1652CC'));
   protected readonly hexDraft = signal<string>('#1652CC');
-  private readonly cvaDisabled = signal<boolean>(false);
-  private readonly controlStatusTick = signal<number>(0);
 
-  private onChangeFn: (val: string) => void = () => undefined;
-  private onTouchedFn: () => void = () => undefined;
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private svCleanup: (() => void) | null = null;
 
-  protected readonly displayLabel = computed(() => this.name() || this.label());
-
-  protected readonly isDisabled = computed(
-    () => this.disabled() || this.cvaDisabled() || Boolean(this.control()?.disabled),
-  );
-
-  protected readonly errorMessage = computed(() => {
-    this.controlStatusTick();
-    const ctrl = this.control();
-    const errors = ctrl?.errors;
-    if (!errors) return '';
-    const custom = this.errorMessages();
-    const firstKey = Object.keys(errors)[0];
-    if (!firstKey) return '';
-    if (custom[firstKey]) return custom[firstKey];
-    if (firstKey === 'required') return 'This field is required';
-    if (firstKey === 'pattern') return 'Invalid HEX color format';
-    return 'Invalid color value';
-  });
-
-  protected readonly showError = computed(() => {
-    this.controlStatusTick();
-    const ctrl = this.control();
-    return Boolean(ctrl && ctrl.touched && this.errorMessage());
-  });
-
   protected readonly resolvedHex = computed(
-    () => normalizeHex(this.value()) ?? hsvToHex(this.hsv().h, this.hsv().s, this.hsv().v),
+    () => normalizeHex(this.currentValue()) ?? hsvToHex(this.hsv().h, this.hsv().s, this.hsv().v),
   );
 
   protected readonly pureHueColor = computed(() => hsvToHex(this.hsv().h, 100, 100));
@@ -823,9 +765,10 @@ export class CoColorPicker implements ControlValueAccessor {
   });
 
   constructor() {
-    // Sync external value model -> internal HSV & HEX draft
+    super();
+
     effect(() => {
-      const norm = normalizeHex(this.value());
+      const norm = normalizeHex(this.currentValue());
       if (!norm) return;
       untracked(() => {
         this.hexDraft.set(norm);
@@ -833,30 +776,6 @@ export class CoColorPicker implements ControlValueAccessor {
         if (currentFromHsv !== norm) {
           this.hsv.set(hexToHsv(norm));
         }
-      });
-    });
-
-    // Optional Reactive FormControl synchronization
-    effect((onCleanup) => {
-      const ctrl = this.control();
-      if (!ctrl) return;
-      const initial = normalizeHex(ctrl.value);
-      if (initial) {
-        untracked(() => this.value.set(initial));
-      }
-      const subVal = ctrl.valueChanges.subscribe((next) => {
-        this.controlStatusTick.update((n) => n + 1);
-        const norm = normalizeHex(next);
-        if (norm && norm !== normalizeHex(this.value())) {
-          this.value.set(norm);
-        }
-      });
-      const subStatus = ctrl.statusChanges.subscribe(() => {
-        this.controlStatusTick.update((n) => n + 1);
-      });
-      onCleanup(() => {
-        subVal.unsubscribe();
-        subStatus.unsubscribe();
       });
     });
 
@@ -913,29 +832,27 @@ export class CoColorPicker implements ControlValueAccessor {
     });
   }
 
-  // ControlValueAccessor implementation (supports formControlName, [formControl], [(ngModel)])
-  writeValue(val: string | null | undefined): void {
+  protected override getEmptyValue(): string {
+    return '#1652CC';
+  }
+
+  protected override normalizeIncomingValue(raw: unknown): string {
+    if (typeof raw === 'string') {
+      const norm = normalizeHex(raw);
+      return norm ?? raw;
+    }
+    return '#1652CC';
+  }
+
+  protected override onExternalValueSync(val: string): void {
     const norm = normalizeHex(val);
     if (!norm) return;
-    this.value.set(norm);
     this.hsv.set(hexToHsv(norm));
     this.hexDraft.set(norm);
   }
 
-  registerOnChange(fn: (val: string) => void): void {
-    this.onChangeFn = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouchedFn = fn;
-  }
-
-  setDisabledState(isDisabled: boolean): void {
-    this.cvaDisabled.set(isDisabled);
-  }
-
   togglePopover(): void {
-    if (this.isDisabled()) return;
+    if (this.isDisabled() || this.isReadonly()) return;
     this.open.update((v) => !v);
     if (!this.open()) {
       this.markTouched();
@@ -1039,25 +956,8 @@ export class CoColorPicker implements ControlValueAccessor {
   }
 
   private emitColor(hex: string): void {
-    this.value.set(hex);
-    this.onChangeFn(hex);
-    this.onTouchedFn();
-    const ctrl = this.control();
-    if (ctrl && normalizeHex(ctrl.value) !== hex) {
-      ctrl.setValue(hex);
-      ctrl.markAsDirty();
-      ctrl.markAsTouched();
-      this.controlStatusTick.update((n) => n + 1);
-    }
-  }
-
-  private markTouched(): void {
-    this.onTouchedFn();
-    const ctrl = this.control();
-    if (ctrl) {
-      ctrl.markAsTouched();
-      this.controlStatusTick.update((n) => n + 1);
-    }
+    this.commitUserValue(hex);
+    this.markTouched();
   }
 
   private updateAlignment(): void {

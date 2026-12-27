@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -47,6 +48,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
 @Component({
   selector: 'co-video-player',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatButtonModule, CoBadge, CoIcon, CoMenu],
   host: { '[attr.title]': 'null' },
   template: `

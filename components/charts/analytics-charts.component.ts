@@ -1,8 +1,10 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   signal,
   viewChild,
@@ -28,6 +30,7 @@ import {
 @Component({
   selector: 'co-heatmap-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
@@ -176,6 +179,7 @@ export class CoHeatmapChart {
 @Component({
   selector: 'co-histogram-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
@@ -254,9 +258,11 @@ export class CoHeatmapChart {
   ],
 })
 export class CoHistogramChart {
+  private readonly colorDir = inject(CoColorDirective);
+
   readonly values = input<readonly number[]>([]);
   readonly binCount = input<number>(8);
-  readonly color = input<string>('var(--co-accent, #1652cc)');
+  protected readonly color = computed(() => this.colorDir.resolvedColor() ?? 'var(--co-accent, #1652cc)');
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
@@ -329,6 +335,7 @@ export class CoHistogramChart {
 @Component({
   selector: 'co-scatter-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
@@ -505,6 +512,7 @@ export class CoScatterChart {
 @Component({
   selector: 'co-gauge-chart',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },
@@ -586,12 +594,14 @@ export class CoScatterChart {
   ],
 })
 export class CoGaugeChart {
+  private readonly colorDir = inject(CoColorDirective);
+
   readonly value = input<number>(0);
   readonly min = input<number>(0);
   readonly max = input<number>(100);
   readonly unit = input<string>('%');
   readonly thresholds = input<readonly CoGaugeThreshold[]>([]);
-  readonly color = input<string>('var(--co-accent, #1652cc)');
+  protected readonly color = computed(() => this.colorDir.resolvedColor() ?? 'var(--co-accent, #1652cc)');
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
@@ -628,6 +638,7 @@ export class CoGaugeChart {
 @Component({
   selector: 'co-sparkline',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -746,10 +757,12 @@ export class CoGaugeChart {
   ],
 })
 export class CoSparkline {
+  private readonly colorDir = inject(CoColorDirective);
+
   readonly data = input<readonly number[]>([]);
   readonly width = input<number>(140);
   readonly height = input<number>(36);
-  readonly color = input<string>('var(--co-accent, #1652cc)');
+  protected readonly color = computed(() => this.colorDir.resolvedColor() ?? 'var(--co-accent, #1652cc)');
   readonly fill = input<boolean>(true);
   readonly showEndDot = input<boolean>(true);
   readonly ariaLabel = input<string>('Trend sparkline');
@@ -836,6 +849,7 @@ export class CoSparkline {
 @Component({
   selector: 'co-kpi-card',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoSparkline],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -964,6 +978,7 @@ export class CoKpiCard {
 @Component({
   selector: 'co-data-table',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoChartFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },

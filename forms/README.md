@@ -1,6 +1,37 @@
 # `@co-company/angular/forms`
 
-Suite de controles de formulario reactivos standalone sobre **Angular Material** y **TC39 Temporal API** (cero uso de `Date` heredado), con resolución reactiva de mensajes de error personalizables mediante `CO_FORM_ERROR_MESSAGES` y `createControlErrorSignal()`. Incluye `CoInput`, `CoSelect`, `CoToggle`, `CoCheckbox`, `CoInputChips`, `CoDatePicker`, `CoTextarea`, `CoRadioGroup`, `CoAutocomplete`, las reexportaciones `CoColorPicker` y `CoProgressBar`, y el adaptador nativo `TemporalDateAdapter`.
+Suite unificada de 12 controles de formulario standalone sobre **Angular Material (M3)**, **TC39 Temporal API** (cero `Date` heredado), **ControlValueAccessor**, **Signal Forms (`[formField]`)** y personalización por propiedad `[color]` (con propagación automática a overlays `MatSelect`, `MatAutocomplete`, `MatDatepicker` y `MatTimepicker`).
+
+### 5 modos de enlace soportados en todos los controles
+
+| Modo | Ejemplo | Notas |
+| --- | --- | --- |
+| 1. `[control]` | `<co-input label="Nombre" [control]="ctrl" />` | `FormControl` directo |
+| 2. `formControlName` / `[formControl]` | `<co-select label="Rol" formControlName="role" [options]="opts" />` | Reactive Forms vía `ControlValueAccessor` |
+| 3. `[(ngModel)]` | `<co-slider label="Nivel" [(ngModel)]="level" />` | Template-driven Forms |
+| 4. Sin formulario | `<co-input [(value)]="val" />` / `<co-toggle [(checked)]="on" />` | `valueChange` / `checkedChange` solo en interacción del usuario |
+| 5. Signal Forms (`[formField]`) | `<co-input label="Correo" [formField]="myForm.email" />` | Implementa `FormValueControl<T>` / `FormCheckboxControl` |
+
+- **Regla de conflictos (dev):** combinar dos modos incompatibles en el mismo elemento (p. ej. `[control]` + `formControlName` o `[control]` + `[formField]`) lanza un `Error` descriptivo (`CoFormControl conflict`).
+- **Emisión limpia:** `valueChange` / `checkedChange` se emiten únicamente por acciones del usuario (nunca por `setValue()`, `reset()` ni `writeValue()`) y sin duplicados.
+- **Color por propiedad (`[color]`):** acepta `hex`, `rgb`, `hsl` y `oklch`; aísla el componente (y su overlay) del acento global conservando siempre los colores de error.
+
+### Tabla de estado de los 12 componentes
+
+| Componente | Selector | `[control]` | `formControlName` / `[formControl]` | `[(ngModel)]` | Standalone | `[formField]` | `[color]` + Overlays |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `CoInput` | `co-input` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
+| `CoSelect<T>` | `co-select` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ (+ `MatSelect` overlay) |
+| `CoAutocomplete<T>` | `co-autocomplete` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ (+ `MatAutocomplete` overlay) |
+| `CoTextarea` | `co-textarea` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
+| `CoInputChips` | `co-input-chips` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
+| `CoColorPicker` | `co-color-picker` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ (+ popover) |
+| `CoDatePicker` | `co-date-picker` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ (+ Date/Range/Time overlays) |
+| `CoSlider` | `co-slider` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
+| `CoRadioGroup<T>` | `co-radio-group` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
+| `CoToggle` | `co-toggle` | ✅ | ✅ | ✅ | `[(checked)]` | ✅ | ✅ |
+| `CoCheckbox` | `co-checkbox` | ✅ | ✅ | ✅ | `[(checked)]` | ✅ | ✅ |
+| `CoCheckboxGroup<T>` | `co-checkbox-group` | ✅ | ✅ | ✅ | `[(value)]` | ✅ | ✅ |
 
 ```ts
 import {
@@ -8,25 +39,22 @@ import {
   CoSelect,
   CoToggle,
   CoCheckbox,
+  CoCheckboxGroup,
   CoInputChips,
   CoDatePicker,
   CoTextarea,
   CoRadioGroup,
   CoAutocomplete,
   CoColorPicker,
+  CoSlider,
   CoProgressBar,
+  CoFormControlBase,
+  CoBooleanControlBase,
   TemporalDateAdapter,
   TEMPORAL_DATE_FORMATS,
   provideTemporalDateAdapter,
   DEFAULT_FORM_ERROR_MESSAGES,
   createControlErrorSignal,
-  type CoRadioOption,
-  type CoRadioVariant,
-  type CoAutocompleteOption,
-  type CoColorPickerVariant,
-  type CoProgressMode,
-  type CoProgressSize,
-  type CoProgressVariant,
 } from '@co-company/angular/forms';
 ```
 

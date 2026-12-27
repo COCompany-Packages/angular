@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -25,6 +26,7 @@ const DRAWER_EXIT_MS = 230;
 @Component({
   selector: 'co-drawer',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.title]': 'null' },

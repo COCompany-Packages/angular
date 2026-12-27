@@ -1,5 +1,6 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { isPlatformBrowser } from '@angular/common';
-import { Component, computed, DestroyRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -9,10 +10,11 @@ import {
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import type {
-  ConfirmModalData,
-  DocumentViewerModalData,
-  UploadFileModalData,
+import {
+  applyColorVarsToElement,
+  type ConfirmModalData,
+  type DocumentViewerModalData,
+  type UploadFileModalData,
 } from '@co-company/angular';
 import {
   CoBadge,
@@ -37,6 +39,7 @@ import { firstValueFrom } from 'rxjs';
 @Component({
   selector: 'co-confirm-modal',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatDialogTitle, MatDialogContent, MatDialogActions, CoButton],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
@@ -63,6 +66,13 @@ import { firstValueFrom } from 'rxjs';
 export class CoConfirmModal {
   readonly dialogRef = inject(MatDialogRef<CoConfirmModal, 'confirm' | undefined>);
   readonly data = inject<ConfirmModalData>(MAT_DIALOG_DATA);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    if (this.data.color) {
+      applyColorVarsToElement(this.hostEl.nativeElement, this.data.color);
+    }
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -82,6 +92,7 @@ export class CoConfirmDialogService {
 @Component({
   selector: 'co-upload-file-modal',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatDialogTitle, MatDialogContent, MatDialogActions, CoButton, CoUploadFile],
   template: `
     <h2 mat-dialog-title>{{ data.title || 'Upload files' }}</h2>
@@ -102,11 +113,19 @@ export class CoConfirmDialogService {
 export class CoUploadFileModal {
   readonly dialogRef = inject(MatDialogRef<CoUploadFileModal, File[] | undefined>);
   readonly data = inject<UploadFileModalData>(MAT_DIALOG_DATA);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    if (this.data.color) {
+      applyColorVarsToElement(this.hostEl.nativeElement, this.data.color);
+    }
+  }
 }
 
 @Component({
   selector: 'co-document-viewer',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoBadge, CoButton, CoStatePanel],
   template: `
     <div class="co-doc-modal">
@@ -294,6 +313,7 @@ export class CoUploadFileModal {
 export class CoDocumentViewer {
   readonly dialogRef = inject(MatDialogRef<CoDocumentViewer>);
   readonly data = inject<DocumentViewerModalData>(MAT_DIALOG_DATA);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);

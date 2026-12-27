@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from '@angular/core';
 import { type BadgeVariant, type MaterialIcon } from '@co-company/angular';
+import { CoColorDirective } from '@co-company/angular/directives';
 import { CoBadge, type CoBadgeShape } from './badge.component';
 import { CoIcon } from './icon.component';
 
@@ -22,6 +24,7 @@ export type CoButtonShape = 'default' | 'rounded' | 'pill' | 'circle';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CoBadge, CoIcon],
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   host: {
     '[class.co-btn-host--full]': 'fullWidth()',
   },
@@ -285,6 +288,8 @@ export type CoButtonShape = 'default' | 'rounded' | 'pill' | 'circle';
   ],
 })
 export class CoButton {
+  protected readonly colorDir = inject(CoColorDirective);
+
   readonly variant = input<CoButtonVariant>('solid');
   readonly size = input<CoButtonSize>('md');
   readonly type = input<'button' | 'submit' | 'reset'>('button');
@@ -298,7 +303,6 @@ export class CoButton {
   readonly shape = input<CoButtonShape>('default');
   /** Shorthand for `shape="pill"` (or `shape="circle"` when `iconOnly` is true). */
   readonly rounded = input<boolean>(false);
-  readonly color = input<string | null>(null);
   readonly ariaLabel = input<string>('');
   /** Optional trailing `CoBadge` text rendered inside the button (e.g. counters or status tags). */
   readonly badge = input<string | null>(null);
@@ -311,7 +315,7 @@ export class CoButton {
 
   readonly clicked = output<MouseEvent>();
 
-  protected readonly customColor = computed(() => this.color()?.trim() || null);
+  protected readonly customColor = computed(() => this.colorDir.resolvedColor());
   protected readonly isIconOnly = computed(() => this.iconOnly() || this.shape() === 'circle');
   protected readonly resolvedShape = computed<CoButtonShape>(() => {
     if (this.shape() !== 'default') return this.shape();

@@ -1,3 +1,4 @@
+import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryTransport } from '@co-company/logger/browser';
@@ -47,7 +48,7 @@ describe('@co-company/angular — Browser Logger Integration', () => {
 });
 
 describe('@co-company/angular — CoImage (co-image)', () => {
-  it('loads primary image after decode(), preserves aspect ratio, and uses lazy loading', async () => {
+  it('loads primary image after decode(), uses NgOptimizedImage for HTTP URLs, preserves aspect ratio, and defaults to unprotected', async () => {
     TestBed.configureTestingModule({ imports: [CoImage] });
     const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://cdn.example.com/hero.jpg');
@@ -58,7 +59,10 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     const frame = fixture.nativeElement.querySelector('.co-img-frame') as HTMLElement;
     const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
     expect(frame.style.aspectRatio).toBe('4 / 3');
+    expect(fixture.componentInstance.useOptimizedImage()).toBe(true);
     expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('draggable')).toBeNull();
+    expect(frame.classList.contains('co-img-frame--no-select')).toBe(false);
 
     Object.defineProperty(img, 'decode', {
       configurable: true,
@@ -72,10 +76,112 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     expect(frame.getAttribute('data-stage')).toBe('primary');
   });
 
+  it('automatically bypasses NgOptimizedImage for data: and blob: URLs without throwing', () => {
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('src', 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>');
+    fixture.componentRef.setInput('alt', 'Inline SVG');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.useOptimizedImage()).toBe(false);
+    const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+    expect(img).not.toBeNull();
+
+    fixture.componentRef.setInput('src', 'blob:http://localhost/demo-id');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.useOptimizedImage()).toBe(false);
+  });
+
+  it('supports opt-in granular deterrence flags and the dynamic protected preset', () => {
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('src', 'https://cdn.example.com/photo.jpg');
+    fixture.componentRef.setInput('alt', 'Protected asset');
+    fixture.componentRef.setInput('blockContextMenu', true);
+    fixture.detectChanges();
+
+    const frame = fixture.nativeElement.querySelector('.co-img-frame') as HTMLElement;
+    const ctxEvent = new MouseEvent('contextmenu', { cancelable: true });
+    frame.dispatchEvent(ctxEvent);
+    expect(ctxEvent.defaultPrevented).toBe(true);
+
+    // Drag still allowed because only blockContextMenu was enabled
+    const dragEvent = new Event('dragstart', { cancelable: true });
+    frame.dispatchEvent(dragEvent);
+    expect(dragEvent.defaultPrevented).toBe(false);
+    expect(fixture.nativeElement.querySelector('.co-img-shield')).toBeNull();
+
+    // Dynamically enable preset `protected` -> blocks all 4
+    fixture.componentRef.setInput('protected', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.effectiveBlockContextMenu()).toBe(true);
+    expect(fixture.componentInstance.effectiveBlockDrag()).toBe(true);
+    expect(fixture.componentInstance.effectiveBlockSelection()).toBe(true);
+    expect(fixture.componentInstance.effectiveBlockLongPress()).toBe(true);
+    expect(frame.classList.contains('co-img-frame--no-select')).toBe(true);
+    expect(frame.classList.contains('co-img-frame--no-long-press')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.co-img-shield')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('img')?.getAttribute('draggable')).toBe('false');
+
+    const blockedDrag = new Event('dragstart', { cancelable: true });
+    frame.dispatchEvent(blockedDrag);
+    expect(blockedDrag.defaultPrevented).toBe(true);
+  });
+
+  it('renders downloadable button when loaded and enforces protected precedence with warning', async () => {
+    const memoryTransport = new MemoryTransport();
+    TestBed.configureTestingModule({
+      imports: [CoImage],
+      providers: [
+        provideCoLogger({
+          service: 'image-test',
+          level: 'warn',
+          transports: [memoryTransport],
+        }),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('src', 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>');
+    fixture.componentRef.setInput('alt', 'Downloadable asset');
+    fixture.componentRef.setInput('downloadable', true);
+    fixture.componentRef.setInput('downloadFilename', 'banner.svg');
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+    Object.defineProperty(img, 'decode', {
+      configurable: true,
+      value: vi.fn().mockResolvedValue(undefined),
+    });
+    await fixture.componentInstance.handleLoad({ target: img } as unknown as Event);
+    fixture.detectChanges();
+
+    const downloadSpy = vi.fn();
+    fixture.componentInstance.downloadRequested.subscribe(downloadSpy);
+
+    const btn = fixture.nativeElement.querySelector('.co-img-download-btn button') as HTMLButtonElement;
+    expect(btn).not.toBeNull();
+    btn.click();
+    expect(downloadSpy).toHaveBeenCalledWith({
+      src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
+      filename: 'banner.svg',
+    });
+
+    // Combining protected + downloadable -> protected wins, download hidden & warning logged
+    fixture.componentRef.setInput('protected', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canDownload()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.co-img-download-btn')).toBeNull();
+    expect(memoryTransport.entries.some((e) => e.record.message.includes('protected'))).toBe(true);
+  });
+
   it('falls back to secondary image on error or decode failure, then centered text if both fail', async () => {
     TestBed.configureTestingModule({ imports: [CoImage] });
     const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://cdn.example.com/broken.jpg');
+    fixture.componentRef.setInput('alt', 'Broken image');
     fixture.componentRef.setInput('fallbackSrc', 'https://cdn.example.com/backup.jpg');
     fixture.componentRef.setInput('fallbackText', 'No preview available');
     fixture.detectChanges();
@@ -83,7 +189,6 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     const failedEvents: { failedSrc: string; reason: string }[] = [];
     fixture.componentInstance.loadFailed.subscribe((ev) => failedEvents.push(ev));
 
-    // Simulate decode failure on primary
     const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
     Object.defineProperty(img, 'decode', {
       configurable: true,
@@ -98,7 +203,6 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     });
     expect(fixture.componentInstance.activeSrc()).toBe('https://cdn.example.com/backup.jpg');
 
-    // Now secondary also errors -> text stage
     fixture.componentInstance.handleError('error-event');
     fixture.detectChanges();
 
@@ -114,6 +218,7 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     TestBed.configureTestingModule({ imports: [CoImage] });
     const fixture = TestBed.createComponent(CoImage);
     fixture.componentRef.setInput('src', 'https://slow.example.com/pic.png');
+    fixture.componentRef.setInput('alt', 'Slow asset');
     fixture.componentRef.setInput('fallbackText', 'Timed out');
     fixture.componentRef.setInput('timeoutMs', 250);
     fixture.detectChanges();
@@ -124,6 +229,22 @@ describe('@co-company/angular — CoImage (co-image)', () => {
 
     expect(fixture.componentInstance.stage()).toBe('text');
     expect(fixture.nativeElement.textContent).toContain('Timed Out');
+  });
+
+  it('renders cleanly on server platform (SSR) without touching browser APIs', () => {
+    TestBed.configureTestingModule({
+      imports: [CoImage],
+      providers: [{ provide: PLATFORM_ID, useValue: 'server' }],
+    });
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('src', 'https://cdn.example.com/ssr.jpg');
+    fixture.componentRef.setInput('alt', 'SSR image');
+    fixture.componentRef.setInput('priority', true);
+    fixture.componentRef.setInput('protected', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.co-img-frame')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('img')).not.toBeNull();
   });
 
   it('recovers automatically after SSR hydration when an image already failed before listeners attached', async () => {
@@ -142,6 +263,7 @@ describe('@co-company/angular — CoImage (co-image)', () => {
       TestBed.configureTestingModule({ imports: [CoImage] });
       const fixture = TestBed.createComponent(CoImage);
       fixture.componentRef.setInput('src', '/assets/missing.png');
+      fixture.componentRef.setInput('alt', 'Missing asset');
       fixture.componentRef.setInput('fallbackText', 'Recovered fallback');
       fixture.detectChanges();
       await fixture.whenStable();

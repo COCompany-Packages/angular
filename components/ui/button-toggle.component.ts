@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { isPlatformBrowser } from '@angular/common';
 import {
   afterRenderEffect,
@@ -45,6 +46,7 @@ interface IndicatorGeometry {
 @Component({
   selector: 'co-button-toggle',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CoIcon],
   providers: [

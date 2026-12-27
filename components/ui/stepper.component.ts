@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
 import type { MaterialIcon } from '@co-company/angular';
 import { CoButton } from './button.component';
@@ -23,6 +24,7 @@ export interface CoStepperStep {
 @Component({
   selector: 'co-stepper',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoIcon, CoButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

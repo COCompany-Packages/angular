@@ -1,3 +1,4 @@
+import { CoColorDirective } from '@co-company/angular/directives';
 import { SelectionModel } from '@angular/cdk/collections';
 import { isPlatformBrowser, NgComponentOutlet } from '@angular/common';
 import {
@@ -5,6 +6,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   output,
@@ -27,6 +29,7 @@ import { MatSlideToggleModule, type MatSlideToggleChange } from '@angular/materi
 import { MatSort, MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import {
+  applyColorVarsToElement,
   CO_TABLE_PREFERENCES,
   type ActionTable,
   type ColumnTableCell,
@@ -58,6 +61,7 @@ function isComponentColumn<T>(
 @Component({
   selector: 'co-table',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [
     NgComponentOutlet,
     MatTableModule,
@@ -377,6 +381,7 @@ export interface DataButtonTable<T> {
 @Component({
   selector: 'co-table-button',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton],
   template: `
     <co-button
@@ -415,6 +420,7 @@ export interface DataToggleTable<T> {
 @Component({
   selector: 'co-table-toggle',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatSlideToggleModule],
   template: `
     <mat-slide-toggle
@@ -446,6 +452,7 @@ export interface DataConditionalTableCell<T> {
 @Component({
   selector: 'co-conditional-table-cell',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [NgComponentOutlet],
   template: `
     @if (matched()) {
@@ -463,6 +470,7 @@ export class CoConditionalTableCell<T = unknown> {
 @Component({
   selector: 'co-parallel-cell',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [NgComponentOutlet],
   template: `
     <div class="co-parallel">
@@ -520,6 +528,7 @@ export interface ModalFilterData {
   readonly clearLabel?: string;
   readonly cancelLabel?: string;
   readonly applyLabel?: string;
+  readonly color?: string | null;
 }
 
 export interface FilterTableEvent<T = Record<string, unknown>> {
@@ -626,6 +635,7 @@ function deserializeFilterValues(
 @Component({
   selector: 'co-modal-filter',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   providers: [
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
@@ -847,6 +857,7 @@ function deserializeFilterValues(
 export class CoModalFilter {
   readonly dialogRef = inject(MatDialogRef<CoModalFilter, FilterTableEvent | undefined>);
   readonly data = inject<ModalFilterData>(MAT_DIALOG_DATA);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly form: FormGroup;
@@ -854,6 +865,9 @@ export class CoModalFilter {
   protected readonly activeCount = signal<number>(0);
 
   constructor() {
+    if (this.data.color) {
+      applyColorVarsToElement(this.hostEl.nativeElement, this.data.color);
+    }
     const cols = this.data.columns ?? 'auto';
     this.twoColumns = cols === 2 || (cols === 'auto' && this.data.controls.length >= 3);
 
@@ -890,6 +904,7 @@ export class CoModalFilter {
 @Component({
   selector: 'co-table-filter',
   standalone: true,
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton],
   template: `
     <co-button
@@ -914,6 +929,7 @@ export class CoModalFilter {
 export class CoTableFilter<T = Record<string, unknown>> {
   private readonly dialog = inject(MatDialog);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly colorDir = inject(CoColorDirective);
 
   readonly controls = input.required<readonly ModalFilterControl[]>();
   /** Optional external filter values; each instance also remembers its own last applied values automatically. */
@@ -996,6 +1012,7 @@ export class CoTableFilter<T = Record<string, unknown>> {
           clearLabel: this.clearLabel(),
           cancelLabel: this.cancelLabel(),
           applyLabel: this.applyLabel(),
+          color: this.colorDir.resolvedColor(),
         },
         maxWidth: '94vw',
         panelClass: ['co-filter-dialog'],

@@ -13,24 +13,13 @@ import {
   PLATFORM_ID,
   signal,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { type MaterialIcon } from '@co-company/angular';
-import { CoBadge } from './badge.component';
+import { CoColorDirective } from '@co-company/angular/directives';
 import { CoIcon } from './icon.component';
+import { CoMenuPanel, type CoMenuItem } from './menu-panel.component';
 
-export interface CoMenuItem {
-  readonly id?: string;
-  readonly label: string;
-  readonly icon?: MaterialIcon;
-  readonly shortcut?: string;
-  readonly description?: string;
-  readonly disabled?: boolean;
-  readonly hidden?: boolean;
-  readonly danger?: boolean;
-  readonly dividerBefore?: boolean;
-  readonly action?: () => void;
-}
+export type { CoMenuItem } from './menu-panel.component';
 
 export type CoMenuAlign = 'start' | 'end';
 export type CoMenuPosition = 'below' | 'above';
@@ -38,14 +27,16 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
 
 /**
  * Standalone contextual action menu (`co-menu`) usable anywhere outside or inside tables.
- * Supports keyboard navigation (Arrows, Home, End, Escape), smooth scale+fade animations,
- * danger actions, dividers, shortcuts, custom triggers via `[coMenuTrigger]`, and `--co-menu-*` tokens.
+ * Composes `CoMenuPanel` for consistent rendering, submenus, keyboard navigation,
+ * smooth scale+fade animations, custom triggers via `[coMenuTrigger]`, `--co-menu-*` tokens,
+ * and per-component `[color]`.
  */
 @Component({
   selector: 'co-menu',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CoBadge, CoIcon],
+  imports: [CoIcon, CoMenuPanel],
+  hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   template: `
     <div class="co-menu-root">
       <div class="co-menu-trigger-wrap" (click)="onCustomTriggerClick($event)">
@@ -88,7 +79,6 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
         <div
           #panelEl
           class="co-menu-panel"
-          role="menu"
           [class.co-menu-panel--fixed]="useFixedPosition()"
           [class.co-menu-panel--end]="align() === 'end'"
           [class.co-menu-panel--above]="resolvedPosition() === 'above'"
@@ -98,45 +88,17 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
           [style.bottom]="useFixedPosition() ? fixedStyle().bottom : null"
           [style.left]="useFixedPosition() ? fixedStyle().left : null"
           [style.right]="useFixedPosition() ? fixedStyle().right : null"
-          [attr.aria-label]="triggerLabel() || triggerAriaLabel()"
           (click)="$event.stopPropagation()"
-          (keydown)="onPanelKeydown($event)"
         >
-          @for (item of visibleItems(); track item.id ?? item.label; let idx = $index) {
-            @if (item.dividerBefore && idx > 0) {
-              <div class="co-menu-divider" role="separator"></div>
-            }
-            <button
-              #menuItemBtn
-              type="button"
-              role="menuitem"
-              class="co-menu-item"
-              [class.co-menu-item--danger]="item.danger ?? false"
-              [disabled]="item.disabled ?? false"
-              (click)="selectItem(item, $event)"
-            >
-              @if (item.icon) {
-                <co-icon class="co-menu-item-icon" [icon]="item.icon" size="1.1rem" />
-              }
-              <span class="co-menu-item-body">
-                <span class="co-menu-item-label">{{ item.label }}</span>
-                @if (item.description) {
-                  <small class="co-menu-item-desc">{{ item.description }}</small>
-                }
-              </span>
-              @if (item.shortcut) {
-                <co-badge
-                  class="co-menu-item-shortcut"
-                  [text]="item.shortcut"
-                  variant="neutral"
-                  shape="rounded"
-                  size="sm"
-                  [bordered]="true"
-                  [monospace]="true"
-                />
-              }
-            </button>
-          }
+          <co-menu-panel
+            #menuPanel
+            [items]="visibleItems()"
+            [ariaLabel]="triggerLabel() || triggerAriaLabel()"
+            [color]="colorDir.resolvedColor()"
+            [submenuFlipLeft]="align() === 'end'"
+            (itemSelect)="selectItem($event)"
+            (requestClose)="close()"
+          />
         </div>
       }
     </div>
@@ -262,9 +224,6 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
         top: calc(100% + 6px);
         left: 0;
         z-index: 1350;
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
         padding: 0.35rem;
         border-radius: var(--co-menu-radius, var(--co-radius-lg, 10px));
         background: var(--co-menu-bg, var(--co-surface-layer-1, #ffffff));
@@ -280,7 +239,7 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
         right: auto;
         bottom: auto;
         max-height: min(340px, calc(100vh - 16px));
-        overflow-y: auto;
+        overflow: visible;
       }
       .co-menu-panel--end {
         left: auto;
@@ -330,106 +289,10 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
           transform: scale(0.96);
         }
       }
-      .co-menu-divider {
-        height: 1px;
-        margin: 0.25rem 0.4rem;
-        background: var(--co-menu-border, var(--co-border-subtle, #deded9));
-      }
-      .co-menu-item {
-        appearance: none;
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: 0.7rem;
-        padding: 0.52rem 0.75rem;
-        border: none;
-        border-radius: var(--co-radius-md, 6px);
-        background: transparent;
-        color: var(--co-menu-text, var(--co-text-primary, #1d1d1b));
-        font-family: inherit;
-        font-size: 0.86rem;
-        font-weight: 500;
-        line-height: 1.3;
-        text-align: left;
-        cursor: pointer;
-        white-space: nowrap;
-        transition:
-          background 140ms ease,
-          color 140ms ease,
-          transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      .co-menu-item:hover:not(:disabled),
-      .co-menu-item:focus-visible:not(:disabled) {
-        background: var(--co-menu-hover-bg, var(--co-surface-layer-2, #ecece9));
-        outline: none;
-      }
-      .co-menu-item:active:not(:disabled) {
-        transform: scale(0.985);
-      }
-      .co-menu-item:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-      .co-menu-item-icon {
-        color: var(--co-menu-muted, var(--co-text-secondary, #4a4a46));
-        flex-shrink: 0;
-        transition: color 140ms ease;
-      }
-      .co-menu-item:hover:not(:disabled) .co-menu-item-icon {
-        color: var(--co-accent, #1652cc);
-      }
-      .co-menu-item--danger {
-        color: var(--co-menu-danger, var(--co-status-error, #c91d26));
-      }
-      .co-menu-item--danger .co-menu-item-icon {
-        color: var(--co-menu-danger, var(--co-status-error, #c91d26));
-      }
-      .co-menu-item--danger:hover:not(:disabled),
-      .co-menu-item--danger:focus-visible:not(:disabled) {
-        background: var(--co-status-error-bg, rgba(201, 29, 38, 0.12));
-        color: var(--co-menu-danger, var(--co-status-error, #c91d26));
-      }
-      .co-menu-item--danger:hover:not(:disabled) .co-menu-item-icon {
-        color: var(--co-menu-danger, var(--co-status-error, #c91d26));
-      }
-      .co-menu-item-body {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
-      }
-      .co-menu-item-label {
-        display: inline-block;
-        line-height: 1.15;
-        text-box-trim: trim-both;
-        text-box-edge: cap alphabetic;
-      }
-      .co-menu-item-desc {
-        font-size: 0.74rem;
-        font-weight: 400;
-        color: var(--co-menu-muted, var(--co-text-secondary, #4a4a46));
-      }
-      .co-menu-item-shortcut {
-        margin-left: auto;
-      }
-      .co-menu-item:hover:not(:disabled) .co-menu-item-shortcut,
-      .co-menu-item:focus-visible:not(:disabled) .co-menu-item-shortcut {
-        --co-badge-color: var(--co-accent, #1652cc);
-        --co-badge-bg: color-mix(in srgb, var(--co-accent, #1652cc) 14%, transparent);
-        --co-badge-border: color-mix(in srgb, var(--co-accent, #1652cc) 48%, transparent);
-      }
-      .co-menu-item--danger:hover:not(:disabled) .co-menu-item-shortcut,
-      .co-menu-item--danger:focus-visible:not(:disabled) .co-menu-item-shortcut {
-        --co-badge-color: var(--co-menu-danger, var(--co-status-error, #c91d26));
-        --co-badge-bg: color-mix(in srgb, var(--co-status-error, #c91d26) 14%, transparent);
-        --co-badge-border: color-mix(in srgb, var(--co-status-error, #c91d26) 45%, transparent);
-      }
       @media (prefers-reduced-motion: reduce) {
         .co-menu-trigger,
         .co-menu-trigger-caret,
-        .co-menu-panel,
-        .co-menu-item {
+        .co-menu-panel {
           animation: none;
           transition: none;
         }
@@ -441,6 +304,7 @@ export class CoMenu {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly colorDir = inject(CoColorDirective);
 
   readonly items = input.required<readonly CoMenuItem[]>();
   readonly triggerIcon = input<MaterialIcon>('more_vert');
@@ -459,7 +323,7 @@ export class CoMenu {
 
   private readonly customTrigger = contentChild<ElementRef>('coMenuTrigger');
   private readonly panelEl = viewChild<ElementRef<HTMLElement>>('panelEl');
-  private readonly itemButtons = viewChildren<ElementRef<HTMLButtonElement>>('menuItemBtn');
+  private readonly menuPanel = viewChild<CoMenuPanel>('menuPanel');
 
   protected readonly isOpen = signal(false);
   protected readonly rendered = signal(false);
@@ -540,8 +404,7 @@ export class CoMenu {
     this.toggle(event);
   }
 
-  protected selectItem(item: CoMenuItem, event: Event): void {
-    event.stopPropagation();
+  protected selectItem(item: CoMenuItem): void {
     if (item.disabled) return;
     item.action?.();
     this.itemSelect.emit(item);
@@ -555,34 +418,13 @@ export class CoMenu {
       if (!this.isOpen()) {
         event.preventDefault();
         this.open();
-        this.focusItemByIndex(0);
+        if (this.focusTimer !== null) clearTimeout(this.focusTimer);
+        this.focusTimer = setTimeout(() => {
+          this.focusTimer = null;
+          this.menuPanel()?.focusFirst();
+        }, 10);
       }
     } else if (event.key === 'Escape' && this.isOpen()) {
-      event.preventDefault();
-      this.close();
-    }
-  }
-
-  protected onPanelKeydown(event: KeyboardEvent): void {
-    const enabled = this.itemButtons()
-      .map((ref) => ref.nativeElement)
-      .filter((el) => !el.disabled);
-    if (enabled.length === 0) return;
-
-    const currentIdx = enabled.findIndex((el) => el === document.activeElement);
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      enabled[(currentIdx + 1) % enabled.length]?.focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      enabled[(currentIdx - 1 + enabled.length) % enabled.length]?.focus();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      enabled[0]?.focus();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      enabled[enabled.length - 1]?.focus();
-    } else if (event.key === 'Escape') {
       event.preventDefault();
       this.close();
     }
@@ -612,7 +454,6 @@ export class CoMenu {
     }
     const rect = this.hostRef.nativeElement.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) {
-      // Fallback for non-layout test environments (e.g., jsdom)
       this.useFixedPosition.set(false);
       this.resolvedPosition.set(this.position());
       return;
@@ -644,16 +485,5 @@ export class CoMenu {
         : { left: `${Math.max(margin, rect.left)}px`, right: null };
 
     this.fixedStyle.set({ ...vertical, ...horizontal });
-  }
-
-  private focusItemByIndex(index: number): void {
-    if (this.focusTimer !== null) clearTimeout(this.focusTimer);
-    this.focusTimer = setTimeout(() => {
-      this.focusTimer = null;
-      const enabled = this.itemButtons()
-        .map((ref) => ref.nativeElement)
-        .filter((el) => !el.disabled);
-      enabled[index]?.focus();
-    }, 10);
   }
 }
