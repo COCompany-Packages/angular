@@ -63,8 +63,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
       [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Video player'"
       tabindex="0"
-      (pointermove)="onPointerActivity()"
-      (mousemove)="onPointerActivity()"
+      (pointermove)="onPointerActivity($event)"
+      (mousemove)="onPointerActivity($event)"
       (mouseenter)="onPointerActivity()"
       (mouseleave)="onPointerLeave()"
       (touchstart)="onPointerActivity()"
@@ -455,6 +455,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     triggerIcon="tune"
                     [triggerAriaLabel]="labels().quality || 'Video quality'"
                     [items]="qualityMenuItems()"
+                    (openedChange)="onQualityMenuOpenedChange($event)"
                   />
                 }
 
@@ -768,7 +769,14 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
           transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
-      /* Auto-hide chrome smoothly during active playback (never trap/hide cursor) */
+      /* Auto-hide chrome & mouse cursor together smoothly during active playback */
+      .co-video-player--chrome-hidden,
+      .co-video-player--chrome-hidden .co-video-click-shield,
+      .co-video-player--chrome-hidden .co-video-element,
+      .co-video-player--chrome-hidden .co-video-controls-bar,
+      .co-video-player--chrome-hidden .co-video-controls-bar * {
+        cursor: none !important;
+      }
       .co-video-player--chrome-hidden .co-video-overlay-top {
         opacity: 0;
         transform: translateY(-6px);
@@ -1099,11 +1107,14 @@ export class CoVideoPlayerComponent {
   protected readonly centerFlash = signal<'play' | 'pause' | 'rewind' | 'forward' | null>(null);
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private flashTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastPointerX: number | null = null;
+  private lastPointerY: number | null = null;
+  protected readonly qualityMenuOpen = signal<boolean>(false);
 
   protected readonly chromeVisible = computed(() => {
     const state = this.snap().state;
     if (state !== 'playing') return true;
-    return this.pointerActive() || this.controlsHovered();
+    return this.pointerActive() || this.controlsHovered() || this.qualityMenuOpen();
   });
 
   protected readonly liveBgStyle = computed(() => {
@@ -1259,9 +1270,9 @@ export class CoVideoPlayerComponent {
         return Boolean(fsEl && stage && (fsEl === stage || stage.contains(fsEl)));
       };
 
-      const onGlobalPointerMove = () => {
+      const onGlobalPointerMove = (ev: MouseEvent | PointerEvent) => {
         if (this.isFullscreen() || isThisFullscreen()) {
-          this.onPointerActivity();
+          this.onPointerActivity(ev);
         }
       };
       const onGlobalKeydown = (ev: KeyboardEvent) => {
@@ -1378,8 +1389,27 @@ export class CoVideoPlayerComponent {
     return this.videoEl()?.nativeElement ?? null;
   }
 
-  protected onPointerActivity(): void {
+  protected onPointerActivity(event?: MouseEvent | PointerEvent): void {
+    if (event) {
+      const { clientX, clientY } = event;
+      // Ignore synthetic zero-delta mousemove events triggered by browsers when toggling `cursor: none`.
+      if (this.lastPointerX === clientX && this.lastPointerY === clientY) {
+        return;
+      }
+      this.lastPointerX = clientX;
+      this.lastPointerY = clientY;
+    }
     this.wakeControls(false);
+  }
+
+  protected onQualityMenuOpenedChange(opened: boolean): void {
+    this.qualityMenuOpen.set(opened);
+    if (opened) {
+      this.pointerActive.set(true);
+      this.clearHideTimer();
+    } else if (this.snap().state === 'playing' && !this.controlsHovered()) {
+      this.scheduleChromeHide();
+    }
   }
 
   protected onControlsHoverChange(hovered: boolean): void {

@@ -574,6 +574,27 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     await vi.advanceTimersByTimeAsync(150);
     fix.detectChanges();
     expect(fix.nativeElement.querySelector('.co-menu-panel')).toBeNull();
+
+    // Menu inside a transformed containing block (e.g. video controls bar) anchors relative to the container
+    const wrapper = document.createElement('div');
+    wrapper.style.transform = 'translateY(0px)';
+    wrapper.getBoundingClientRect = () =>
+      ({ top: 100, left: 200, right: 900, bottom: 500, width: 700, height: 400 } as DOMRect);
+    const hostEl = fix.nativeElement as HTMLElement;
+    const origParent = hostEl.parentElement;
+    wrapper.appendChild(hostEl);
+    document.body.appendChild(wrapper);
+    hostEl.getBoundingClientRect = () =>
+      ({ top: 450, left: 820, right: 854, bottom: 484, width: 34, height: 34 } as DOMRect);
+    fix.componentRef.setInput('position', 'above');
+    fix.componentRef.setInput('align', 'end');
+    fix.componentInstance.open();
+    fix.detectChanges();
+    const panel = hostEl.querySelector('.co-menu-panel') as HTMLElement;
+    expect(panel.style.right).toBe('46px');
+    expect(panel.style.bottom).toBe('56px');
+    if (origParent) origParent.appendChild(hostEl);
+    wrapper.remove();
     fix.destroy();
   });
 

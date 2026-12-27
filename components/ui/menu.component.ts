@@ -444,6 +444,35 @@ export class CoMenu {
     }
   }
 
+  private findFixedContainingBlock(el: HTMLElement): HTMLElement | null {
+    let cur = el.parentElement;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const style = window.getComputedStyle(cur);
+      const hasTransform = style.transform && style.transform !== 'none';
+      const hasPerspective = style.perspective && style.perspective !== 'none';
+      const hasFilter = style.filter && style.filter !== 'none';
+      const backdropFilter =
+        (style as CSSStyleDeclaration & { backdropFilter?: string }).backdropFilter ?? '';
+      const hasBackdrop = backdropFilter !== '' && backdropFilter !== 'none';
+      const willChange = style.willChange || '';
+      const hasWillChange = /\b(?:transform|perspective|filter|backdrop-filter)\b/.test(willChange);
+      const contain = style.contain || '';
+      const hasContain = /\b(?:paint|layout|strict|content)\b/.test(contain);
+      if (
+        hasTransform ||
+        hasPerspective ||
+        hasFilter ||
+        hasBackdrop ||
+        hasWillChange ||
+        hasContain
+      ) {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
   private updateViewportPosition(): void {
     if (!isPlatformBrowser(this.platformId)) {
       this.useFixedPosition.set(false);
@@ -471,6 +500,35 @@ export class CoMenu {
 
     this.resolvedPosition.set(placement);
     this.useFixedPosition.set(true);
+
+    // Account for CSS ancestors that establish a `position: fixed` containing block
+    // (e.g. transformed overlays such as video control bars, modals, or drawers).
+    const cb = this.findFixedContainingBlock(this.hostRef.nativeElement);
+    if (cb) {
+      const cbRect = cb.getBoundingClientRect();
+      const cbStyle = window.getComputedStyle(cb);
+      const bl = Number.parseFloat(cbStyle.borderLeftWidth) || 0;
+      const bt = Number.parseFloat(cbStyle.borderTopWidth) || 0;
+      const br = Number.parseFloat(cbStyle.borderRightWidth) || 0;
+      const bb = Number.parseFloat(cbStyle.borderBottomWidth) || 0;
+      const padLeft = cbRect.left + bl;
+      const padTop = cbRect.top + bt;
+      const padRight = cbRect.right - br;
+      const padBottom = cbRect.bottom - bb;
+
+      const vertical =
+        placement === 'above'
+          ? { top: null, bottom: `${padBottom - rect.top + gap}px` }
+          : { top: `${rect.bottom + gap - padTop}px`, bottom: null };
+
+      const horizontal =
+        this.align() === 'end'
+          ? { left: null, right: `${padRight - rect.right}px` }
+          : { left: `${rect.left - padLeft}px`, right: null };
+
+      this.fixedStyle.set({ ...vertical, ...horizontal });
+      return;
+    }
 
     const vertical =
       placement === 'above'

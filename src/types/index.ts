@@ -235,6 +235,7 @@ export interface ActionTable<T> {
 
 export interface ServerSideConfig {
   readonly totalItems: number;
+  readonly pageIndex?: number;
   readonly loading?: boolean;
 }
 

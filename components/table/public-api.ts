@@ -159,6 +159,7 @@ function isComponentColumn<T>(
       @if (showPaginator()) {
         <mat-paginator
           [length]="totalLength()"
+          [pageIndex]="config().server?.pageIndex ?? 0"
           [pageSize]="initialPageSize()"
           [pageSizeOptions]="pageSizeOptions()"
           showFirstLastButtons
