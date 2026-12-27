@@ -6,6 +6,18 @@ All automated npm releases and changes for `@co-company/angular` are recorded in
 
 <!-- releases -->
 
+## [v1.5.1] - 2026-12-27
+
+- **npm package:** [`@co-company/angular@1.5.1`](https://www.npmjs.com/package/@co-company/angular/v/1.5.1)
+- **Published at (UTC):** `2026-12-27T02:10:07.501931885Z`
+- **Release type:** `patch` | **Pipeline:** GitHub Actions | **Commit:** `7564d98`
+
+### Fixes
+- fix: icons in shell (`1991e3a`)
+
+### Maintenance & Other Changes
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`7564d98`)
+
 ## [v1.5.0] - 2026-12-27
 
 - **npm package:** [`@co-company/angular@1.5.0`](https://www.npmjs.com/package/@co-company/angular/v/1.5.0)
