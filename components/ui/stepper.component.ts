@@ -374,7 +374,8 @@ export interface CoStepperStep {
       }
 
       .co-stepper-viewport {
-        overflow: hidden;
+        overflow-x: clip;
+        overflow-y: visible;
         border-radius: var(--co-radius-sm, 4px);
       }
       .co-stepper-content {

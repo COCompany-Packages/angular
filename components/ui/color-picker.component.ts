@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 import { CoIcon } from './icon.component';
+import { findFixedContainingBlock, getFixedContainingBlockBox } from './overlay-position.utils';
 
 export type CoColorPickerVariant = 'pill' | 'field';
 export type CoColorPickerSize = 'sm' | 'md' | 'lg';
@@ -143,7 +144,7 @@ function hsvToHex(h: number, s: number, v: number): string {
             }
           </span>
         }
-        <div class="co-color-field">
+        <div #anchorEl class="co-color-field">
           <button
             type="button"
             class="co-color-swatch-btn"
@@ -186,6 +187,7 @@ function hsvToHex(h: number, s: number, v: number): string {
         }
       } @else {
         <button
+          #anchorEl
           type="button"
           class="co-color-pill"
           [class.co-color-pill--sm]="size() === 'sm'"
@@ -216,9 +218,16 @@ function hsvToHex(h: number, s: number, v: number): string {
 
       @if (rendered()) {
         <div
+          #popoverEl
           class="co-color-popover"
+          [class.co-color-popover--fixed]="useFixedPosition()"
+          [class.co-color-popover--above]="openAbove()"
           [class.co-color-popover--closing]="closing()"
           [class.co-color-popover--align-right]="alignRight()"
+          [style.top]="useFixedPosition() ? fixedStyle().top : null"
+          [style.bottom]="useFixedPosition() ? fixedStyle().bottom : null"
+          [style.left]="useFixedPosition() ? fixedStyle().left : null"
+          [style.right]="useFixedPosition() ? fixedStyle().right : null"
           role="dialog"
           [attr.aria-label]="label() || ariaLabel()"
         >
@@ -500,7 +509,7 @@ function hsvToHex(h: number, s: number, v: number): string {
         position: absolute;
         top: calc(100% + 8px);
         left: 0;
-        z-index: var(--co-z-popover, 1100);
+        z-index: var(--co-z-popover, 1350);
         width: 248px;
         padding: 0.75rem;
         display: flex;
@@ -514,10 +523,28 @@ function hsvToHex(h: number, s: number, v: number): string {
         transform-origin: top left;
         animation: co-color-pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
+      .co-color-popover--fixed {
+        position: fixed;
+        top: auto;
+        right: auto;
+        bottom: auto;
+        left: auto;
+        max-height: calc(100vh - 16px);
+        overflow-y: auto;
+      }
       .co-color-popover--align-right {
         left: auto;
         right: 0;
         transform-origin: top right;
+      }
+      .co-color-popover--above {
+        top: auto;
+        bottom: calc(100% + 8px);
+        transform-origin: bottom left;
+        animation-name: co-color-pop-in-above;
+      }
+      .co-color-popover--above.co-color-popover--align-right {
+        transform-origin: bottom right;
       }
       .co-color-popover--closing {
         pointer-events: none;
@@ -701,6 +728,16 @@ function hsvToHex(h: number, s: number, v: number): string {
           transform: translate3d(0, 0, 0) scale(1);
         }
       }
+      @keyframes co-color-pop-in-above {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 6px, 0) scale(0.96);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
       @keyframes co-color-pop-out {
         from {
           opacity: 1;
@@ -725,6 +762,8 @@ function hsvToHex(h: number, s: number, v: number): string {
 })
 export class CoColorPicker extends CoFormControlBase<string> {
   private readonly rootEl = viewChild<ElementRef<HTMLElement>>('rootEl');
+  private readonly anchorEl = viewChild<ElementRef<HTMLElement>>('anchorEl');
+  private readonly popoverEl = viewChild<ElementRef<HTMLElement>>('popoverEl');
   private readonly svPadEl = viewChild<ElementRef<HTMLElement>>('svPadEl');
 
   readonly variant = input<CoColorPickerVariant>('pill');
@@ -743,6 +782,14 @@ export class CoColorPicker extends CoFormControlBase<string> {
   protected readonly rendered = signal<boolean>(false);
   protected readonly closing = signal<boolean>(false);
   protected readonly alignRight = signal<boolean>(false);
+  protected readonly openAbove = signal<boolean>(false);
+  protected readonly useFixedPosition = signal<boolean>(false);
+  protected readonly fixedStyle = signal<{
+    readonly top: string | null;
+    readonly bottom: string | null;
+    readonly left: string | null;
+    readonly right: string | null;
+  }>({ top: null, bottom: null, left: null, right: null });
   protected readonly hsv = signal<HsvColor>(hexToHsv('#1652CC'));
   protected readonly hexDraft = signal<string>('#1652CC');
 
@@ -814,11 +861,29 @@ export class CoColorPicker extends CoFormControlBase<string> {
           this.open.set(false);
         }
       };
+      const onCaptureScroll = (ev: Event) => {
+        if (!this.open()) return;
+        const target = ev.target as Node | null;
+        if (target && this.popoverEl()?.nativeElement.contains(target)) {
+          return;
+        }
+        this.updateAlignment();
+      };
+      const onWinResize = () => {
+        if (this.open()) {
+          this.updateAlignment();
+        }
+      };
+      const win = this.document.defaultView;
       this.document.addEventListener('pointerdown', onDocPointerDown);
       this.document.addEventListener('keydown', onDocKeydown);
+      this.document.addEventListener('scroll', onCaptureScroll, true);
+      win?.addEventListener('resize', onWinResize);
       this.destroyRef.onDestroy(() => {
         this.document.removeEventListener('pointerdown', onDocPointerDown);
         this.document.removeEventListener('keydown', onDocKeydown);
+        this.document.removeEventListener('scroll', onCaptureScroll, true);
+        win?.removeEventListener('resize', onWinResize);
       });
     }
 
@@ -957,12 +1022,67 @@ export class CoColorPicker extends CoFormControlBase<string> {
   }
 
   private updateAlignment(): void {
-    if (!this.isBrowser) return;
-    const root = this.rootEl()?.nativeElement;
-    const winWidth = this.document.defaultView?.innerWidth ?? 0;
-    if (!root || winWidth <= 0) return;
-    const rect = root.getBoundingClientRect();
-    this.alignRight.set(rect.left + 260 > winWidth && rect.right >= 260);
+    if (!this.isBrowser) {
+      this.useFixedPosition.set(false);
+      this.openAbove.set(false);
+      return;
+    }
+    const anchor = this.anchorEl()?.nativeElement ?? this.rootEl()?.nativeElement;
+    const win = this.document.defaultView;
+    const vw = win?.innerWidth ?? 0;
+    const vh = win?.innerHeight ?? 0;
+    if (!anchor || vw <= 0 || vh <= 0) {
+      this.useFixedPosition.set(false);
+      this.openAbove.set(false);
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      this.useFixedPosition.set(false);
+      this.openAbove.set(false);
+      return;
+    }
+
+    const popoverWidth = this.popoverEl()?.nativeElement.offsetWidth || 248;
+    const estimatedHeight =
+      this.popoverEl()?.nativeElement.offsetHeight ||
+      (this.showPresets() && this.presets().length > 0 ? 316 : 238);
+    const gap = 8;
+    const margin = 8;
+
+    const spaceBelow = vh - rect.bottom - gap - margin;
+    const spaceAbove = rect.top - gap - margin;
+    const placeAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+    const preferRight =
+      rect.left + popoverWidth + margin > vw && rect.right - popoverWidth >= margin;
+
+    this.openAbove.set(placeAbove);
+    this.alignRight.set(preferRight);
+    this.useFixedPosition.set(true);
+
+    const root = this.rootEl()?.nativeElement ?? anchor;
+    const cb = findFixedContainingBlock(root);
+    if (cb) {
+      const box = getFixedContainingBlockBox(cb);
+      const vertical = placeAbove
+        ? { top: null, bottom: `${box.bottom - rect.top + gap}px` }
+        : { top: `${rect.bottom + gap - box.top}px`, bottom: null };
+      const horizontal = preferRight
+        ? { left: null, right: `${box.right - rect.right}px` }
+        : { left: `${rect.left - box.left}px`, right: null };
+      this.fixedStyle.set({ ...vertical, ...horizontal });
+      return;
+    }
+
+    const vertical = placeAbove
+      ? { top: null, bottom: `${Math.max(margin, vh - rect.top + gap)}px` }
+      : { top: `${Math.max(margin, Math.min(vh - margin - 40, rect.bottom + gap))}px`, bottom: null };
+
+    const horizontal = preferRight
+      ? { left: null, right: `${Math.max(margin, vw - rect.right)}px` }
+      : { left: `${Math.max(margin, Math.min(vw - popoverWidth - margin, rect.left))}px`, right: null };
+
+    this.fixedStyle.set({ ...vertical, ...horizontal });
   }
 
   private clearCloseTimer(): void {

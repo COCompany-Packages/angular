@@ -134,15 +134,20 @@ export {
       :host {
         display: block;
         width: 100%;
+        min-width: 0;
       }
       .co-card {
         height: 100%;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         background-color: var(--co-card-bg, var(--co-surface-layer-1, #ffffff));
         border: 1px solid var(--co-card-border, var(--co-border-subtle, #e2e6ea));
         border-radius: var(--co-card-radius, var(--co-radius-md, 8px));
         color: var(--co-card-text, var(--co-text-primary, #1d1d1b));
+        overflow: visible;
+      }
+      .co-card--flush {
         overflow: hidden;
       }
       .co-card--elevated {
@@ -151,9 +156,12 @@ export {
       .co-card-header {
         padding: var(--co-space-4, 1rem) var(--co-space-5, 1.5rem);
         border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        border-top-left-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
+        border-top-right-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
       }
       .co-card-content {
         flex: 1;
+        min-width: 0;
         padding: var(--co-space-5, 1.5rem);
       }
       .co-card-content--flush,
@@ -167,6 +175,8 @@ export {
         padding: var(--co-space-3, 0.75rem) var(--co-space-5, 1.5rem);
         border-top: 1px solid var(--co-border-subtle, #e2e6ea);
         background-color: var(--co-surface-layer-2, #f1f3f5);
+        border-bottom-left-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
+        border-bottom-right-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
       }
     `,
   ],

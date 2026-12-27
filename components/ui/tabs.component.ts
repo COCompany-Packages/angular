@@ -230,7 +230,8 @@ interface IndicatorRect {
         transition: background-color 180ms ease, color 180ms ease;
       }
       .co-tabs-viewport {
-        overflow: hidden;
+        overflow-x: clip;
+        overflow-y: visible;
       }
       .co-tabs-panel {
         padding: var(--co-space-2, 0.5rem) 0;

@@ -181,7 +181,7 @@ function isComponentColumn<T>(
         background: var(--co-surface-layer-1, #ffffff);
         border: 1px solid var(--co-border-subtle, #deded9);
         border-radius: var(--co-radius-lg, 10px);
-        overflow: hidden;
+        overflow: visible;
         --mat-table-background-color: transparent;
         --mat-table-row-item-outline-width: 0px;
         --mat-table-row-item-outline-color: transparent;

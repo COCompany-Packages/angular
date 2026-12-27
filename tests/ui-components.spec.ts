@@ -13,6 +13,7 @@ import {
   CoButton,
   CoButtonGroup,
   CoButtonToggle,
+  CoCard,
   CoChipFilter,
   CoColorPicker,
   CoCommandPalette,
@@ -896,6 +897,57 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     (fix.nativeElement.querySelector('a.co-shell-nav-item') as HTMLAnchorElement).click();
     fix.detectChanges();
     expect(fix.nativeElement.querySelector('.co-shell--collapsed')).not.toBeNull();
+    fix.destroy();
+  });
+
+  it('keeps CoCard overflow visible by default and only clips when flush is enabled', () => {
+    const fix = TestBed.createComponent(CoCard);
+    fix.detectChanges();
+
+    const card = fix.nativeElement.querySelector('.co-card') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.classList.contains('co-card--flush')).toBe(false);
+    expect(window.getComputedStyle(card).overflow).toBe('visible');
+
+    fix.componentRef.setInput('flush', true);
+    fix.detectChanges();
+    expect(card.classList.contains('co-card--flush')).toBe(true);
+    expect(window.getComputedStyle(card).overflow).toBe('hidden');
+    fix.destroy();
+  });
+
+  it('positions CoColorPicker popover with fixed viewport coordinates and flips above near viewport bottom', () => {
+    const fix = TestBed.createComponent(CoColorPicker);
+    fix.componentRef.setInput('variant', 'field');
+    fix.componentRef.setInput('label', 'Color del reproductor');
+    fix.detectChanges();
+
+    const anchor = fix.nativeElement.querySelector('.co-color-field') as HTMLElement;
+    const trigger = fix.nativeElement.querySelector('.co-color-swatch-btn') as HTMLButtonElement;
+    expect(anchor).not.toBeNull();
+
+    // Near bottom of viewport -> should switch to fixed positioning and flip above
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({
+      top: window.innerHeight - 60,
+      bottom: window.innerHeight - 16,
+      left: 48,
+      right: 320,
+      width: 272,
+      height: 44,
+      x: 48,
+      y: window.innerHeight - 60,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    trigger.click();
+    fix.detectChanges();
+
+    const popover = fix.nativeElement.querySelector('.co-color-popover') as HTMLElement;
+    expect(popover).not.toBeNull();
+    expect(popover.classList.contains('co-color-popover--fixed')).toBe(true);
+    expect(popover.classList.contains('co-color-popover--above')).toBe(true);
+    expect(popover.style.bottom).toBe('68px');
+    expect(popover.style.left).toBe('48px');
     fix.destroy();
   });
 });
