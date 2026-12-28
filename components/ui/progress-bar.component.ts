@@ -106,16 +106,16 @@ export type CoProgressSize = 'sm' | 'md' | 'lg';
       .co-progress-track {
         position: relative;
         width: 100%;
-        height: 8px;
+        height: var(--co-progress-height-md, 8px);
         border-radius: var(--co-progress-radius, var(--co-radius-pill, 9999px));
         background: var(--co-progress-bg, var(--co-surface-layer-2, #ecece9));
         overflow: hidden;
       }
       .co-progress--sm .co-progress-track {
-        height: 4px;
+        height: var(--co-progress-height-sm, 4px);
       }
       .co-progress--lg .co-progress-track {
-        height: 12px;
+        height: var(--co-progress-height-lg, 12px);
       }
       .co-progress-buffer {
         position: absolute;

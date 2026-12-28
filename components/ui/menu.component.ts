@@ -81,6 +81,7 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
           #panelEl
           class="co-menu-panel"
           [class.co-menu-panel--fixed]="useFixedPosition()"
+          [class.co-menu-panel--scrollable]="!hasSubmenus()"
           [class.co-menu-panel--end]="align() === 'end'"
           [class.co-menu-panel--above]="resolvedPosition() === 'above'"
           [class.co-menu-panel--closing]="closing()"
@@ -89,6 +90,7 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
           [style.bottom]="useFixedPosition() ? fixedStyle().bottom : null"
           [style.left]="useFixedPosition() ? fixedStyle().left : null"
           [style.right]="useFixedPosition() ? fixedStyle().right : null"
+          [style.max-height]="useFixedPosition() && !hasSubmenus() ? fixedStyle().maxHeight : null"
           (click)="$event.stopPropagation()"
         >
           <co-menu-panel
@@ -237,8 +239,13 @@ export type CoMenuTriggerVariant = 'icon' | 'outline' | 'ghost' | 'solid';
         left: auto;
         right: auto;
         bottom: auto;
-        max-height: min(340px, calc(100vh - 16px));
+        max-height: calc(100dvh - 16px);
         overflow: visible;
+      }
+      .co-menu-panel--scrollable {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
       }
       .co-menu-panel--end {
         left: auto;
@@ -334,7 +341,8 @@ export class CoMenu {
     readonly bottom: string | null;
     readonly left: string | null;
     readonly right: string | null;
-  }>({ top: null, bottom: null, left: null, right: null });
+    readonly maxHeight: string | null;
+  }>({ top: null, bottom: null, left: null, right: null, maxHeight: null });
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -349,6 +357,9 @@ export class CoMenu {
 
   protected readonly hasCustomTrigger = computed(() => Boolean(this.customTrigger()));
   protected readonly visibleItems = computed(() => this.items().filter((item) => !item.hidden));
+  protected readonly hasSubmenus = computed(() =>
+    this.visibleItems().some((item) => (item.children?.length ?? 0) > 0),
+  );
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
@@ -459,7 +470,7 @@ export class CoMenu {
     }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const estimatedHeight = Math.min(340, this.visibleItems().length * 42 + 20);
+    const estimatedHeight = Math.min(vh - 16, this.visibleItems().length * 52 + 32);
     const gap = 6;
     const margin = 8;
 
@@ -481,8 +492,16 @@ export class CoMenu {
 
       const vertical =
         placement === 'above'
-          ? { top: null, bottom: `${box.bottom - rect.top + gap}px` }
-          : { top: `${rect.bottom + gap - box.top}px`, bottom: null };
+          ? {
+              top: null,
+              bottom: `${box.bottom - rect.top + gap}px`,
+              maxHeight: `${Math.max(120, rect.top - box.top - gap - margin)}px`,
+            }
+          : {
+              top: `${rect.bottom + gap - box.top}px`,
+              bottom: null,
+              maxHeight: `${Math.max(120, box.bottom - (rect.bottom + gap) - margin)}px`,
+            };
 
       const horizontal =
         this.align() === 'end'
@@ -495,8 +514,16 @@ export class CoMenu {
 
     const vertical =
       placement === 'above'
-        ? { top: null, bottom: `${Math.max(margin, vh - rect.top + gap)}px` }
-        : { top: `${Math.min(vh - margin, rect.bottom + gap)}px`, bottom: null };
+        ? {
+            top: null,
+            bottom: `${Math.max(margin, vh - rect.top + gap)}px`,
+            maxHeight: `${Math.max(120, rect.top - gap - margin)}px`,
+          }
+        : {
+            top: `${Math.min(vh - margin, rect.bottom + gap)}px`,
+            bottom: null,
+            maxHeight: `${Math.max(120, vh - (rect.bottom + gap) - margin)}px`,
+          };
 
     const horizontal =
       this.align() === 'end'

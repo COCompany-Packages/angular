@@ -608,6 +608,35 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
     fix.destroy();
   });
 
+  it('enables scrolling with viewport-bounded max-height on flat CoMenu and keeps submenu menus unclipped', () => {
+    const fix = TestBed.createComponent(CoMenu);
+    fix.componentRef.setInput('items', [
+      { id: '1', label: 'Item 1' },
+      { id: '2', label: 'Item 2' },
+      { id: '3', label: 'Item 3' },
+      { id: '4', label: 'Item 4' },
+      { id: '5', label: 'Item 5' },
+      { id: '6', label: 'Item 6' },
+      { id: '7', label: 'Item 7' },
+    ]);
+    const hostEl = fix.nativeElement as HTMLElement;
+    hostEl.getBoundingClientRect = () =>
+      ({ top: 48, left: 200, right: 360, bottom: 82, width: 160, height: 34 } as DOMRect);
+    fix.componentInstance.open();
+    fix.detectChanges();
+    const panel = hostEl.querySelector('.co-menu-panel') as HTMLElement;
+    expect(panel.classList.contains('co-menu-panel--scrollable')).toBe(true);
+    expect(panel.style.maxHeight).not.toBe('');
+
+    fix.componentRef.setInput('items', [
+      { id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] },
+    ]);
+    fix.detectChanges();
+    expect(panel.classList.contains('co-menu-panel--scrollable')).toBe(false);
+    expect(panel.style.maxHeight).toBe('');
+    fix.destroy();
+  });
+
   it('renders CoButton variants/loading, CoButtonToggle (group & standalone), and CoButtonGroup', () => {
     const clickSpy = vi.fn();
     const btnFix = TestBed.createComponent(CoButton);

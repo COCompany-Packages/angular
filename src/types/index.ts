@@ -94,9 +94,26 @@ export interface SeoMetadata {
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
 
+export type ToastAppearance = 'accent-left' | 'soft' | 'minimal' | 'solid';
+
 export interface ToastPosition {
   readonly horizontal: MatSnackBarHorizontalPosition;
   readonly vertical: MatSnackBarVerticalPosition;
+}
+
+export interface CoToastConfig {
+  /** Default visual style for all toasts (`'accent-left'`, `'soft'`, `'minimal'`, `'solid'`). */
+  readonly appearance?: ToastAppearance;
+  /** Default viewport position. */
+  readonly position?: ToastPosition;
+  /** Default duration in ms for simple toasts (default: `5000`). */
+  readonly durationMs?: number;
+  /** Default duration in ms for detailed toasts (default: `6000`). */
+  readonly detailedDurationMs?: number;
+  /** Default accessible label for the close button. */
+  readonly closeAriaLabel?: string;
+  /** Default prefix before `source` in detailed toasts (default: `'Source:'`). */
+  readonly sourcePrefix?: string;
 }
 
 export interface ToastAction {
@@ -107,6 +124,7 @@ export interface ToastAction {
 export interface SimpleToastData {
   readonly message: string;
   readonly variant: ToastVariant;
+  readonly appearance?: ToastAppearance;
   readonly closeAriaLabel?: string;
 }
 
@@ -115,6 +133,7 @@ export interface DetailedToastData {
   readonly message: string;
   readonly source?: string;
   readonly variant: ToastVariant;
+  readonly appearance?: ToastAppearance;
   readonly expandable: boolean;
   readonly actions?: readonly ToastAction[];
   readonly closeAriaLabel?: string;
@@ -126,6 +145,7 @@ export interface ToastServiceDetail {
   readonly message: string;
   readonly source?: string;
   readonly variant?: ToastVariant;
+  readonly appearance?: ToastAppearance;
   readonly position?: ToastPosition;
   readonly expandable?: boolean;
   readonly actions?: readonly ToastAction[];
@@ -536,13 +556,16 @@ export interface AppShellNavItem {
   /** Optional stable identifier used for submenu expand persistence (defaults to `route` or `label`). */
   readonly id?: string;
   readonly label: string;
+  /** When `true`, renders a flat non-clickable section header (e.g. `Business`, `Management`). */
+  readonly isSection?: boolean;
   /** Route path. Optional for folder/group items that only toggle nested `children`. */
   readonly route?: string;
   /** Optional URL fragment (e.g. `'sec-forms'`) for section-level navigation. */
   readonly fragment?: string;
   /** Optional route query parameters. */
   readonly queryParams?: Readonly<Record<string, string | number | boolean>>;
-  readonly icon: MaterialIcon;
+  /** Optional Material icon. Ignored for `isSection` headers. */
+  readonly icon?: MaterialIcon;
   readonly exact?: boolean;
   readonly badge?: string | number | null;
   /** Nested child navigation items rendered in a smooth collapsible submenu. */

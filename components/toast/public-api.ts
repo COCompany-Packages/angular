@@ -1,20 +1,41 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { Component, computed, inject, Injectable, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  Injectable,
+  InjectionToken,
+  makeEnvironmentProviders,
+  signal,
+  type EnvironmentProviders,
+} from '@angular/core';
 import {
   MAT_SNACK_BAR_DATA,
   MatSnackBar,
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
 import type {
+  CoToastConfig,
   DetailedToastData,
   MaterialIcon,
   SimpleToastData,
   ToastAction,
+  ToastAppearance,
   ToastPosition,
   ToastServiceDetail,
   ToastVariant,
 } from '@co-company/angular';
 import { CoButton, CoIcon } from '@co-company/angular/components/ui';
+
+export type { CoToastConfig, ToastAppearance };
+
+/** Injection token for configuring default toast appearance, position, duration, and labels. */
+export const CO_TOAST_CONFIG = new InjectionToken<CoToastConfig>('CO_TOAST_CONFIG');
+
+/** Provides global default configuration for `CoToastService`. */
+export function provideCoToast(config: CoToastConfig): EnvironmentProviders {
+  return makeEnvironmentProviders([{ provide: CO_TOAST_CONFIG, useValue: config }]);
+}
 
 const VARIANT_ICON: Readonly<Record<ToastVariant, MaterialIcon>> = {
   info: 'info',
@@ -25,14 +46,60 @@ const VARIANT_ICON: Readonly<Record<ToastVariant, MaterialIcon>> = {
 
 const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
 
+const SHARED_TOAST_STYLES = `
+  .co-toast-variant--info { --co-toast-accent: var(--co-status-info, #1652cc); }
+  .co-toast-variant--success { --co-toast-accent: var(--co-status-success, #15803d); }
+  .co-toast-variant--warning { --co-toast-accent: var(--co-status-warning, #b45309); }
+  .co-toast-variant--error { --co-toast-accent: var(--co-status-error, #c91d26); }
+
+  .co-toast-surface {
+    box-sizing: border-box;
+    border-radius: var(--co-toast-radius, var(--co-radius-md, 6px));
+    background: var(--co-toast-bg, var(--co-surface-layer-1, #ffffff));
+    color: var(--co-toast-text, var(--co-text-primary, #1d1d1b));
+    border: 1px solid var(--co-toast-border, var(--co-border-subtle, #deded9));
+    box-shadow: var(--co-toast-shadow, var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.14)));
+    font-family: var(--co-toast-font, var(--co-font-sans, system-ui, sans-serif));
+  }
+  .co-toast-appearance--accent-left {
+    border-left: var(--co-toast-border-left-width, 4px) solid var(--co-toast-accent, var(--co-status-info, #1652cc));
+  }
+  .co-toast-appearance--soft {
+    background: color-mix(in srgb, var(--co-toast-accent) 13%, var(--co-toast-bg, var(--co-surface-layer-1, #ffffff)));
+    border-color: color-mix(in srgb, var(--co-toast-accent) 30%, transparent);
+  }
+  .co-toast-appearance--minimal {
+    background: var(--co-toast-bg, var(--co-surface-layer-1, #ffffff));
+    border-color: var(--co-toast-border, var(--co-border-subtle, #deded9));
+  }
+  .co-toast-appearance--solid {
+    background: var(--co-toast-accent, var(--co-status-info, #1652cc));
+    border-color: transparent;
+    color: light-dark(#ffffff, #141413);
+    --co-toast-text: light-dark(#ffffff, #141413);
+    --co-toast-muted: color-mix(in srgb, light-dark(#ffffff, #141413) 86%, transparent);
+    --co-toast-helper: color-mix(in srgb, light-dark(#ffffff, #141413) 74%, transparent);
+    --co-btn-text: light-dark(#ffffff, #141413);
+    --co-btn-hover-bg: color-mix(in srgb, light-dark(#ffffff, #141413) 16%, transparent);
+  }
+  .co-toast-appearance--solid .co-toast-icon {
+    --co-icon-color: currentColor;
+  }
+`;
+
 @Component({
   selector: 'co-simple-toast',
   standalone: true,
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
-    <div class="co-toast" [class]="'co-toast co-toast--' + data.variant" role="status">
-      <co-icon class="co-toast-icon" [icon]="icon()" size="1.25rem" color="var(--co-toast-accent)" />
+    <div [class]="hostClasses()" role="status">
+      <co-icon
+        class="co-toast-icon"
+        [icon]="icon()"
+        size="1.25rem"
+        [color]="appearance() === 'solid' ? 'currentColor' : 'var(--co-toast-accent)'"
+      />
       <span class="co-toast-msg">{{ data.message }}</span>
       <co-button
         variant="ghost"
@@ -46,26 +113,21 @@ const DEFAULT_POSITION: ToastPosition = { horizontal: 'end', vertical: 'top' };
     </div>
   `,
   styles: [
+    SHARED_TOAST_STYLES,
     `
       .co-toast {
         display: flex;
         align-items: center;
         gap: 0.625rem;
-        padding: 0.625rem 0.75rem 0.625rem 1rem;
-        border-radius: var(--co-radius-md, 8px);
-        background: var(--co-surface-layer-1, #ffffff);
-        color: var(--co-text-primary, #1d1d1b);
-        border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-left: 4px solid var(--co-toast-accent, var(--co-status-info, #0284c7));
-        box-shadow: var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.14));
-        min-width: 260px;
-        max-width: 440px;
+        padding: var(--co-toast-padding, 0.625rem 0.75rem 0.625rem 1rem);
+        min-width: var(--co-toast-min-width, 260px);
+        max-width: var(--co-toast-max-width, 440px);
       }
-      .co-toast--info { --co-toast-accent: var(--co-status-info, #0284c7); }
-      .co-toast--success { --co-toast-accent: var(--co-status-success, #15803d); }
-      .co-toast--warning { --co-toast-accent: var(--co-status-warning, #b45309); }
-      .co-toast--error { --co-toast-accent: var(--co-status-error, #dc2626); }
-      .co-toast-msg { flex: 1; font-size: 0.875rem; line-height: 1.4; }
+      .co-toast-msg {
+        flex: 1;
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
     `,
   ],
 })
@@ -73,6 +135,13 @@ export class CoSimpleToast {
   readonly data = inject<SimpleToastData>(MAT_SNACK_BAR_DATA);
   readonly snackBarRef = inject(MatSnackBarRef<CoSimpleToast>);
   protected readonly icon = computed(() => VARIANT_ICON[this.data.variant]);
+  protected readonly appearance = computed<ToastAppearance>(
+    () => this.data.appearance ?? 'accent-left',
+  );
+  protected readonly hostClasses = computed(
+    () =>
+      `co-toast co-toast-surface co-toast--${this.data.variant} co-toast-variant--${this.data.variant} co-toast-appearance--${this.appearance()}`,
+  );
 }
 
 @Component({
@@ -81,9 +150,14 @@ export class CoSimpleToast {
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
-    <div class="co-detailed-toast" [class]="'co-detailed-toast co-detailed-toast--' + data.variant">
+    <div [class]="hostClasses()">
       <div class="co-dt-header">
-        <co-icon class="co-toast-icon" [icon]="icon()" size="1.25rem" color="var(--co-toast-accent)" />
+        <co-icon
+          class="co-toast-icon"
+          [icon]="icon()"
+          size="1.25rem"
+          [color]="appearance() === 'solid' ? 'currentColor' : 'var(--co-toast-accent)'"
+        />
         <strong class="co-dt-title">{{ data.title }}</strong>
         @if (data.expandable) {
           <co-button
@@ -124,30 +198,40 @@ export class CoSimpleToast {
     </div>
   `,
   styles: [
+    SHARED_TOAST_STYLES,
     `
       .co-detailed-toast {
         display: flex;
         flex-direction: column;
         gap: 0.45rem;
         padding: 0.75rem 0.875rem;
-        border-radius: var(--co-radius-md, 8px);
-        background: var(--co-surface-layer-1, #ffffff);
-        color: var(--co-text-primary, #1d1d1b);
-        border: 1px solid var(--co-border-subtle, #e2e6ea);
-        border-left: 4px solid var(--co-toast-accent, var(--co-status-info, #0284c7));
-        box-shadow: var(--co-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.14));
-        min-width: 300px;
-        max-width: 460px;
+        min-width: min(300px, calc(100vw - 2rem));
+        max-width: var(--co-toast-max-width, 460px);
       }
-      .co-detailed-toast--info { --co-toast-accent: var(--co-status-info, #0284c7); }
-      .co-detailed-toast--success { --co-toast-accent: var(--co-status-success, #15803d); }
-      .co-detailed-toast--warning { --co-toast-accent: var(--co-status-warning, #b45309); }
-      .co-detailed-toast--error { --co-toast-accent: var(--co-status-error, #dc2626); }
-      .co-dt-header { display: flex; align-items: center; gap: 0.5rem; }
-      .co-dt-title { flex: 1; font-size: 0.9rem; }
-      .co-dt-msg { margin: 0; font-size: 0.85rem; color: var(--co-text-secondary, #4a525a); }
-      .co-dt-source { font-size: 0.75rem; color: var(--co-text-helper, #6b7280); }
-      .co-dt-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+      .co-dt-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .co-dt-title {
+        flex: 1;
+        font-size: 0.9rem;
+      }
+      .co-dt-msg {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--co-toast-muted, var(--co-text-secondary, #4a4a46));
+      }
+      .co-dt-source {
+        font-size: 0.75rem;
+        color: var(--co-toast-helper, var(--co-text-helper, #61615c));
+      }
+      .co-dt-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-top: 0.25rem;
+      }
     `,
   ],
 })
@@ -156,6 +240,13 @@ export class CoDetailedToast {
   readonly snackBarRef = inject(MatSnackBarRef<CoDetailedToast>);
   protected readonly expanded = signal<boolean>(true);
   protected readonly icon = computed(() => VARIANT_ICON[this.data.variant]);
+  protected readonly appearance = computed<ToastAppearance>(
+    () => this.data.appearance ?? 'accent-left',
+  );
+  protected readonly hostClasses = computed(
+    () =>
+      `co-detailed-toast co-toast-surface co-detailed-toast--${this.data.variant} co-toast-variant--${this.data.variant} co-toast-appearance--${this.appearance()}`,
+  );
 
   protected runAction(action: ToastAction): void {
     action.callback();
@@ -166,18 +257,29 @@ export class CoDetailedToast {
 @Injectable({ providedIn: 'root' })
 export class CoToastService {
   private readonly snackBar = inject(MatSnackBar);
+  private readonly config = inject(CO_TOAST_CONFIG, { optional: true });
 
   simple(
     message: string,
     variant: ToastVariant = 'info',
-    position: ToastPosition = DEFAULT_POSITION,
-    durationMs = 5000,
+    position?: ToastPosition,
+    durationMs?: number,
+    appearance?: ToastAppearance,
   ): MatSnackBarRef<CoSimpleToast> {
+    const resolvedPos = position ?? this.config?.position ?? DEFAULT_POSITION;
+    const resolvedDuration = durationMs ?? this.config?.durationMs ?? 5000;
+    const resolvedAppearance = appearance ?? this.config?.appearance ?? 'accent-left';
+
     return this.snackBar.openFromComponent(CoSimpleToast, {
-      data: { message, variant } satisfies SimpleToastData,
-      duration: durationMs,
-      horizontalPosition: position.horizontal,
-      verticalPosition: position.vertical,
+      data: {
+        message,
+        variant,
+        appearance: resolvedAppearance,
+        ...(this.config?.closeAriaLabel ? { closeAriaLabel: this.config.closeAriaLabel } : {}),
+      } satisfies SimpleToastData,
+      duration: resolvedDuration,
+      horizontalPosition: resolvedPos.horizontal,
+      verticalPosition: resolvedPos.vertical,
       panelClass: ['co-toast-panel-reset'],
     });
   }
@@ -190,21 +292,29 @@ export class CoToastService {
       actions,
       expandable = true,
       variant = 'info',
-      position = DEFAULT_POSITION,
+      position,
       persistent = false,
+      appearance,
     } = config;
+    const resolvedPos = position ?? this.config?.position ?? DEFAULT_POSITION;
+    const resolvedDuration = this.config?.detailedDurationMs ?? 6000;
+    const resolvedAppearance = appearance ?? this.config?.appearance ?? 'accent-left';
+
     return this.snackBar.openFromComponent(CoDetailedToast, {
       data: {
         title,
         message,
         source,
         variant,
+        appearance: resolvedAppearance,
         expandable,
         actions: actions?.slice(0, 5),
+        ...(this.config?.closeAriaLabel ? { closeAriaLabel: this.config.closeAriaLabel } : {}),
+        ...(this.config?.sourcePrefix ? { sourcePrefix: this.config.sourcePrefix } : {}),
       } satisfies DetailedToastData,
-      duration: persistent ? undefined : 6000,
-      horizontalPosition: position.horizontal,
-      verticalPosition: position.vertical,
+      duration: persistent ? undefined : resolvedDuration,
+      horizontalPosition: resolvedPos.horizontal,
+      verticalPosition: resolvedPos.vertical,
       panelClass: ['co-toast-panel-reset'],
     });
   }

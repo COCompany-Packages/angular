@@ -78,7 +78,7 @@ function computeInitials(name: string): string {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: var(--co-radius-pill, 9999px);
+        border-radius: var(--co-avatar-radius, var(--co-radius-pill, 9999px));
         background: var(--co-avatar-bg, var(--co-surface-layer-2, #ecece9));
         color: var(--co-avatar-text, var(--co-text-primary, #1d1d1b));
         border: 2px solid var(--co-avatar-border, var(--co-surface-layer-1, #ffffff));

@@ -106,6 +106,10 @@
   --co-card-border: var(--co-border-subtle);
   --co-card-radius: var(--co-radius-md);
   --co-card-text: var(--co-text-primary);
+  --co-card-shadow: none;
+  --co-card-padding: var(--co-space-5);
+  --co-card-header-padding: var(--co-space-4) var(--co-space-5);
+  --co-card-footer-bg: var(--co-surface-layer-2);
 
   --co-media-card-bg: var(--co-card-bg);
   --co-media-card-border: var(--co-card-border);
@@ -132,6 +136,7 @@
   --co-avatar-bg: var(--co-surface-layer-2);
   --co-avatar-text: var(--co-text-primary);
   --co-avatar-border: var(--co-surface-layer-1);
+  --co-avatar-radius: var(--co-radius-pill);
   --co-avatar-font: var(--co-font-sans);
 
   --co-skeleton-base: var(--co-surface-layer-2);
@@ -229,6 +234,9 @@
   --co-progress-text: var(--co-text-primary);
   --co-progress-muted: var(--co-text-secondary);
   --co-progress-radius: var(--co-radius-pill);
+  --co-progress-height-sm: 4px;
+  --co-progress-height-md: 8px;
+  --co-progress-height-lg: 12px;
   --co-progress-font: var(--co-font-sans);
 
   --co-menu-bg: var(--co-surface-layer-1);
@@ -287,6 +295,44 @@
   --co-slider-thumb: var(--co-surface-layer-1);
   --co-slider-height: 5px;
   --co-slider-font: var(--co-font-sans);
+
+  /* CoAppShell (override to reskin sidebar, topbar, active pills, and section headers) */
+  --co-shell-bg: var(--co-bg);
+  --co-shell-sidebar-bg: var(--co-surface-layer-1);
+  --co-shell-sidebar-border: var(--co-border-subtle);
+  --co-shell-sidebar-width: 256px;
+  --co-shell-sidebar-collapsed-width: 76px;
+  --co-shell-brand-border: var(--co-border-subtle);
+  --co-shell-topbar-bg: var(--co-surface-layer-1);
+  --co-shell-topbar-border: var(--co-border-subtle);
+  --co-shell-topbar-height: 60px;
+  --co-shell-item-color: var(--co-text-secondary);
+  --co-shell-item-hover-bg: var(--co-surface-layer-2);
+  --co-shell-item-hover-color: var(--co-text-primary);
+  --co-shell-item-active-bg: color-mix(in srgb, var(--co-accent) 13%, var(--co-surface-layer-2));
+  --co-shell-item-active-color: var(--co-accent);
+  --co-shell-item-active-border: transparent;
+  --co-shell-item-active-shadow: none;
+  --co-shell-item-radius: var(--co-radius-md);
+  --co-shell-item-height: 40px;
+  --co-shell-section-color: var(--co-text-helper);
+  --co-shell-badge-bg: var(--co-status-neutral-bg);
+  --co-shell-badge-color: inherit;
+  --co-shell-footer-border: var(--co-border-subtle);
+
+  /* CoSimpleToast & CoDetailedToast */
+  --co-toast-bg: var(--co-surface-layer-1);
+  --co-toast-border: var(--co-border-subtle);
+  --co-toast-border-left-width: 4px;
+  --co-toast-text: var(--co-text-primary);
+  --co-toast-muted: var(--co-text-secondary);
+  --co-toast-helper: var(--co-text-helper);
+  --co-toast-radius: var(--co-radius-md);
+  --co-toast-shadow: var(--co-shadow-md);
+  --co-toast-min-width: 260px;
+  --co-toast-max-width: 440px;
+  --co-toast-padding: 0.625rem 0.75rem 0.625rem 1rem;
+  --co-toast-font: var(--co-font-sans);
 
   /* Angular Material 3 surfaces, colors & typography overrides -> C. O. Company tokens everywhere */
   --mat-sys-background: var(--co-bg);

@@ -154,6 +154,7 @@ export {
         background-color: var(--co-card-bg, var(--co-surface-layer-1, #ffffff));
         border: 1px solid var(--co-card-border, var(--co-border-subtle, #e2e6ea));
         border-radius: var(--co-card-radius, var(--co-radius-md, 8px));
+        box-shadow: var(--co-card-shadow, none);
         color: var(--co-card-text, var(--co-text-primary, #1d1d1b));
         overflow: visible;
       }
@@ -161,18 +162,18 @@ export {
         overflow: hidden;
       }
       .co-card--elevated {
-        box-shadow: var(--co-shadow-sm, 0 4px 16px rgba(0, 0, 0, 0.08));
+        box-shadow: var(--co-card-shadow, var(--co-shadow-sm, 0 4px 16px rgba(0, 0, 0, 0.08)));
       }
       .co-card-header {
-        padding: var(--co-space-4, 1rem) var(--co-space-5, 1.5rem);
-        border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        padding: var(--co-card-header-padding, var(--co-space-4, 1rem) var(--co-space-5, 1.5rem));
+        border-bottom: 1px solid var(--co-card-border, var(--co-border-subtle, #e2e6ea));
         border-top-left-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
         border-top-right-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
       }
       .co-card-content {
         flex: 1;
         min-width: 0;
-        padding: var(--co-space-5, 1.5rem);
+        padding: var(--co-card-padding, var(--co-space-5, 1.5rem));
       }
       .co-card-content--flush,
       .co-card-content--flush:first-child,
@@ -183,8 +184,8 @@ export {
       }
       .co-card-footer {
         padding: var(--co-space-3, 0.75rem) var(--co-space-5, 1.5rem);
-        border-top: 1px solid var(--co-border-subtle, #e2e6ea);
-        background-color: var(--co-surface-layer-2, #f1f3f5);
+        border-top: 1px solid var(--co-card-border, var(--co-border-subtle, #e2e6ea));
+        background-color: var(--co-card-footer-bg, var(--co-surface-layer-2, #f1f3f5));
         border-bottom-left-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
         border-bottom-right-radius: max(0px, calc(var(--co-card-radius, var(--co-radius-md, 8px)) - 1px));
       }
@@ -814,7 +815,7 @@ function collectDefaultExpandedKeys(
             <div class="co-shell-brand-slot">
               <ng-content select="[coShellBrand]" />
             </div>
-            @if (!isMobile() && collapsible()) {
+            @if (!isMobile() && collapsible() && collapseButtonPosition() === 'sidebar') {
               <button
                 type="button"
                 class="co-shell-collapse-btn"
@@ -840,7 +841,9 @@ function collectDefaultExpandedKeys(
                 @let isActive = isItemActive(key);
                 @let hasActiveChild = isAncestorActive(key);
 
-                @if (hasChildren) {
+                @if (item.isSection) {
+                  <div class="co-shell-nav-section" role="presentation">{{ item.label }}</div>
+                } @else if (hasChildren) {
                   <div class="co-shell-nav-group" [class.co-shell-nav-group--open]="expanded">
                     @if (item.route) {
                       <div
@@ -858,7 +861,9 @@ function collectDefaultExpandedKeys(
                           [attr.title]="visuallyCollapsed() ? item.label : null"
                           (click)="onGroupRouteClick(key)"
                         >
-                          <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                          @if (item.icon) {
+                            <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                          }
                           <span class="co-shell-nav-label">{{ item.label }}</span>
                           @if (item.badge !== undefined && item.badge !== null) {
                             <span class="co-shell-nav-badge">{{ item.badge }}</span>
@@ -889,7 +894,9 @@ function collectDefaultExpandedKeys(
                         [attr.title]="visuallyCollapsed() ? item.label : null"
                         (click)="toggleGroup(key, depth)"
                       >
-                        <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                        @if (item.icon) {
+                          <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                        }
                         <span class="co-shell-nav-label">{{ item.label }}</span>
                         @if (item.badge !== undefined && item.badge !== null) {
                           <span class="co-shell-nav-badge">{{ item.badge }}</span>
@@ -932,7 +939,9 @@ function collectDefaultExpandedKeys(
                     [attr.title]="visuallyCollapsed() ? item.label : null"
                     (click)="onNavSelect()"
                   >
-                    <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                    @if (item.icon) {
+                      <co-icon [icon]="item.icon" [size]="depth > 0 ? '1.05rem' : '1.2rem'" />
+                    }
                     <span class="co-shell-nav-label">{{ item.label }}</span>
                     @if (item.badge !== undefined && item.badge !== null) {
                       <span class="co-shell-nav-badge">{{ item.badge }}</span>
@@ -974,6 +983,20 @@ function collectDefaultExpandedKeys(
                 >
                   <co-icon [icon]="menuIcon()" />
                 </button>
+              } @else if (collapsible() && collapseButtonPosition() === 'topbar') {
+                <button
+                  type="button"
+                  class="co-shell-collapse-btn"
+                  [attr.aria-label]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                  [attr.aria-expanded]="!visuallyCollapsed()"
+                  [attr.title]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                  (click)="toggleCollapse()"
+                >
+                  <co-icon
+                    [icon]="isPinnedCollapsed() ? expandIcon() : collapseIcon()"
+                    size="1.15rem"
+                  />
+                </button>
               }
               <ng-content select="[coShellTopbarStart]" />
             </div>
@@ -1010,7 +1033,7 @@ function collectDefaultExpandedKeys(
         height: 100%;
         width: 100%;
         overflow: hidden;
-        background: var(--co-bg, #f8f9fa);
+        background: var(--co-shell-bg, var(--co-bg, #f8f9fa));
         color: var(--co-text-primary, #1d1d1b);
       }
       .co-shell-sidebar-slot {
@@ -1034,8 +1057,8 @@ function collectDefaultExpandedKeys(
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        background: var(--co-surface-layer-1, #ffffff);
-        border-right: 1px solid var(--co-border-subtle, #e2e6ea);
+        background: var(--co-shell-sidebar-bg, var(--co-surface-layer-1, #ffffff));
+        border-right: 1px solid var(--co-shell-sidebar-border, var(--co-border-subtle, #e2e6ea));
         z-index: 20;
         transition:
           width 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1073,10 +1096,10 @@ function collectDefaultExpandedKeys(
         align-items: center;
         justify-content: space-between;
         gap: 0.35rem;
-        height: 60px;
+        height: var(--co-shell-topbar-height, 60px);
         flex-shrink: 0;
         padding: 0 0.75rem 0 1rem;
-        border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        border-bottom: 1px solid var(--co-shell-brand-border, var(--co-border-subtle, #e2e6ea));
         overflow: hidden;
         transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -1133,15 +1156,39 @@ function collectDefaultExpandedKeys(
         overflow-y: auto;
         overflow-x: hidden;
       }
+      .co-shell-nav-section {
+        padding: 0.75rem 1rem 0.25rem;
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--co-shell-section-color, var(--co-text-helper, #61615c));
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-height: 36px;
+        opacity: 1;
+        user-select: none;
+        transition:
+          opacity 160ms ease,
+          max-height 200ms ease,
+          padding 200ms ease;
+      }
+      .co-shell--collapsed .co-shell-nav-section {
+        opacity: 0;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+      }
       .co-shell-nav-item {
         box-sizing: border-box;
         display: flex;
         align-items: center;
-        height: 40px;
+        height: var(--co-shell-item-height, 40px);
         flex-shrink: 0;
         padding: 0 16px;
-        border-radius: var(--co-radius-md, 8px);
-        color: var(--co-text-secondary, #4a525a);
+        border: 1px solid transparent;
+        border-radius: var(--co-shell-item-radius, var(--co-radius-md, 8px));
+        color: var(--co-shell-item-color, var(--co-text-secondary, #4a525a));
         text-decoration: none;
         font-size: 0.9rem;
         font-weight: 500;
@@ -1150,20 +1197,27 @@ function collectDefaultExpandedKeys(
         white-space: nowrap;
         transition:
           background 150ms ease,
-          color 150ms ease;
+          color 150ms ease,
+          border-color 150ms ease,
+          box-shadow 150ms ease;
       }
       .co-shell-nav-item:hover,
       .co-shell-nav-item:focus-visible {
-        background: var(--co-surface-layer-2, #f1f3f5);
-        color: var(--co-text-primary, #1d1d1b);
+        background: var(--co-shell-item-hover-bg, var(--co-surface-layer-2, #f1f3f5));
+        color: var(--co-shell-item-hover-color, var(--co-text-primary, #1d1d1b));
         text-decoration: none;
       }
       .co-shell-nav-item--active {
-        background: color-mix(in srgb, var(--co-accent, #1652cc) 13%, var(--co-surface-layer-2, #ecece9));
-        color: var(--co-accent, #1652cc);
+        background: var(
+          --co-shell-item-active-bg,
+          color-mix(in srgb, var(--co-accent, #1652cc) 13%, var(--co-surface-layer-2, #ecece9))
+        );
+        color: var(--co-shell-item-active-color, var(--co-accent, #1652cc));
+        border-color: var(--co-shell-item-active-border, transparent);
+        box-shadow: var(--co-shell-item-active-shadow, none);
       }
       .co-shell-nav-item--ancestor-active {
-        color: var(--co-accent, #1652cc);
+        color: var(--co-shell-item-active-color, var(--co-accent, #1652cc));
       }
       .co-shell-nav-item--group-btn {
         appearance: none;
@@ -1290,7 +1344,8 @@ function collectDefaultExpandedKeys(
         line-height: 1.25;
         padding: 0.16rem 0.45rem;
         border-radius: var(--co-radius-pill, 9999px);
-        background: var(--co-status-neutral-bg, #f3f4f6);
+        background: var(--co-shell-badge-bg, var(--co-status-neutral-bg, #f3f4f6));
+        color: var(--co-shell-badge-color, inherit);
         opacity: 1;
         transition:
           opacity 160ms ease,
@@ -1320,7 +1375,7 @@ function collectDefaultExpandedKeys(
       .co-shell-sidebar-footer {
         flex-shrink: 0;
         padding: var(--co-space-3, 0.75rem) var(--co-space-4, 1rem);
-        border-top: 1px solid var(--co-border-subtle, #e2e6ea);
+        border-top: 1px solid var(--co-shell-footer-border, var(--co-border-subtle, #e2e6ea));
         overflow: hidden;
         max-height: 220px;
         opacity: 1;
@@ -1426,10 +1481,10 @@ function collectDefaultExpandedKeys(
         align-items: center;
         justify-content: space-between;
         gap: var(--co-space-3, 0.75rem);
-        min-height: 60px;
+        min-height: var(--co-shell-topbar-height, 60px);
         padding: 0.5rem var(--co-space-5, 1.5rem);
-        background: var(--co-surface-layer-1, #ffffff);
-        border-bottom: 1px solid var(--co-border-subtle, #e2e6ea);
+        background: var(--co-shell-topbar-bg, var(--co-surface-layer-1, #ffffff));
+        border-bottom: 1px solid var(--co-shell-topbar-border, var(--co-border-subtle, #e2e6ea));
       }
       .co-shell-topbar-start,
       .co-shell-topbar-end {
@@ -1504,6 +1559,8 @@ export class CoAppShell {
   readonly collapsed = input<boolean>(false);
   /** Permite mostrar u ocultar el botón de colapsar en escritorio. */
   readonly collapsible = input<boolean>(true);
+  /** Ubica el botón de colapsar en el encabezado del sidebar o en el topbar. */
+  readonly collapseButtonPosition = input<'sidebar' | 'topbar'>('sidebar');
   /** Cuando está colapsado en escritorio, despliega el sidebar suavemente al acercar el mouse. */
   readonly expandOnHover = input<boolean>(false);
   /** 'overlay' despliega el sidebar sobre el contenido sin moverlo; 'push' empuja el contenido. */
