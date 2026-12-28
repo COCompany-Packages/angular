@@ -1,5 +1,5 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -28,6 +28,8 @@ import {
 import { CoVideoPlayerComponent, type CoVideoLivePosition } from './video-player.component';
 
 export type CoVideoRepeatMode = 'off' | 'all' | 'one';
+
+export type CoVideoPlaylistLayout = 'sidebar' | 'overlay';
 
 export type CoVideoLiveConnectivityChecker = (
   item: CoVideoPlaylistItem,
@@ -73,11 +75,12 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
   selector: 'co-video-playlist',
   standalone: true,
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
-  imports: [MatButtonModule, CoBadge, CoIcon, CoVideoPlayerComponent],
+  imports: [MatButtonModule, NgTemplateOutlet, CoBadge, CoIcon, CoVideoPlayerComponent],
   host: { '[attr.title]': 'null' },
   template: `
     <section
       class="co-vpl"
+      [class.co-vpl--expanded]="queueLayout() === 'overlay' || !queueOpen()"
       [style.--co-player-live-color]="liveColor() || null"
       [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Video playlist'"
@@ -101,16 +104,48 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
           [blurred]="blurred()"
           [showDisabledPause]="showDisabledPause()"
           [playbackRates]="playbackRates()"
+          [showPlaylistControls]="items().length > 0"
+          [showShuffleControl]="allowSkip()"
+          [shuffleActive]="shuffleActive()"
+          [shuffleDisabled]="!allowSkip()"
+          [previousDisabled]="isPreviousDisabled()"
+          [nextDisabled]="isNextDisabled()"
+          [repeatMode]="repeatMode()"
+          [showQueueToggle]="true"
+          [queueOpen]="queueOpen()"
           [labels]="labels()"
           [liveOptions]="effectiveLiveOptions()"
           [adapters]="adapters()"
+          (shuffleToggle)="toggleShuffle()"
+          (previousClick)="previous()"
+          (nextClick)="next()"
+          (repeatCycle)="cycleRepeatMode()"
+          (queueToggle)="toggleQueue()"
           (mediaEvent)="onPlayerMediaEvent($event)"
           (streamDropped)="onPlayerStreamDropped()"
           (playbackError)="onPlayerError($event)"
-        />
+        >
+          @if (queueLayout() === 'overlay' && queueOpen()) {
+            <aside
+              coVideoQueueOverlay
+              class="co-vpl-overlay"
+              role="region"
+              [attr.aria-label]="labels().playlist || title() || 'Video playlist queue'"
+              (click)="$event.stopPropagation()"
+            >
+              <ng-container *ngTemplateOutlet="queuePanel" />
+            </aside>
+          }
+        </co-video-player>
       </div>
 
-      <aside class="co-vpl-sidebar" aria-label="Video playlist queue">
+      @if (queueLayout() === 'sidebar' && queueOpen()) {
+        <aside class="co-vpl-sidebar" aria-label="Video playlist queue">
+          <ng-container *ngTemplateOutlet="queuePanel" />
+        </aside>
+      }
+
+      <ng-template #queuePanel>
         <header class="co-vpl-header">
           <div class="co-vpl-heading">
             <strong class="co-vpl-title">{{ title() }}</strong>
@@ -167,6 +202,17 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
                 size="1.1rem"
               />
             </button>
+            @if (queueLayout() === 'overlay') {
+              <button
+                mat-icon-button
+                type="button"
+                class="co-vpl-btn"
+                aria-label="Close playlist"
+                (click)="queueOpen.set(false)"
+              >
+                <co-icon icon="close" size="1.05rem" />
+              </button>
+            }
           </div>
         </header>
 
@@ -335,7 +381,7 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
             }
           </ul>
         }
-      </aside>
+      </ng-template>
     </section>
   `,
   styles: [
@@ -343,15 +389,18 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
       :host {
         display: block;
         width: 100%;
-      }
-      .co-vpl {
         container-type: inline-size;
         container-name: co-vpl;
+      }
+      .co-vpl {
         display: grid;
         grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
         gap: var(--co-space-4, 1rem);
         align-items: start;
         font-family: var(--co-font-sans, 'Poppins', system-ui, sans-serif);
+      }
+      .co-vpl--expanded {
+        grid-template-columns: minmax(0, 1fr);
       }
       .co-vpl-stage {
         min-width: 0;
@@ -366,6 +415,35 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
         border: 1px solid var(--co-player-border, var(--co-border-subtle, #deded9));
         border-radius: var(--co-player-radius, var(--co-radius-md, 6px));
         min-width: 0;
+      }
+      .co-vpl-overlay {
+        position: absolute;
+        right: 0.75rem;
+        bottom: max(5.25rem, calc(4.75rem + env(safe-area-inset-bottom)));
+        z-index: 8;
+        width: min(400px, calc(100% - 1.5rem));
+        max-height: calc(100% - 6.75rem);
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 0.75rem;
+        background: color-mix(in srgb, #181817 94%, transparent);
+        backdrop-filter: blur(14px);
+        color: #f6f6f6;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: var(--co-player-radius, var(--co-radius-md, 6px));
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+        --co-player-bg: rgba(24, 24, 23, 0.94);
+        --co-player-surface: rgba(255, 255, 255, 0.09);
+        --co-player-border: rgba(255, 255, 255, 0.14);
+        --co-player-text: #f6f6f6;
+        --co-player-text-muted: rgba(246, 246, 246, 0.72);
+      }
+      .co-vpl-overlay .co-vpl-list {
+        max-height: min(260px, 100%);
+        flex: 1;
+        min-height: 0;
       }
       .co-vpl-header {
         display: flex;
@@ -448,6 +526,7 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
       }
       .co-vpl-add-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.35rem;
       }
       .co-vpl-input,
@@ -650,6 +729,30 @@ function getPlaylistItemBadge(item: CoVideoPlaylistItem): {
           grid-template-columns: minmax(0, 1fr);
         }
       }
+      @container co-vpl (max-width: 440px) {
+        .co-vpl-sidebar {
+          padding: 0.65rem;
+        }
+        .co-vpl-header {
+          flex-wrap: wrap;
+        }
+        .co-vpl-controls {
+          margin-left: auto;
+        }
+        .co-vpl-item {
+          height: auto;
+          min-height: 52px;
+          padding: 0.35rem 0.38rem;
+        }
+        .co-vpl-index {
+          width: 18px;
+        }
+      }
+      @media (max-height: 520px) {
+        .co-vpl-list {
+          max-height: min(240px, 55dvh);
+        }
+      }
     `,
   ],
 })
@@ -667,6 +770,10 @@ export class CoVideoPlaylistComponent {
   readonly activeItemId = model<string | null>(null);
   readonly repeatMode = model<CoVideoRepeatMode>('off');
   readonly shuffleActive = model<boolean>(false);
+  /** Where the queue renders: 'sidebar' beside the video or 'overlay' floating inside the player. */
+  readonly queueLayout = model<CoVideoPlaylistLayout>('sidebar');
+  /** Controls whether the playlist queue panel is visible. */
+  readonly queueOpen = model<boolean>(true);
   readonly autoplay = input<boolean>(false);
   readonly showControls = input<boolean>(true);
   /** Convenience flag to lock the playlist against adding, removing, and reordering videos. */
@@ -794,6 +901,11 @@ export class CoVideoPlaylistComponent {
         }
       });
     });
+  }
+
+  /** Toggles visibility of the playlist queue panel (sidebar or overlay). */
+  toggleQueue(): void {
+    this.queueOpen.update((open) => !open);
   }
 
   /** Appends a video item (VOD, LIVE, LIVE-DVR, or YouTube) to the playlist. */

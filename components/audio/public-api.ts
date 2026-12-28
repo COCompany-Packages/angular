@@ -255,7 +255,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-shuffle"
                 [class.co-transport-btn--active]="shuffleActive()"
                 [attr.aria-pressed]="shuffleActive()"
                 [attr.aria-label]="labels().shuffle || 'Shuffle'"
@@ -269,7 +269,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-prev"
                 [disabled]="isPreviousDisabled()"
                 [attr.aria-label]="labels().previous || 'Previous track'"
                 (click)="onPreviousClick()"
@@ -319,7 +319,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-next"
                 [disabled]="isNextDisabled()"
                 [attr.aria-label]="labels().next || 'Next track'"
                 (click)="onNextClick()"
@@ -332,7 +332,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-repeat"
                 [class.co-transport-btn--active]="repeatMode() !== 'off'"
                 [attr.aria-label]="labels().repeat || 'Repeat'"
                 [attr.title]="'Repeat: ' + repeatMode()"
@@ -414,7 +414,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-queue"
                 [class.co-transport-btn--active]="playlistOpen()"
                 [attr.aria-pressed]="playlistOpen()"
                 [attr.title]="labels().playlist || playlistTitle()"
@@ -429,7 +429,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-pin"
                 [class.co-transport-btn--active]="isDocked()"
                 [attr.aria-pressed]="isDocked()"
                 [attr.title]="
@@ -452,7 +452,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 mat-icon-button
                 type="button"
-                class="co-transport-btn"
+                class="co-transport-btn co-btn-layout"
                 [attr.title]="
                   layout() === 'bar'
                     ? labels().collapseToCard || 'Switch to card view'
@@ -795,10 +795,10 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       :host {
         display: block;
         width: 100%;
-      }
-      .co-audio-player {
         container-type: inline-size;
         container-name: co-audio-player;
+      }
+      .co-audio-player {
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
@@ -819,6 +819,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         right: 0;
         bottom: 0;
         z-index: 1200;
+        padding: 0.6rem max(1.15rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom)) max(1.15rem, env(safe-area-inset-left));
         border-radius: 0;
         border-left: 0;
         border-right: 0;
@@ -1354,6 +1355,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       }
       .co-queue-add-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.35rem;
       }
       .co-queue-input {
@@ -1542,9 +1544,9 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         cursor: default;
       }
 
-      /* Container-responsive bar: adapts cleanly when unpinned inside narrower columns */
+      /* Container-responsive layout: applies only to card / unpinned bar (docked fixed bar uses @media viewport queries) */
       @container co-audio-player (max-width: 860px) {
-        .co-audio-player--bar .co-audio-body {
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-body {
           grid-template-columns: auto minmax(0, 1fr) auto;
           grid-template-areas:
             'art head secondary'
@@ -1552,36 +1554,62 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
             'time time time';
           row-gap: 0.4rem;
         }
-        .co-audio-player--bar .co-audio-artwork {
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-artwork {
           width: 48px;
           height: 48px;
           min-height: 48px;
           min-width: 48px;
         }
-        .co-audio-player--bar .co-audio-timeline-zone {
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-timeline-zone {
           max-width: none;
         }
-        .co-audio-player--bar .co-audio-volume-shell {
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-volume-shell {
           width: 68px;
         }
       }
 
       @container co-audio-player (max-width: 520px) {
-        .co-audio-body {
+        .co-audio-player:not(.co-audio-player--docked) {
+          padding: 0.85rem;
+          gap: 0.6rem;
+        }
+        .co-audio-player:not(.co-audio-player--docked) .co-audio-body {
           grid-template-columns: auto minmax(0, 1fr);
           grid-template-areas:
             'art head'
             'time time'
-            'primary secondary';
+            'primary primary'
+            'secondary secondary';
+          column-gap: 0.75rem;
+          row-gap: 0.45rem;
         }
-        .co-audio-artwork {
+        .co-audio-player:not(.co-audio-player--docked) .co-audio-artwork {
           align-self: center;
           width: 56px;
           height: 56px;
           min-height: 56px;
           min-width: 56px;
         }
-        .co-audio-player--bar .co-audio-body {
+        .co-audio-player:not(.co-audio-player--docked) .co-controls-primary {
+          justify-self: center;
+          justify-content: center;
+          flex-wrap: nowrap;
+        }
+        .co-audio-player:not(.co-audio-player--docked) .co-controls-secondary {
+          justify-self: stretch;
+          justify-content: space-evenly;
+          width: 100%;
+          flex-wrap: nowrap;
+          gap: 0.15rem;
+        }
+        .co-audio-player:not(.co-audio-player--docked) .co-audio-volume {
+          gap: 0;
+        }
+        .co-audio-player:not(.co-audio-player--docked) .co-audio-volume-shell {
+          width: 56px;
+          margin-left: 0.25rem;
+        }
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-body {
           grid-template-columns: auto minmax(0, 1fr);
           grid-template-areas:
             'art head'
@@ -1589,16 +1617,135 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
             'time time'
             'secondary secondary';
         }
-        .co-audio-player--bar .co-audio-artwork {
+        .co-audio-player--bar:not(.co-audio-player--docked) .co-audio-artwork {
           width: 44px;
           height: 44px;
           min-height: 44px;
           min-width: 44px;
         }
-        .co-audio-player--bar .co-controls-secondary {
-          justify-content: space-between;
-          width: 100%;
-          flex-wrap: wrap;
+      }
+
+      @container co-audio-player (max-width: 360px) {
+        .co-audio-player:not(.co-audio-player--docked) .co-audio-volume-shell {
+          display: none;
+        }
+      }
+
+      /* Docked fixed bar uses viewport width rather than :host inline-size */
+      @media (max-width: 860px) {
+        .co-audio-player--bar.co-audio-player--docked .co-audio-body {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          grid-template-areas:
+            'art head secondary'
+            'primary primary primary'
+            'time time time';
+          row-gap: 0.35rem;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-artwork {
+          width: 46px;
+          height: 46px;
+          min-height: 46px;
+          min-width: 46px;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-timeline-zone {
+          max-width: none;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-volume-shell {
+          width: 64px;
+        }
+      }
+      /* Phone portrait mini-player bar: compact 2-row Spotify/Apple-Music style (~70px tall) */
+      @media (max-width: 640px) {
+        .co-audio-player--bar.co-audio-player--docked {
+          gap: 0.15rem;
+          padding: 0.42rem max(0.7rem, env(safe-area-inset-right)) max(0.42rem, env(safe-area-inset-bottom)) max(0.7rem, env(safe-area-inset-left));
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-body {
+          grid-template-columns: auto minmax(0, 1fr) auto auto;
+          grid-template-areas:
+            'art head primary secondary'
+            'time time time time';
+          column-gap: 0.4rem;
+          row-gap: 0.12rem;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-artwork {
+          width: 40px;
+          height: 40px;
+          min-width: 40px;
+          min-height: 40px;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-title {
+          font-size: 0.84rem;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-subtitle {
+          font-size: 0.72rem;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-btn-shuffle,
+        .co-audio-player--bar.co-audio-player--docked .co-btn-prev,
+        .co-audio-player--bar.co-audio-player--docked .co-btn-repeat,
+        .co-audio-player--bar.co-audio-player--docked .co-rate-pill,
+        .co-audio-player--bar.co-audio-player--docked .co-audio-volume,
+        .co-audio-player--bar.co-audio-player--docked .co-btn-pin {
+          display: none;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-controls-primary {
+          gap: 0.15rem;
+          justify-self: end;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-controls-secondary {
+          gap: 0.05rem;
+          width: auto;
+          justify-content: flex-end;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-play-btn {
+          width: 34px;
+          height: 34px;
+        }
+        .co-audio-player--bar.co-audio-player--docked button[mat-icon-button]:not(.co-play-btn) {
+          --mdc-icon-button-state-layer-size: 32px;
+          --mat-icon-button-state-layer-size: 32px;
+          width: 32px;
+          height: 32px;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-scrubber {
+          height: 18px;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-time-label {
+          font-size: 0.66rem;
+          min-width: 30px;
+        }
+        .co-audio-queue--drawer {
+          left: 0.5rem;
+          right: 0.5rem;
+          width: auto;
+          bottom: calc(78px + env(safe-area-inset-bottom));
+          max-height: 60dvh;
+        }
+      }
+      @media (max-width: 380px) {
+        .co-audio-player--bar.co-audio-player--docked .co-btn-next {
+          display: none;
+        }
+      }
+      /* Short landscape phones: ultra-slim single-row docked bar */
+      @media (max-height: 500px) and (min-width: 521px) {
+        .co-audio-player--bar.co-audio-player--docked {
+          padding: 0.35rem max(0.85rem, env(safe-area-inset-right)) max(0.35rem, env(safe-area-inset-bottom)) max(0.85rem, env(safe-area-inset-left));
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-body {
+          grid-template-columns: auto minmax(110px, 1fr) minmax(200px, 1.5fr) auto;
+          grid-template-areas: 'art head primary secondary';
+          column-gap: 0.5rem;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-timeline-zone,
+        .co-audio-player--bar.co-audio-player--docked .co-audio-volume-shell {
+          display: none;
+        }
+        .co-audio-player--bar.co-audio-player--docked .co-audio-artwork {
+          width: 38px;
+          height: 38px;
+          min-width: 38px;
+          min-height: 38px;
         }
       }
 

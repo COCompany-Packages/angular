@@ -916,13 +916,21 @@ describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponen
 
     expect(fix.componentInstance.activeItemId()).toBe('live-1');
     const vplPrev = fix.nativeElement.querySelector(
-      'button[aria-label="Previous video"]',
+      '.co-vpl-sidebar button[aria-label="Previous video"]',
     ) as HTMLButtonElement | null;
     const vplNext = fix.nativeElement.querySelector(
-      'button[aria-label="Next video"]',
+      '.co-vpl-sidebar button[aria-label="Next video"]',
+    ) as HTMLButtonElement | null;
+    const playerPrev = fix.nativeElement.querySelector(
+      'co-video-player button[aria-label="Previous video"]',
+    ) as HTMLButtonElement | null;
+    const playerNext = fix.nativeElement.querySelector(
+      'co-video-player button[aria-label="Next video"]',
     ) as HTMLButtonElement | null;
     expect(vplPrev?.disabled).toBe(true);
     expect(vplNext?.disabled).toBe(false);
+    expect(playerPrev?.disabled).toBe(true);
+    expect(playerNext?.disabled).toBe(false);
 
     // 1. LIVE loses connection -> automatically advances to VOD item ('vod-1')
     liveHooks!.onError('Stream disconnected', true);
@@ -932,6 +940,20 @@ describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponen
     expect(fix.componentInstance.activeItemId()).toBe('vod-1');
     expect(vplPrev?.disabled).toBe(false);
     expect(vplNext?.disabled).toBe(false);
+    expect(
+      (
+        fix.nativeElement.querySelector(
+          'co-video-player button[aria-label="Previous video"]',
+        ) as HTMLButtonElement | null
+      )?.disabled,
+    ).toBe(false);
+    expect(
+      (
+        fix.nativeElement.querySelector(
+          'co-video-player button[aria-label="Next video"]',
+        ) as HTMLButtonElement | null
+      )?.disabled,
+    ).toBe(false);
 
     // 2. Advance from VOD to YouTube item ('yt-1' — last item -> Next button disabled)
     await fix.componentInstance.next(false);
@@ -974,6 +996,26 @@ describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponen
     expect(fix.nativeElement.querySelector('.co-vpl-add')).toBeNull();
     fix.componentInstance.moveItem(0, 1);
     expect(fix.componentInstance.items().map((i) => i.id)).toEqual(['yt-1', 'live-1', 'vod-1']);
+
+    // 7. Queue toggle & overlay mode inside video player
+    fix.componentInstance.selectItem('live-1', false);
+    fix.detectChanges();
+    expect(fix.nativeElement.querySelector('.co-vpl-sidebar')).not.toBeNull();
+    const queueBtn = fix.nativeElement.querySelector(
+      'co-video-player button[aria-label="Playlist"]',
+    ) as HTMLButtonElement | null;
+    expect(queueBtn).not.toBeNull();
+    queueBtn?.click();
+    fix.detectChanges();
+    expect(fix.componentInstance.queueOpen()).toBe(false);
+    expect(fix.nativeElement.querySelector('.co-vpl-sidebar')).toBeNull();
+
+    fix.componentRef.setInput('queueLayout', 'overlay');
+    queueBtn?.click();
+    fix.detectChanges();
+    expect(fix.componentInstance.queueOpen()).toBe(true);
+    expect(fix.nativeElement.querySelector('.co-vpl-sidebar')).toBeNull();
+    expect(fix.nativeElement.querySelector('co-video-player .co-vpl-overlay')).not.toBeNull();
     fix.destroy();
   });
 

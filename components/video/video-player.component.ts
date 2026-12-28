@@ -242,6 +242,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
           }
         }
 
+        <ng-content select="[coVideoQueueOverlay]" />
+
         <!-- Modern YouTube-style transparent bottom controls overlay -->
         @if (showControls() && !youtubeInfo()) {
           <div
@@ -273,6 +275,35 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
 
             <div class="co-controls-row">
               <div class="co-controls-group">
+                @if (showPlaylistControls()) {
+                  @if (showShuffleControl()) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="co-overlay-btn co-video-pl-extra"
+                      [class.co-overlay-btn--active]="shuffleActive()"
+                      [disabled]="shuffleDisabled()"
+                      [attr.aria-pressed]="shuffleActive()"
+                      [attr.aria-label]="labels().shuffle || 'Shuffle'"
+                      [attr.title]="labels().shuffle || 'Shuffle'"
+                      (click)="shuffleToggle.emit()"
+                    >
+                      <co-icon icon="shuffle" size="1.1rem" />
+                    </button>
+                  }
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="co-overlay-btn"
+                    [disabled]="previousDisabled()"
+                    [attr.aria-label]="labels().previous || 'Previous video'"
+                    [attr.title]="labels().previous || 'Previous video'"
+                    (click)="previousClick.emit()"
+                  >
+                    <co-icon icon="skip_previous" size="1.25rem" />
+                  </button>
+                }
+
                 @if (snap().state === 'playing') {
                   @if (snap().capabilities.canPause) {
                     <button
@@ -307,6 +338,34 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     (click)="onPlayClick()"
                   >
                     <co-icon icon="play_arrow" />
+                  </button>
+                }
+
+                @if (showPlaylistControls()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="co-overlay-btn"
+                    [disabled]="nextDisabled()"
+                    [attr.aria-label]="labels().next || 'Next video'"
+                    [attr.title]="labels().next || 'Next video'"
+                    (click)="nextClick.emit()"
+                  >
+                    <co-icon icon="skip_next" size="1.25rem" />
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="co-overlay-btn co-video-pl-extra"
+                    [class.co-overlay-btn--active]="repeatMode() !== 'off'"
+                    [attr.aria-label]="labels().repeat || 'Repeat playlist'"
+                    [attr.title]="'Repeat: ' + repeatMode()"
+                    (click)="repeatCycle.emit()"
+                  >
+                    <co-icon
+                      [icon]="repeatMode() === 'one' ? 'repeat_one' : 'repeat'"
+                      size="1.1rem"
+                    />
                   </button>
                 }
 
@@ -399,6 +458,21 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       />
                     }
                   </span>
+                }
+
+                @if (showQueueToggle()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="co-overlay-btn"
+                    [class.co-overlay-btn--active]="queueOpen()"
+                    [attr.aria-pressed]="queueOpen()"
+                    [attr.aria-label]="labels().playlist || 'Playlist'"
+                    [attr.title]="labels().playlist || 'Playlist'"
+                    (click)="queueToggle.emit()"
+                  >
+                    <co-icon icon="queue_music" size="1.2rem" />
+                  </button>
                 }
 
                 @if (snap().capabilities.canChangePlaybackRate) {
@@ -500,6 +574,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
       :host {
         display: block;
         width: 100%;
+        container-type: inline-size;
+        container-name: co-video-player;
       }
       .co-video-player {
         position: relative;
@@ -530,12 +606,27 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
       .co-video-player:-webkit-full-screen,
       .co-video-player.co-video-player--fullscreen {
         width: 100%;
-        height: 100%;
+        height: 100vh;
+        height: 100dvh;
         border: 0;
         border-radius: 0;
         outline: none;
         box-shadow: none;
         background: #000000;
+      }
+      .co-video-player:fullscreen .co-video-overlay-top,
+      .co-video-player:-webkit-full-screen .co-video-overlay-top,
+      .co-video-player.co-video-player--fullscreen .co-video-overlay-top {
+        padding-top: max(0.75rem, env(safe-area-inset-top));
+        padding-left: max(0.9rem, env(safe-area-inset-left));
+        padding-right: max(0.9rem, env(safe-area-inset-right));
+      }
+      .co-video-player:fullscreen .co-video-controls-bar,
+      .co-video-player:-webkit-full-screen .co-video-controls-bar,
+      .co-video-player.co-video-player--fullscreen .co-video-controls-bar {
+        padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+        padding-left: max(0.75rem, env(safe-area-inset-left));
+        padding-right: max(0.75rem, env(safe-area-inset-right));
       }
       .co-video-player:fullscreen .co-video-stage,
       .co-video-player:-webkit-full-screen .co-video-stage,
@@ -1040,6 +1131,93 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
         --co-menu-hover-bg: rgba(255, 255, 255, 0.12);
       }
 
+      @container co-video-player (max-width: 520px) {
+        .co-video-overlay-top {
+          padding: 0.55rem 0.65rem 1.25rem;
+          gap: var(--co-space-2, 0.5rem);
+        }
+        .co-video-controls-bar {
+          padding: 1.4rem 0.45rem 0.3rem;
+        }
+        .co-video-center-play,
+        .co-video-center-flash {
+          width: 48px;
+          height: 48px;
+        }
+        .co-video-spinner {
+          width: 34px;
+          height: 34px;
+        }
+        .co-video-error-banner {
+          inset: auto 0.6rem 3.75rem 0.6rem;
+          font-size: 0.76rem;
+          padding: 0.5rem 0.7rem;
+        }
+        .co-controls-row {
+          gap: 0.25rem;
+        }
+        .co-controls-group {
+          gap: 0;
+          min-width: 0;
+        }
+        .co-overlay-btn {
+          --mdc-icon-button-state-layer-size: 34px;
+          --mat-icon-button-state-layer-size: 34px;
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .co-time-readout {
+          margin-left: 0.15rem;
+          font-size: 0.72rem;
+          gap: 0.2rem;
+        }
+        .co-overlay-pill-btn {
+          padding: 0.18rem 0.42rem;
+          font-size: 0.68rem;
+        }
+        .co-volume-wrap:hover .co-volume-slider-shell,
+        .co-volume-wrap:focus-within .co-volume-slider-shell {
+          width: 0;
+          opacity: 0;
+          margin: 0;
+        }
+      }
+
+      /* Short landscape phone viewports (e.g. 993x400): keep whole player & controls visible */
+      @media (max-height: 520px) {
+        .co-video-player:not(.co-video-player--fullscreen):not(.co-video-player--full) .co-video-stage {
+          max-height: calc(100dvh - 1.5rem);
+        }
+        .co-video-overlay-top {
+          padding: 0.5rem 0.8rem 1.25rem;
+        }
+        .co-video-controls-bar {
+          padding: 1.4rem 0.65rem 0.3rem;
+        }
+        .co-video-center-play,
+        .co-video-center-flash {
+          width: 48px;
+          height: 48px;
+        }
+      }
+
+      @container co-video-player (max-width: 460px) {
+        .co-video-pl-extra {
+          display: none;
+        }
+      }
+
+      @container co-video-player (max-width: 380px) {
+        .co-time-sep,
+        .co-time-readout > span:last-child {
+          display: none;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .co-video-overlay-top,
         .co-video-controls-bar,
@@ -1092,6 +1270,17 @@ export class CoVideoPlayerComponent {
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
   readonly playbackRates = input<readonly number[]>([0.75, 1, 1.25, 1.5, 2]);
+  /** Shows shuffle, previous, next, and repeat controls inside the video controls bar. */
+  readonly showPlaylistControls = input<boolean>(false);
+  readonly showShuffleControl = input<boolean>(true);
+  readonly shuffleActive = input<boolean>(false);
+  readonly shuffleDisabled = input<boolean>(false);
+  readonly previousDisabled = input<boolean>(true);
+  readonly nextDisabled = input<boolean>(true);
+  readonly repeatMode = input<'off' | 'all' | 'one'>('off');
+  /** Shows a queue/playlist visibility toggle button inside the bottom controls bar. */
+  readonly showQueueToggle = input<boolean>(false);
+  readonly queueOpen = input<boolean>(false);
 
   readonly mediaEvent = output<MediaPlaybackEvent>();
   readonly stateChange = output<PlaybackState>();
@@ -1102,6 +1291,11 @@ export class CoVideoPlayerComponent {
   readonly streamDropped = output<void>();
   readonly autoMuted = output<void>();
   readonly playingChange = output<boolean>();
+  readonly shuffleToggle = output<void>();
+  readonly previousClick = output<void>();
+  readonly nextClick = output<void>();
+  readonly repeatCycle = output<void>();
+  readonly queueToggle = output<void>();
 
   readonly core: MediaPlaybackCore;
   protected readonly snap = computed(() => this.core.snapshot());

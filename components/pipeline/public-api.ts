@@ -110,9 +110,13 @@ export interface PipelineRunResult<TOutput = unknown> {
   `,
   styles: [
     `
-      :host { display: block; width: 100%; }
-      .co-pipeline {
+      :host {
+        display: block;
+        width: 100%;
         container-type: inline-size;
+        container-name: co-pipeline;
+      }
+      .co-pipeline {
         box-sizing: border-box;
         padding: var(--co-space-4, 1rem);
         background: var(--co-surface-layer-1, #ffffff);
@@ -201,6 +205,7 @@ export interface PipelineRunResult<TOutput = unknown> {
         background: rgba(220, 38, 38, 0.1);
         color: var(--co-color-danger, #b91c1c);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 0.75rem;
@@ -208,6 +213,25 @@ export interface PipelineRunResult<TOutput = unknown> {
       }
       .co-pipeline-retry-btn {
         flex-shrink: 0;
+      }
+      @container co-pipeline (max-width: 520px) {
+        .co-pipeline--horizontal .co-pipeline-list {
+          flex-direction: column;
+          overflow-x: visible;
+        }
+        .co-pipeline--horizontal .co-pipeline-step {
+          flex-direction: row;
+          min-width: 0;
+        }
+        .co-pipeline--horizontal .co-pipeline-node {
+          flex-direction: column;
+        }
+        .co-pipeline--horizontal .co-pipeline-connector {
+          width: 2px;
+          height: auto;
+          min-width: 0;
+          min-height: 20px;
+        }
       }
     `,
   ],

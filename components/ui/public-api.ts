@@ -1457,6 +1457,30 @@ function collectDefaultExpandedKeys(
         overflow: visible;
         overscroll-behavior: auto;
       }
+      @media (max-width: 768px) {
+        .co-shell-topbar {
+          gap: var(--co-space-2, 0.5rem);
+          padding: 0.5rem var(--co-space-4, 1rem);
+        }
+        .co-shell-topbar-start {
+          flex-wrap: nowrap;
+        }
+        .co-shell-topbar-end {
+          width: 100%;
+          justify-content: flex-start;
+        }
+        .co-shell-content {
+          padding: var(--co-space-4, 1rem);
+        }
+      }
+      @media (max-width: 480px) {
+        .co-shell-topbar {
+          padding: 0.5rem var(--co-space-3, 0.75rem);
+        }
+        .co-shell-content {
+          padding: var(--co-space-3, 0.75rem);
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         .co-shell-sidebar-slot,
         .co-shell-sidebar,

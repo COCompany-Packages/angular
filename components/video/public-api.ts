@@ -2,6 +2,7 @@ export { CoVideoPlayerComponent, type CoVideoLivePosition } from './video-player
 export {
   CoVideoPlaylistComponent,
   type CoVideoLiveConnectivityChecker,
+  type CoVideoPlaylistLayout,
   type CoVideoRepeatMode,
 } from './playlist.component';
 export type {

@@ -32,7 +32,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
     @if (!dismissed()) {
       <section
         class="co-alert"
-        [class]="'co-alert co-alert--' + variant() + ' co-alert--' + mode()"
+        [class]="'co-alert co-alert--' + variant() + ' co-alert--' + mode() + (dismissible() ? ' co-alert--dismissible' : '')"
         [style.--co-alert-accent]="customColor() || null"
         [style.--co-alert-bg]="customBgStyle()"
         [style.--co-alert-border]="customBorderStyle()"
@@ -125,8 +125,11 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
       :host {
         display: block;
         width: 100%;
+        container-type: inline-size;
+        container-name: co-alert;
       }
       .co-alert {
+        position: relative;
         box-sizing: border-box;
         width: 100%;
         display: flex;
@@ -142,6 +145,10 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
       }
       .co-alert--simple {
         padding: 0.6rem 0.95rem;
+      }
+      .co-alert--detailed .co-alert-icon {
+        align-self: flex-start;
+        margin-top: 0.1rem;
       }
       .co-alert--info {
         --co-alert-bg: var(--co-status-info-bg, #e8effc);
@@ -260,8 +267,11 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
       }
       .co-alert-actions {
         display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: var(--co-space-2, 0.5rem);
+        min-width: 0;
         flex-shrink: 0;
       }
       .co-alert-btn {
@@ -287,13 +297,38 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
           transform: translate3d(0, 0, 0);
         }
       }
-      @media (max-width: 640px) {
+      @container co-alert (max-width: 640px) {
         .co-alert {
           flex-wrap: wrap;
+          align-items: flex-start;
+          padding: 0.85rem 0.95rem;
+        }
+        .co-alert--simple {
+          padding: 0.65rem 0.85rem;
+        }
+        .co-alert--dismissible .co-alert-content {
+          padding-right: 2rem;
         }
         .co-alert-actions {
           width: 100%;
-          justify-content: flex-end;
+          box-sizing: border-box;
+          flex-shrink: 1;
+          justify-content: flex-start;
+          padding-left: calc(1.35rem + var(--co-space-3, 0.75rem));
+        }
+        .co-alert--simple .co-alert-actions {
+          padding-left: calc(1.15rem + var(--co-space-3, 0.75rem));
+        }
+        .co-alert-close {
+          position: absolute;
+          top: 0.55rem;
+          right: 0.55rem;
+        }
+      }
+      @container co-alert (max-width: 420px) {
+        .co-alert-actions,
+        .co-alert--simple .co-alert-actions {
+          padding-left: 0;
         }
       }
       @media (prefers-reduced-motion: reduce) {
