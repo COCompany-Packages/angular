@@ -1,5 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { CO_CHARTS_CONFIG } from '@co-company/angular';
 import { CoChartFrame } from './chart-frame.component';
 import {
   computeNumericTicks,
@@ -183,9 +184,9 @@ function buildCartesianSeries(
       [empty]="isEmpty()"
       [error]="error()"
       [legend]="model().legend"
-      [showLegend]="legend().visible !== false"
-      [legendPosition]="legend().position ?? 'top'"
-      [tooltipEnabled]="tooltip()"
+      [showLegend]="resolvedLegend().visible !== false"
+      [legendPosition]="resolvedLegend().position ?? 'top'"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -276,20 +277,36 @@ function buildCartesianSeries(
   ],
 })
 export class CoLineChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+
   readonly series = input<readonly CoChartSeries[]>([]);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly xAxis = input<CoChartAxisConfig | null>(null);
   readonly yAxis = input<CoChartAxisConfig | null>(null);
-  readonly colors = input<readonly string[] | null>(null);
-  readonly tooltip = input<boolean>(true);
-  readonly legend = input<CoChartLegendConfig>({ visible: true, position: 'top' });
+  readonly colors = input<readonly string[] | null | undefined>(undefined);
+  readonly tooltip = input<boolean | undefined>(undefined);
+  readonly legend = input<CoChartLegendConfig | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
-  readonly maxPoints = input<number>(240);
+  readonly maxPoints = input<number | undefined>(undefined);
   readonly showPoints = input<boolean>(true);
+
+  protected readonly resolvedColors = computed<readonly string[] | null>(() => {
+    const local = this.colors();
+    return local !== undefined ? local : (this.chartsConfig?.colors ?? null);
+  });
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
+  protected readonly resolvedLegend = computed<CoChartLegendConfig>(
+    () => this.legend() ?? this.chartsConfig?.legend ?? { visible: true, position: 'top' },
+  );
+  protected readonly resolvedMaxPoints = computed<number>(
+    () => this.maxPoints() ?? this.chartsConfig?.maxPoints ?? 240,
+  );
 
   protected readonly svgWidth = SVG_WIDTH;
   protected readonly svgHeight = SVG_HEIGHT;
@@ -302,7 +319,13 @@ export class CoLineChart {
   );
 
   protected readonly model = computed(() =>
-    buildCartesianSeries(this.series(), this.maxPoints(), this.colors(), this.yAxis(), false),
+    buildCartesianSeries(
+      this.series(),
+      this.resolvedMaxPoints(),
+      this.resolvedColors(),
+      this.yAxis(),
+      false,
+    ),
   );
 
   protected formatY(value: number): string {
@@ -340,9 +363,9 @@ export class CoLineChart {
       [empty]="isEmpty()"
       [error]="error()"
       [legend]="model().legend"
-      [showLegend]="legend().visible !== false"
-      [legendPosition]="legend().position ?? 'top'"
-      [tooltipEnabled]="tooltip()"
+      [showLegend]="resolvedLegend().visible !== false"
+      [legendPosition]="resolvedLegend().position ?? 'top'"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -432,6 +455,8 @@ export class CoLineChart {
   ],
 })
 export class CoAreaChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+
   readonly series = input<readonly CoChartSeries[]>([]);
   readonly stacked = input<boolean>(false);
   readonly title = input<string>('');
@@ -439,13 +464,27 @@ export class CoAreaChart {
   readonly ariaLabel = input<string>('');
   readonly xAxis = input<CoChartAxisConfig | null>(null);
   readonly yAxis = input<CoChartAxisConfig | null>(null);
-  readonly colors = input<readonly string[] | null>(null);
-  readonly tooltip = input<boolean>(true);
-  readonly legend = input<CoChartLegendConfig>({ visible: true, position: 'top' });
+  readonly colors = input<readonly string[] | null | undefined>(undefined);
+  readonly tooltip = input<boolean | undefined>(undefined);
+  readonly legend = input<CoChartLegendConfig | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
-  readonly maxPoints = input<number>(240);
+  readonly maxPoints = input<number | undefined>(undefined);
+
+  protected readonly resolvedColors = computed<readonly string[] | null>(() => {
+    const local = this.colors();
+    return local !== undefined ? local : (this.chartsConfig?.colors ?? null);
+  });
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
+  protected readonly resolvedLegend = computed<CoChartLegendConfig>(
+    () => this.legend() ?? this.chartsConfig?.legend ?? { visible: true, position: 'top' },
+  );
+  protected readonly resolvedMaxPoints = computed<number>(
+    () => this.maxPoints() ?? this.chartsConfig?.maxPoints ?? 240,
+  );
 
   protected readonly svgWidth = SVG_WIDTH;
   protected readonly svgHeight = SVG_HEIGHT;
@@ -460,8 +499,8 @@ export class CoAreaChart {
   protected readonly model = computed(() =>
     buildCartesianSeries(
       this.series(),
-      this.maxPoints(),
-      this.colors(),
+      this.resolvedMaxPoints(),
+      this.resolvedColors(),
       this.yAxis(),
       this.stacked(),
     ),

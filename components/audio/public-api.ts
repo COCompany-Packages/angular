@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { CO_MEDIA_CONFIG } from '@co-company/angular';
 import { CoBadge, CoIcon } from '@co-company/angular/components/ui';
 import {
   MediaPlaybackCore,
@@ -104,11 +105,11 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       [class.co-audio-player--bar]="layout() === 'bar'"
       [class.co-audio-player--docked]="isDocked()"
       [class.co-audio-player--playing]="snap().state === 'playing'"
-      [style.--co-player-live-color]="liveColor() || null"
+      [style.--co-player-live-color]="resolvedLiveColor() || null"
       [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Audio player'"
     >
-      <audio #audioEl preload="metadata" [attr.controlsList]="controlsList()"></audio>
+      <audio #audioEl preload="metadata" [attr.controlsList]="resolvedControlsList()"></audio>
 
       <ng-content select="[coPlayerHeader]" />
 
@@ -146,15 +147,15 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
           <div class="co-audio-badges">
             @if (snap().state === 'reconnecting') {
               <co-badge
-                [text]="labels().reconnecting || 'RECONNECTING'"
+                [text]="resolvedLabels().reconnecting || 'RECONNECTING'"
                 variant="warning"
                 [pulse]="true"
               />
             } @else if (snap().state === 'buffering' || snap().state === 'loading') {
-              <co-badge [text]="labels().buffering || 'BUFFERING'" variant="info" />
+              <co-badge [text]="resolvedLabels().buffering || 'BUFFERING'" variant="info" />
             } @else if (snap().detectedMode === 'live') {
               <co-badge
-                [text]="labels().live || 'LIVE'"
+                [text]="resolvedLabels().live || 'LIVE'"
                 variant="live"
                 data-testid="player-live-badge"
               />
@@ -162,7 +163,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <co-badge
                 [text]="
                   snap().isAtLiveEdge
-                    ? labels().liveDvr || 'LIVE DVR'
+                    ? resolvedLabels().liveDvr || 'LIVE DVR'
                     : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
                 "
                 [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
@@ -212,7 +213,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 <input
                   type="range"
                   class="co-range co-audio-range-input"
-                  [attr.aria-label]="labels().position || 'Playback position'"
+                  [attr.aria-label]="resolvedLabels().position || 'Playback position'"
                   [min]="snap().seekableStartSeconds"
                   [max]="timelineMax()"
                   [step]="0.25"
@@ -226,7 +227,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                   formatTime(snap().durationSeconds!)
                 }}</span>
               } @else if (snap().capabilities.hasDvrWindow) {
-                <span class="co-time-label co-time-label--end">{{ labels().live || 'LIVE' }}</span>
+                <span class="co-time-label co-time-label--end">{{ resolvedLabels().live || 'LIVE' }}</span>
               }
             </div>
           } @else if (waveform() && snap().detectedMode === 'live' && activeSource()?.src) {
@@ -258,7 +259,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 class="co-transport-btn co-btn-shuffle"
                 [class.co-transport-btn--active]="shuffleActive()"
                 [attr.aria-pressed]="shuffleActive()"
-                [attr.aria-label]="labels().shuffle || 'Shuffle'"
+                [attr.aria-label]="resolvedLabels().shuffle || 'Shuffle'"
                 (click)="toggleShuffle()"
               >
                 <co-icon icon="shuffle" size="1.15rem" />
@@ -271,7 +272,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 type="button"
                 class="co-transport-btn co-btn-prev"
                 [disabled]="isPreviousDisabled()"
-                [attr.aria-label]="labels().previous || 'Previous track'"
+                [attr.aria-label]="resolvedLabels().previous || 'Previous track'"
                 (click)="onPreviousClick()"
               >
                 <co-icon icon="skip_previous" size="1.35rem" />
@@ -284,7 +285,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                   mat-icon-button
                   type="button"
                   class="co-play-btn"
-                  [attr.aria-label]="labels().pause || 'Pause'"
+                  [attr.aria-label]="resolvedLabels().pause || 'Pause'"
                   (click)="core.pause()"
                 >
                   <co-icon icon="pause" />
@@ -296,7 +297,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                   class="co-play-btn"
                   [disabled]="true"
                   [attr.aria-label]="
-                    labels().pauseDisabled || 'Pause disabled during live playback'
+                    resolvedLabels().pauseDisabled || 'Pause disabled during live playback'
                   "
                 >
                   <co-icon icon="pause" />
@@ -307,7 +308,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 mat-icon-button
                 type="button"
                 class="co-play-btn"
-                [attr.aria-label]="labels().play || 'Play'"
+                [attr.aria-label]="resolvedLabels().play || 'Play'"
                 [disabled]="!snap().capabilities.canPlay"
                 (click)="core.play()"
               >
@@ -321,7 +322,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 type="button"
                 class="co-transport-btn co-btn-next"
                 [disabled]="isNextDisabled()"
-                [attr.aria-label]="labels().next || 'Next track'"
+                [attr.aria-label]="resolvedLabels().next || 'Next track'"
                 (click)="onNextClick()"
               >
                 <co-icon icon="skip_next" size="1.35rem" />
@@ -334,7 +335,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 type="button"
                 class="co-transport-btn co-btn-repeat"
                 [class.co-transport-btn--active]="repeatMode() !== 'off'"
-                [attr.aria-label]="labels().repeat || 'Repeat'"
+                [attr.aria-label]="resolvedLabels().repeat || 'Repeat'"
                 [attr.title]="'Repeat: ' + repeatMode()"
                 (click)="cycleRepeatMode()"
               >
@@ -348,7 +349,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
             @if (snap().capabilities.canGoLive && !snap().isAtLiveEdge) {
               <button type="button" class="co-go-live-btn" (click)="core.goLive()">
                 <span class="co-live-dot" aria-hidden="true"></span>
-                <span>{{ labels().goLive || 'Go Live' }}</span>
+                <span>{{ resolvedLabels().goLive || 'Go Live' }}</span>
               </button>
             }
           </div>
@@ -359,7 +360,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
               <button
                 type="button"
                 class="co-rate-pill"
-                [attr.aria-label]="labels().playbackSpeed || 'Playback speed'"
+                [attr.aria-label]="resolvedLabels().playbackSpeed || 'Playback speed'"
                 (click)="cyclePlaybackRate()"
               >
                 {{ snap().playbackRate }}x
@@ -374,7 +375,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                   mat-icon-button
                   type="button"
                   [attr.aria-label]="
-                    snap().muted ? labels().unmute || 'Unmute' : labels().mute || 'Mute'
+                    snap().muted ? resolvedLabels().unmute || 'Unmute' : resolvedLabels().mute || 'Mute'
                   "
                   (click)="toggleMute()"
                 >
@@ -399,7 +400,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                   <input
                     type="range"
                     class="co-volume-range co-audio-range-input"
-                    [attr.aria-label]="labels().volume || 'Volume'"
+                    [attr.aria-label]="resolvedLabels().volume || 'Volume'"
                     min="0"
                     max="1"
                     step="0.05"
@@ -417,8 +418,8 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 class="co-transport-btn co-btn-queue"
                 [class.co-transport-btn--active]="playlistOpen()"
                 [attr.aria-pressed]="playlistOpen()"
-                [attr.title]="labels().playlist || playlistTitle()"
-                [attr.aria-label]="labels().playlist || playlistTitle()"
+                [attr.title]="resolvedLabels().playlist || playlistTitle()"
+                [attr.aria-label]="resolvedLabels().playlist || playlistTitle()"
                 (click)="playlistOpen.set(!playlistOpen())"
               >
                 <co-icon icon="queue_music" size="1.2rem" />
@@ -434,13 +435,13 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 [attr.aria-pressed]="isDocked()"
                 [attr.title]="
                   isDocked()
-                    ? labels().unpinBar || 'Unpin bar from bottom'
-                    : labels().pinBar || 'Pin bar to bottom'
+                    ? resolvedLabels().unpinBar || 'Unpin bar from bottom'
+                    : resolvedLabels().pinBar || 'Pin bar to bottom'
                 "
                 [attr.aria-label]="
                   isDocked()
-                    ? labels().unpinBar || 'Unpin bar from bottom'
-                    : labels().pinBar || 'Pin bar to bottom'
+                    ? resolvedLabels().unpinBar || 'Unpin bar from bottom'
+                    : resolvedLabels().pinBar || 'Pin bar to bottom'
                 "
                 (click)="toggleDocked()"
               >
@@ -455,13 +456,13 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                 class="co-transport-btn co-btn-layout"
                 [attr.title]="
                   layout() === 'bar'
-                    ? labels().collapseToCard || 'Switch to card view'
-                    : labels().expandToBar || 'Switch to bar view'
+                    ? resolvedLabels().collapseToCard || 'Switch to card view'
+                    : resolvedLabels().expandToBar || 'Switch to bar view'
                 "
                 [attr.aria-label]="
                   layout() === 'bar'
-                    ? labels().collapseToCard || 'Switch to card view'
-                    : labels().expandToBar || 'Switch to bar view'
+                    ? resolvedLabels().collapseToCard || 'Switch to card view'
+                    : resolvedLabels().expandToBar || 'Switch to bar view'
                 "
                 (click)="toggleLayout()"
               >
@@ -481,10 +482,10 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
 
       <!-- Inline playlist queue (card layout or unpinned bar) -->
       @if (isPlaylistEnabled() && playlistOpen() && !isDocked()) {
-        <div class="co-audio-queue" role="region" [attr.aria-label]="labels().playlist || playlistTitle()">
+        <div class="co-audio-queue" role="region" [attr.aria-label]="resolvedLabels().playlist || playlistTitle()">
           <div class="co-queue-head">
             <span class="co-queue-title">
-              {{ labels().playlist || playlistTitle() }}
+              {{ resolvedLabels().playlist || playlistTitle() }}
               <span class="co-queue-count">{{ playlist().length }}</span>
             </span>
             @if (playedTrackIds().size > 0) {
@@ -534,7 +535,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
           }
 
           @if (playlist().length === 0) {
-            <p class="co-queue-empty">{{ labels().playlistEmpty || 'No tracks in playlist yet.' }}</p>
+            <p class="co-queue-empty">{{ resolvedLabels().playlistEmpty || 'No tracks in playlist yet.' }}</p>
           } @else {
             <ul
               class="co-queue-list"
@@ -594,7 +595,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                         type="button"
                         class="co-queue-icon-btn"
                         [disabled]="idx === 0"
-                        [attr.aria-label]="labels().moveUp || 'Move up'"
+                        [attr.aria-label]="resolvedLabels().moveUp || 'Move up'"
                         (click)="moveTrack(idx, idx - 1)"
                       >
                         <co-icon icon="keyboard_arrow_up" size="1rem" />
@@ -603,7 +604,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                         type="button"
                         class="co-queue-icon-btn"
                         [disabled]="idx === playlist().length - 1"
-                        [attr.aria-label]="labels().moveDown || 'Move down'"
+                        [attr.aria-label]="resolvedLabels().moveDown || 'Move down'"
                         (click)="moveTrack(idx, idx + 1)"
                       >
                         <co-icon icon="keyboard_arrow_down" size="1rem" />
@@ -613,7 +614,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                       <button
                         type="button"
                         class="co-queue-icon-btn"
-                        [attr.aria-label]="labels().removeItem || 'Remove track'"
+                        [attr.aria-label]="resolvedLabels().removeItem || 'Remove track'"
                         (click)="removeTrack(item.id)"
                       >
                         <co-icon icon="close" size="0.95rem" />
@@ -633,11 +634,11 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
       <aside
         class="co-audio-queue co-audio-queue--drawer"
         role="region"
-        [attr.aria-label]="labels().playlist || playlistTitle()"
+        [attr.aria-label]="resolvedLabels().playlist || playlistTitle()"
       >
         <div class="co-queue-head">
           <span class="co-queue-title">
-            {{ labels().playlist || playlistTitle() }}
+            {{ resolvedLabels().playlist || playlistTitle() }}
             <span class="co-queue-count">{{ playlist().length }}</span>
           </span>
           <div class="co-queue-head-actions">
@@ -697,7 +698,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
         }
 
         @if (playlist().length === 0) {
-          <p class="co-queue-empty">{{ labels().playlistEmpty || 'No tracks in playlist yet.' }}</p>
+          <p class="co-queue-empty">{{ resolvedLabels().playlistEmpty || 'No tracks in playlist yet.' }}</p>
         } @else {
           <ul
             class="co-queue-list"
@@ -757,7 +758,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                       type="button"
                       class="co-queue-icon-btn"
                       [disabled]="idx === 0"
-                      [attr.aria-label]="labels().moveUp || 'Move up'"
+                      [attr.aria-label]="resolvedLabels().moveUp || 'Move up'"
                       (click)="moveTrack(idx, idx - 1)"
                     >
                       <co-icon icon="keyboard_arrow_up" size="1rem" />
@@ -766,7 +767,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                       type="button"
                       class="co-queue-icon-btn"
                       [disabled]="idx === playlist().length - 1"
-                      [attr.aria-label]="labels().moveDown || 'Move down'"
+                      [attr.aria-label]="resolvedLabels().moveDown || 'Move down'"
                       (click)="moveTrack(idx, idx + 1)"
                     >
                       <co-icon icon="keyboard_arrow_down" size="1rem" />
@@ -776,7 +777,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
                     <button
                       type="button"
                       class="co-queue-icon-btn"
-                      [attr.aria-label]="labels().removeItem || 'Remove track'"
+                      [attr.aria-label]="resolvedLabels().removeItem || 'Remove track'"
                       (click)="removeTrack(item.id)"
                     >
                       <co-icon icon="close" size="0.95rem" />
@@ -1764,6 +1765,7 @@ function extractWaveformPeaks(buffer: AudioBuffer, barCount = DEFAULT_BAR_COUNT)
 export class CoAudioPlayerComponent {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly destroyRef = inject(DestroyRef);
+  private readonly mediaConfig = inject(CO_MEDIA_CONFIG, { optional: true });
   private readonly audioEl = viewChild<ElementRef<HTMLAudioElement>>('audioEl');
 
   readonly source = input<MediaSource | null>(null);
@@ -1774,7 +1776,7 @@ export class CoAudioPlayerComponent {
   readonly artworkUrl = input<string>('');
   readonly artworkAlt = input<string>('');
   /** Optional custom CSS color for the LIVE badge and Go Live indicator. */
-  readonly liveColor = input<string | null>(null);
+  readonly liveColor = input<string | null | undefined>(undefined);
   /** Active player presentation (`card` or `bar`). Supports two-way binding via `[(layout)]`. */
   readonly layout = model<CoAudioPlayerLayout>('card');
   /**
@@ -1828,13 +1830,35 @@ export class CoAudioPlayerComponent {
   readonly waveformBars = input<readonly number[] | null>(null);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
-  readonly controlsList = input<string | null>(null);
+  readonly controlsList = input<string | null | undefined>(undefined);
   readonly showDisabledPause = input<boolean>(false);
   readonly reconnectKey = input<number>(0);
   readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
-  readonly playbackRates = input<readonly number[]>([0.75, 1, 1.25, 1.5, 2]);
+  readonly playbackRates = input<readonly number[] | undefined>(undefined);
+
+  readonly resolvedLiveColor = computed<string | null>(() => {
+    const local = this.liveColor();
+    return local !== undefined ? local : (this.mediaConfig?.liveColor ?? null);
+  });
+  readonly resolvedControlsList = computed<string | null>(() => {
+    const local = this.controlsList();
+    return local !== undefined ? local : (this.mediaConfig?.controlsList ?? null);
+  });
+  readonly resolvedLabels = computed<CoPlayerLabels>(() => ({
+    ...(this.mediaConfig?.labels as CoPlayerLabels | undefined),
+    ...this.labels(),
+  }));
+  readonly resolvedLiveOptions = computed<MediaLiveOptions | undefined>(
+    () => this.liveOptions() ?? this.mediaConfig?.liveOptions,
+  );
+  readonly resolvedAdapters = computed<readonly MediaProtocolAdapter[] | undefined>(
+    () => this.adapters() ?? (this.mediaConfig?.adapters as readonly MediaProtocolAdapter[] | undefined),
+  );
+  readonly resolvedPlaybackRates = computed<readonly number[]>(
+    () => this.playbackRates() ?? this.mediaConfig?.playbackRates ?? [0.75, 1, 1.25, 1.5, 2],
+  );
 
   readonly mediaEvent = output<MediaPlaybackEvent>();
   readonly stateChange = output<PlaybackState>();
@@ -1868,7 +1892,7 @@ export class CoAudioPlayerComponent {
 
   protected readonly isDocked = computed(() => this.layout() === 'bar' && (this.docked() ?? true));
   protected readonly liveBgStyle = computed(() => {
-    const c = this.liveColor()?.trim();
+    const c = this.resolvedLiveColor()?.trim();
     return c ? `color-mix(in srgb, ${c} 20%, transparent)` : null;
   });
   protected readonly isPlaylistEnabled = computed(
@@ -2022,7 +2046,7 @@ export class CoAudioPlayerComponent {
     const s = this.snap();
     if (s.detectedMode === 'live-dvr') {
       return s.isAtLiveEdge
-        ? this.labels().live || 'LIVE'
+        ? this.resolvedLabels().live || 'LIVE'
         : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
     }
     return formatDuration(s.currentTimeSeconds);
@@ -2096,7 +2120,7 @@ export class CoAudioPlayerComponent {
     });
 
     effect(() => {
-      const opts = this.liveOptions();
+      const opts = this.resolvedLiveOptions();
       untracked(() => this.core.configureLiveOptions(opts));
     });
 
@@ -2114,7 +2138,7 @@ export class CoAudioPlayerComponent {
       const list = this.resolvedSources();
       const modeCfg = this.mode();
       const shouldAutoplay = this.autoplay();
-      const customAdapters = this.adapters();
+      const customAdapters = this.resolvedAdapters();
       this.reconnectKey();
       if (!this.isBrowser || !el) return;
       untracked(() => {
@@ -2525,7 +2549,7 @@ export class CoAudioPlayerComponent {
   }
 
   protected cyclePlaybackRate(): void {
-    const rates = this.playbackRates();
+    const rates = this.resolvedPlaybackRates();
     if (rates.length === 0) return;
     const current = this.snap().playbackRate;
     const idx = rates.indexOf(current);

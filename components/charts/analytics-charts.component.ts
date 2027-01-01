@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CO_CHARTS_CONFIG, CO_LABELS_CONFIG } from '@co-company/angular';
 import { CoChartFrame } from './chart-frame.component';
 import {
   computeNumericTicks,
@@ -43,7 +44,7 @@ import {
       [empty]="isEmpty()"
       [error]="error()"
       [showLegend]="false"
-      [tooltipEnabled]="tooltip()"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -107,15 +108,21 @@ import {
   ],
 })
 export class CoHeatmapChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+
   readonly cells = input<readonly CoHeatmapCell[]>([]);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly baseColor = input<string>('var(--co-accent, #1652cc)');
-  readonly tooltip = input<boolean>(true);
+  readonly tooltip = input<boolean | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
+
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
 
   protected readonly activeTooltip = signal<CoChartTooltipItem | null>(null);
   protected readonly isEmpty = computed(() => this.empty() || this.cells().length === 0);
@@ -348,9 +355,9 @@ export class CoHistogramChart {
       [empty]="isEmpty()"
       [error]="error()"
       [legend]="model().legend"
-      [showLegend]="legend().visible !== false"
-      [legendPosition]="legend().position ?? 'top'"
-      [tooltipEnabled]="tooltip()"
+      [showLegend]="resolvedLegend().visible !== false"
+      [legendPosition]="resolvedLegend().position ?? 'top'"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -412,18 +419,31 @@ export class CoHistogramChart {
   ],
 })
 export class CoScatterChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+
   readonly series = input<readonly CoChartSeries[]>([]);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly xAxis = input<CoChartAxisConfig | null>(null);
   readonly yAxis = input<CoChartAxisConfig | null>(null);
-  readonly colors = input<readonly string[] | null>(null);
-  readonly tooltip = input<boolean>(true);
-  readonly legend = input<CoChartLegendConfig>({ visible: true, position: 'top' });
+  readonly colors = input<readonly string[] | null | undefined>(undefined);
+  readonly tooltip = input<boolean | undefined>(undefined);
+  readonly legend = input<CoChartLegendConfig | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
+
+  protected readonly resolvedColors = computed<readonly string[] | null>(() => {
+    const local = this.colors();
+    return local !== undefined ? local : (this.chartsConfig?.colors ?? null);
+  });
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
+  protected readonly resolvedLegend = computed<CoChartLegendConfig>(
+    () => this.legend() ?? this.chartsConfig?.legend ?? { visible: true, position: 'top' },
+  );
 
   protected readonly activeTooltip = signal<CoChartTooltipItem | null>(null);
   protected readonly isEmpty = computed(
@@ -467,7 +487,7 @@ export class CoScatterChart {
     const legend: CoChartLegendEntry[] = [];
 
     list.forEach((s, sIdx) => {
-      const color = resolveChartColor(sIdx, s.color, this.colors());
+      const color = resolveChartColor(sIdx, s.color, this.resolvedColors());
       legend.push({ name: s.name, color });
       s.data.forEach((d, idx) => {
         const rawX = toNumericX(d.x, idx);
@@ -999,7 +1019,7 @@ export class CoKpiCard {
             type="search"
             class="co-dt-search"
             [value]="query()"
-            [placeholder]="searchPlaceholder()"
+            [placeholder]="resolvedSearchPlaceholder()"
             aria-label="Filter table rows"
             (input)="onSearch($event)"
           />
@@ -1163,17 +1183,27 @@ export class CoKpiCard {
   ],
 })
 export class CoDataTable<TRow extends Record<string, unknown> = Record<string, unknown>> {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly rows = input<readonly TRow[]>([]);
   readonly columns = input<readonly CoDataTableColumn<TRow>[]>([]);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly searchable = input<boolean>(true);
-  readonly searchPlaceholder = input<string>('Filter rows…');
+  readonly searchPlaceholder = input<string | undefined>(undefined);
   readonly pageSize = input<number>(10);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
+
+  protected readonly resolvedSearchPlaceholder = computed(
+    () =>
+      this.searchPlaceholder() ??
+      this.labels?.charts?.searchPlaceholder ??
+      this.labels?.common?.search ??
+      'Filter rows…',
+  );
 
   protected readonly query = signal<string>('');
   protected readonly sortKey = signal<string | null>(null);

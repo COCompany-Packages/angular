@@ -1,5 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { CO_CHARTS_CONFIG, CO_LABELS_CONFIG } from '@co-company/angular';
 import { CoChartFrame } from './chart-frame.component';
 import {
   computeNumericTicks,
@@ -101,9 +102,9 @@ function describeArcSlice(
       [empty]="isEmpty()"
       [error]="error()"
       [legend]="model().legend"
-      [showLegend]="legend().visible !== false"
-      [legendPosition]="legend().position ?? 'top'"
-      [tooltipEnabled]="tooltip()"
+      [showLegend]="resolvedLegend().visible !== false"
+      [legendPosition]="resolvedLegend().position ?? 'top'"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -183,6 +184,8 @@ function describeArcSlice(
   ],
 })
 export class CoBarChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+
   readonly series = input<readonly CoChartSeries[]>([]);
   readonly stacked = input<boolean>(false);
   readonly title = input<string>('');
@@ -190,12 +193,23 @@ export class CoBarChart {
   readonly ariaLabel = input<string>('');
   readonly xAxis = input<CoChartAxisConfig | null>(null);
   readonly yAxis = input<CoChartAxisConfig | null>(null);
-  readonly colors = input<readonly string[] | null>(null);
-  readonly tooltip = input<boolean>(true);
-  readonly legend = input<CoChartLegendConfig>({ visible: true, position: 'top' });
+  readonly colors = input<readonly string[] | null | undefined>(undefined);
+  readonly tooltip = input<boolean | undefined>(undefined);
+  readonly legend = input<CoChartLegendConfig | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
+
+  protected readonly resolvedColors = computed<readonly string[] | null>(() => {
+    const local = this.colors();
+    return local !== undefined ? local : (this.chartsConfig?.colors ?? null);
+  });
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
+  protected readonly resolvedLegend = computed<CoChartLegendConfig>(
+    () => this.legend() ?? this.chartsConfig?.legend ?? { visible: true, position: 'top' },
+  );
 
   protected readonly svgWidth = SVG_W;
   protected readonly svgHeight = SVG_H;
@@ -210,7 +224,7 @@ export class CoBarChart {
   protected readonly model = computed(() => {
     const list = this.series();
     const stacked = this.stacked();
-    const colors = this.colors();
+    const colors = this.resolvedColors();
     const yAxis = this.yAxis();
 
     const categoryLabels: string[] = [];
@@ -348,9 +362,9 @@ export class CoBarChart {
       [empty]="isEmpty()"
       [error]="error()"
       [legend]="model().legend"
-      [showLegend]="legend().visible !== false"
-      [legendPosition]="legend().position ?? 'bottom'"
-      [tooltipEnabled]="tooltip()"
+      [showLegend]="resolvedLegend().visible !== false"
+      [legendPosition]="resolvedLegend().position ?? 'bottom'"
+      [tooltipEnabled]="resolvedTooltip()"
       [activeTooltip]="activeTooltip()"
     >
       <svg
@@ -379,7 +393,7 @@ export class CoBarChart {
             {{ centerValue() ?? model().total }}
           </text>
           <text class="co-donut-label" x="120" y="136" text-anchor="middle">
-            {{ centerLabel() }}
+            {{ resolvedCenterLabel() }}
           </text>
         }
       </svg>
@@ -419,20 +433,37 @@ export class CoBarChart {
   ],
 })
 export class CoPieChart {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly series = input<readonly CoChartSeries[]>([]);
   readonly donut = input<boolean>(false);
   readonly innerRadiusRatio = input<number>(0.58);
-  readonly centerLabel = input<string>('Total');
+  readonly centerLabel = input<string | undefined>(undefined);
   readonly centerValue = input<string | number | null>(null);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
-  readonly colors = input<readonly string[] | null>(null);
-  readonly tooltip = input<boolean>(true);
-  readonly legend = input<CoChartLegendConfig>({ visible: true, position: 'bottom' });
+  readonly colors = input<readonly string[] | null | undefined>(undefined);
+  readonly tooltip = input<boolean | undefined>(undefined);
+  readonly legend = input<CoChartLegendConfig | undefined>(undefined);
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
+
+  protected readonly resolvedColors = computed<readonly string[] | null>(() => {
+    const local = this.colors();
+    return local !== undefined ? local : (this.chartsConfig?.colors ?? null);
+  });
+  protected readonly resolvedTooltip = computed<boolean>(
+    () => this.tooltip() ?? this.chartsConfig?.tooltip ?? true,
+  );
+  protected readonly resolvedLegend = computed<CoChartLegendConfig>(
+    () => this.legend() ?? this.chartsConfig?.legend ?? { visible: true, position: 'bottom' },
+  );
+  protected readonly resolvedCenterLabel = computed<string>(
+    () => this.centerLabel() ?? this.labels?.charts?.centerLabel ?? 'Total',
+  );
 
   protected readonly activeTooltip = signal<CoChartTooltipItem | null>(null);
 
@@ -458,7 +489,7 @@ export class CoPieChart {
       if (value <= 0 || total <= 0) return;
       const sweep = (value / total) * 360;
       const label = formatChartXValue(d.x, d.label, idx);
-      const color = resolveChartColor(idx, d.color, this.colors());
+      const color = resolveChartColor(idx, d.color, this.resolvedColors());
       slices.push({
         key: `${idx}-${label}`,
         path: describeArcSlice(120, 120, outerR, innerR, currentAngle, currentAngle + sweep),

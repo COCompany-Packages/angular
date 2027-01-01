@@ -9,7 +9,7 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import type { BadgeVariant } from '@co-company/angular';
+import { CO_LABELS_CONFIG, type BadgeVariant } from '@co-company/angular';
 import { CoBadge, CoButton, CoProgressBar } from '@co-company/angular/components/ui';
 import { CO_LOGGER } from '@co-company/angular/services';
 
@@ -575,11 +575,11 @@ export class CoBackgroundTaskService {
     <section
       class="co-tasks-panel"
       role="region"
-      [attr.aria-label]="title()"
+      [attr.aria-label]="resolvedTitle()"
     >
       <header class="co-tasks-header">
         <div class="co-tasks-title-group">
-          <h3 class="co-tasks-title">{{ title() }}</h3>
+          <h3 class="co-tasks-title">{{ resolvedTitle() }}</h3>
           <span class="co-tasks-counters">
             {{ runningCount() }} running · {{ queuedCount() }} queued
           </span>
@@ -599,7 +599,7 @@ export class CoBackgroundTaskService {
       </header>
 
       @if (displayTasks().length === 0) {
-        <p class="co-tasks-empty">{{ emptyMessage() }}</p>
+        <p class="co-tasks-empty">{{ resolvedEmptyMessage() }}</p>
       } @else {
         <ul class="co-tasks-list">
           @for (task of displayTasks(); track task.id) {
@@ -774,18 +774,30 @@ export class CoBackgroundTaskService {
 })
 export class CoBackgroundTasksPanel {
   protected readonly taskService = inject(CoBackgroundTaskService);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   /** Panel heading and ARIA region label. */
-  readonly title = input<string>('Background tasks');
+  readonly title = input<string | undefined>(undefined);
 
   /** Optional explicit task list override; defaults to `CoBackgroundTaskService.tasks()`. */
   readonly tasks = input<readonly CoBackgroundTaskSnapshot[] | null>(null);
 
   /** Message shown when there are no tasks to display. */
-  readonly emptyMessage = input<string>('No background tasks yet.');
+  readonly emptyMessage = input<string | undefined>(undefined);
 
   /** Whether to show Cancel / Retry / Clear controls. */
   readonly showActions = input<boolean>(true);
+
+  protected readonly resolvedTitle = computed(
+    () => this.title() ?? this.labels?.backgroundTasks?.title ?? 'Background tasks',
+  );
+  protected readonly resolvedEmptyMessage = computed(
+    () =>
+      this.emptyMessage() ??
+      this.labels?.backgroundTasks?.empty ??
+      this.labels?.common?.empty ??
+      'No background tasks yet.',
+  );
 
   protected readonly displayTasks = computed<readonly CoBackgroundTaskSnapshot[]>(
     () => this.tasks() ?? this.taskService.tasks(),

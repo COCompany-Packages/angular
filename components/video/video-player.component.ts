@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { CO_MEDIA_CONFIG } from '@co-company/angular';
 import { CoBadge, CoIcon, CoMenu, type CoMenuItem } from '@co-company/angular/components/ui';
 import {
   buildYouTubeEmbedUrl,
@@ -59,7 +60,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
       [class.co-video-player--fullscreen]="isFullscreen()"
       [class.co-video-player--youtube]="!!youtubeInfo()"
       [class.co-video-player--chrome-hidden]="!chromeVisible()"
-      [style.--co-player-live-color]="liveColor() || null"
+      [style.--co-player-live-color]="resolvedLiveColor() || null"
       [style.--co-player-live-bg]="liveBgStyle()"
       [attr.aria-label]="title() || 'Video player'"
       tabindex="0"
@@ -91,10 +92,10 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
           [class.is-blurred]="blurred()"
           playsinline
           preload="metadata"
-          [disablePictureInPicture]="disablePictureInPicture()"
-          [attr.disableRemotePlayback]="disableRemotePlayback() ? '' : null"
-          [attr.controlsList]="controlsList()"
-          [poster]="posterUrl() || activeSource()?.posterUrl || ''"
+          [disablePictureInPicture]="resolvedDisablePictureInPicture()"
+          [attr.disableRemotePlayback]="resolvedDisableRemotePlayback() ? '' : null"
+          [attr.controlsList]="resolvedControlsList()"
+          [poster]="resolvedPosterUrl() || activeSource()?.posterUrl || ''"
         >
           @for (track of activeSource()?.subtitles ?? []; track track.id) {
             <track
@@ -128,14 +129,14 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
         @if (!youtubeInfo() && showTopOverlay()) {
           <div
             class="co-video-overlay-top"
-            [class.co-video-overlay-top--live-left]="livePosition() === 'top-left'"
+            [class.co-video-overlay-top--live-left]="resolvedLivePosition() === 'top-left'"
           >
             <div class="co-video-meta">
-              @if (livePosition() === 'top-left' && hasLiveStatusBadge()) {
+              @if (resolvedLivePosition() === 'top-left' && hasLiveStatusBadge()) {
                 <span class="co-video-live-badge" data-live-pos="top-left">
                   @if (snap().detectedMode === 'live') {
                     <co-badge
-                      [text]="labels().live || 'LIVE'"
+                      [text]="resolvedLabels().live || 'LIVE'"
                       variant="live"
                       data-testid="player-live-badge"
                     />
@@ -143,7 +144,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     <co-badge
                       [text]="
                         snap().isAtLiveEdge
-                          ? labels().liveDvr || 'LIVE DVR'
+                          ? resolvedLabels().liveDvr || 'LIVE DVR'
                           : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
                       "
                       [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
@@ -163,26 +164,26 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
             <div class="co-video-status">
               @if (snap().state === 'reconnecting') {
                 <co-badge
-                  [text]="labels().reconnecting || 'RECONNECTING'"
+                  [text]="resolvedLabels().reconnecting || 'RECONNECTING'"
                   variant="warning"
                   [pulse]="true"
                 />
               } @else if (snap().state === 'buffering' || snap().state === 'loading') {
-                <co-badge [text]="labels().buffering || 'BUFFERING'" variant="info" />
-              } @else if (livePosition() === 'top-right' && snap().detectedMode === 'live') {
+                <co-badge [text]="resolvedLabels().buffering || 'BUFFERING'" variant="info" />
+              } @else if (resolvedLivePosition() === 'top-right' && snap().detectedMode === 'live') {
                 <span class="co-video-live-badge" data-live-pos="top-right">
                   <co-badge
-                    [text]="labels().live || 'LIVE'"
+                    [text]="resolvedLabels().live || 'LIVE'"
                     variant="live"
                     data-testid="player-live-badge"
                   />
                 </span>
-              } @else if (livePosition() === 'top-right' && snap().detectedMode === 'live-dvr') {
+              } @else if (resolvedLivePosition() === 'top-right' && snap().detectedMode === 'live-dvr') {
                 <span class="co-video-live-badge" data-live-pos="top-right">
                   <co-badge
                     [text]="
                       snap().isAtLiveEdge
-                        ? labels().liveDvr || 'LIVE DVR'
+                        ? resolvedLabels().liveDvr || 'LIVE DVR'
                         : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
                     "
                     [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
@@ -226,7 +227,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
               <button
                 type="button"
                 class="co-video-center-play"
-                [attr.aria-label]="labels().play || 'Play'"
+                [attr.aria-label]="resolvedLabels().play || 'Play'"
                 (click)="onPlayClick()"
               >
                 <co-icon icon="play_arrow" size="2.25rem" color="#f6f6f6" />
@@ -262,7 +263,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                 <input
                   type="range"
                   class="co-range co-yt-range-input"
-                  [attr.aria-label]="labels().position || 'Video playback position'"
+                  [attr.aria-label]="resolvedLabels().position || 'Video playback position'"
                   [min]="snap().seekableStartSeconds"
                   [max]="timelineMax()"
                   [step]="0.25"
@@ -284,8 +285,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       [class.co-overlay-btn--active]="shuffleActive()"
                       [disabled]="shuffleDisabled()"
                       [attr.aria-pressed]="shuffleActive()"
-                      [attr.aria-label]="labels().shuffle || 'Shuffle'"
-                      [attr.title]="labels().shuffle || 'Shuffle'"
+                      [attr.aria-label]="resolvedLabels().shuffle || 'Shuffle'"
+                      [attr.title]="resolvedLabels().shuffle || 'Shuffle'"
                       (click)="shuffleToggle.emit()"
                     >
                       <co-icon icon="shuffle" size="1.1rem" />
@@ -296,8 +297,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     type="button"
                     class="co-overlay-btn"
                     [disabled]="previousDisabled()"
-                    [attr.aria-label]="labels().previous || 'Previous video'"
-                    [attr.title]="labels().previous || 'Previous video'"
+                    [attr.aria-label]="resolvedLabels().previous || 'Previous video'"
+                    [attr.title]="resolvedLabels().previous || 'Previous video'"
                     (click)="previousClick.emit()"
                   >
                     <co-icon icon="skip_previous" size="1.25rem" />
@@ -310,7 +311,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       mat-icon-button
                       type="button"
                       class="co-overlay-btn"
-                      [attr.aria-label]="labels().pause || 'Pause'"
+                      [attr.aria-label]="resolvedLabels().pause || 'Pause'"
                       (click)="onPauseClick()"
                     >
                       <co-icon icon="pause" />
@@ -322,7 +323,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       class="co-overlay-btn"
                       [disabled]="true"
                       [attr.aria-label]="
-                        labels().pauseDisabled || 'Pause disabled during live playback'
+                        resolvedLabels().pauseDisabled || 'Pause disabled during live playback'
                       "
                     >
                       <co-icon icon="pause" />
@@ -333,7 +334,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     mat-icon-button
                     type="button"
                     class="co-overlay-btn"
-                    [attr.aria-label]="labels().play || 'Play'"
+                    [attr.aria-label]="resolvedLabels().play || 'Play'"
                     [disabled]="!snap().capabilities.canPlay"
                     (click)="onPlayClick()"
                   >
@@ -347,8 +348,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     type="button"
                     class="co-overlay-btn"
                     [disabled]="nextDisabled()"
-                    [attr.aria-label]="labels().next || 'Next video'"
-                    [attr.title]="labels().next || 'Next video'"
+                    [attr.aria-label]="resolvedLabels().next || 'Next video'"
+                    [attr.title]="resolvedLabels().next || 'Next video'"
                     (click)="nextClick.emit()"
                   >
                     <co-icon icon="skip_next" size="1.25rem" />
@@ -358,7 +359,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     type="button"
                     class="co-overlay-btn co-video-pl-extra"
                     [class.co-overlay-btn--active]="repeatMode() !== 'off'"
-                    [attr.aria-label]="labels().repeat || 'Repeat playlist'"
+                    [attr.aria-label]="resolvedLabels().repeat || 'Repeat playlist'"
                     [attr.title]="'Repeat: ' + repeatMode()"
                     (click)="repeatCycle.emit()"
                   >
@@ -376,7 +377,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       type="button"
                       class="co-overlay-btn"
                       [attr.aria-label]="
-                        snap().muted ? labels().unmute || 'Unmute' : labels().mute || 'Mute'
+                        snap().muted ? resolvedLabels().unmute || 'Unmute' : resolvedLabels().mute || 'Mute'
                       "
                       (click)="toggleMute()"
                     >
@@ -398,7 +399,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       <input
                         type="range"
                         class="co-volume-range"
-                        [attr.aria-label]="labels().volume || 'Volume'"
+                        [attr.aria-label]="resolvedLabels().volume || 'Volume'"
                         min="0"
                         max="1"
                         step="0.05"
@@ -417,7 +418,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       <span>{{ formatTime(snap().durationSeconds!) }}</span>
                     } @else if (snap().capabilities.hasDvrWindow) {
                       <span class="co-time-sep">·</span>
-                      <span>{{ labels().live || 'LIVE' }}</span>
+                      <span>{{ resolvedLabels().live || 'LIVE' }}</span>
                     }
                   </span>
                 }
@@ -429,20 +430,20 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     (click)="core.goLive()"
                   >
                     <span class="co-live-dot" aria-hidden="true"></span>
-                    <span>{{ labels().goLive || 'Go Live' }}</span>
+                    <span>{{ resolvedLabels().goLive || 'Go Live' }}</span>
                   </button>
                 }
               </div>
 
               <div class="co-controls-group">
-                @if (livePosition() === 'bottom-controls' && hasLiveStatusBadge()) {
+                @if (resolvedLivePosition() === 'bottom-controls' && hasLiveStatusBadge()) {
                   <span
                     class="co-video-live-badge co-video-live-badge--bottom"
                     data-live-pos="bottom-controls"
                   >
                     @if (snap().detectedMode === 'live') {
                       <co-badge
-                        [text]="labels().live || 'LIVE'"
+                        [text]="resolvedLabels().live || 'LIVE'"
                         variant="live"
                         data-testid="player-live-badge"
                       />
@@ -450,7 +451,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                       <co-badge
                         [text]="
                           snap().isAtLiveEdge
-                            ? labels().liveDvr || 'LIVE DVR'
+                            ? resolvedLabels().liveDvr || 'LIVE DVR'
                             : 'DVR -' + formatTime(snap().liveEdgeOffsetSeconds ?? 0)
                         "
                         [variant]="snap().isAtLiveEdge ? 'live' : 'warning'"
@@ -467,8 +468,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     class="co-overlay-btn"
                     [class.co-overlay-btn--active]="queueOpen()"
                     [attr.aria-pressed]="queueOpen()"
-                    [attr.aria-label]="labels().playlist || 'Playlist'"
-                    [attr.title]="labels().playlist || 'Playlist'"
+                    [attr.aria-label]="resolvedLabels().playlist || 'Playlist'"
+                    [attr.title]="resolvedLabels().playlist || 'Playlist'"
                     (click)="queueToggle.emit()"
                   >
                     <co-icon icon="queue_music" size="1.2rem" />
@@ -479,7 +480,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                   <button
                     type="button"
                     class="co-overlay-pill-btn"
-                    [attr.aria-label]="labels().playbackSpeed || 'Playback speed'"
+                    [attr.aria-label]="resolvedLabels().playbackSpeed || 'Playback speed'"
                     (click)="cyclePlaybackRate()"
                   >
                     {{ snap().playbackRate }}x
@@ -496,17 +497,17 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                   [disabled]="!snap().capabilities.hasSubtitles"
                   [attr.title]="
                     !snap().capabilities.hasSubtitles
-                      ? labels().subtitlesUnavailable || 'Subtitles unavailable'
+                      ? resolvedLabels().subtitlesUnavailable || 'Subtitles unavailable'
                       : subtitlesEnabled()
-                        ? labels().subtitlesDisable || 'Disable subtitles'
-                        : labels().subtitlesEnable || 'Enable subtitles'
+                        ? resolvedLabels().subtitlesDisable || 'Disable subtitles'
+                        : resolvedLabels().subtitlesEnable || 'Enable subtitles'
                   "
                   [attr.aria-label]="
                     !snap().capabilities.hasSubtitles
-                      ? labels().subtitlesUnavailable || 'Subtitles unavailable'
+                      ? resolvedLabels().subtitlesUnavailable || 'Subtitles unavailable'
                       : subtitlesEnabled()
-                        ? labels().subtitlesDisable || 'Disable subtitles'
-                        : labels().subtitlesEnable || 'Enable subtitles'
+                        ? resolvedLabels().subtitlesDisable || 'Disable subtitles'
+                        : resolvedLabels().subtitlesEnable || 'Enable subtitles'
                   "
                   (click)="toggleSubtitles()"
                 >
@@ -527,7 +528,7 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     minWidth="148px"
                     triggerVariant="icon"
                     triggerIcon="tune"
-                    [triggerAriaLabel]="labels().quality || 'Video quality'"
+                    [triggerAriaLabel]="resolvedLabels().quality || 'Video quality'"
                     [items]="qualityMenuItems()"
                     (openedChange)="onQualityMenuOpenedChange($event)"
                   />
@@ -554,8 +555,8 @@ export type CoVideoLivePosition = 'top-right' | 'top-left' | 'bottom-controls';
                     class="co-overlay-btn"
                     [attr.aria-label]="
                       isFullscreen()
-                        ? labels().fullscreenExit || 'Exit fullscreen'
-                        : labels().fullscreenEnter || 'Enter fullscreen'
+                        ? resolvedLabels().fullscreenExit || 'Exit fullscreen'
+                        : resolvedLabels().fullscreenEnter || 'Enter fullscreen'
                     "
                     (click)="toggleFullscreen()"
                   >
@@ -1240,6 +1241,7 @@ export class CoVideoPlayerComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly mediaConfig = inject(CO_MEDIA_CONFIG, { optional: true });
 
   private readonly stageEl = viewChild<ElementRef<HTMLElement>>('stageEl');
   private readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('videoEl');
@@ -1251,25 +1253,59 @@ export class CoVideoPlayerComponent {
   /** Shows or hides the video title and protocol pill in the top overlay bar. */
   readonly showTitle = input<boolean>(true);
   /** Placement of the LIVE / LIVE DVR badge: top-right (default), top-left, or bottom-controls. */
-  readonly livePosition = input<CoVideoLivePosition>('top-right');
+  readonly livePosition = input<CoVideoLivePosition | undefined>(undefined);
   /** Optional custom CSS color for the LIVE badge and Go Live indicator. */
-  readonly liveColor = input<string | null>(null);
-  readonly posterUrl = input<string>('');
+  readonly liveColor = input<string | null | undefined>(undefined);
+  readonly posterUrl = input<string | undefined>(undefined);
   readonly autoplay = input<boolean>(false);
   readonly showControls = input<boolean>(true);
   readonly fullViewport = input<boolean>(false);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
-  readonly disablePictureInPicture = input<boolean>(false);
-  readonly disableRemotePlayback = input<boolean>(false);
-  readonly controlsList = input<string | null>(null);
+  readonly disablePictureInPicture = input<boolean | undefined>(undefined);
+  readonly disableRemotePlayback = input<boolean | undefined>(undefined);
+  readonly controlsList = input<string | null | undefined>(undefined);
   readonly blurred = input<boolean>(false);
   readonly showDisabledPause = input<boolean>(false);
   readonly reconnectKey = input<number>(0);
   readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);
-  readonly playbackRates = input<readonly number[]>([0.75, 1, 1.25, 1.5, 2]);
+  readonly playbackRates = input<readonly number[] | undefined>(undefined);
+
+  readonly resolvedLivePosition = computed<CoVideoLivePosition>(
+    () => this.livePosition() ?? this.mediaConfig?.livePosition ?? 'top-right',
+  );
+  readonly resolvedLiveColor = computed<string | null>(() => {
+    const local = this.liveColor();
+    return local !== undefined ? local : (this.mediaConfig?.liveColor ?? null);
+  });
+  readonly resolvedPosterUrl = computed<string>(
+    () => this.posterUrl() ?? this.mediaConfig?.posterUrl ?? '',
+  );
+  readonly resolvedDisablePictureInPicture = computed<boolean>(
+    () => this.disablePictureInPicture() ?? this.mediaConfig?.disablePictureInPicture ?? false,
+  );
+  readonly resolvedDisableRemotePlayback = computed<boolean>(
+    () => this.disableRemotePlayback() ?? this.mediaConfig?.disableRemotePlayback ?? false,
+  );
+  readonly resolvedControlsList = computed<string | null>(() => {
+    const local = this.controlsList();
+    return local !== undefined ? local : (this.mediaConfig?.controlsList ?? null);
+  });
+  readonly resolvedLabels = computed<CoPlayerLabels>(() => ({
+    ...(this.mediaConfig?.labels as CoPlayerLabels | undefined),
+    ...this.labels(),
+  }));
+  readonly resolvedLiveOptions = computed<MediaLiveOptions | undefined>(
+    () => this.liveOptions() ?? this.mediaConfig?.liveOptions,
+  );
+  readonly resolvedAdapters = computed<readonly MediaProtocolAdapter[] | undefined>(
+    () => this.adapters() ?? (this.mediaConfig?.adapters as readonly MediaProtocolAdapter[] | undefined),
+  );
+  readonly resolvedPlaybackRates = computed<readonly number[]>(
+    () => this.playbackRates() ?? this.mediaConfig?.playbackRates ?? [0.75, 1, 1.25, 1.5, 2],
+  );
   /** Shows shuffle, previous, next, and repeat controls inside the video controls bar. */
   readonly showPlaylistControls = input<boolean>(false);
   readonly showShuffleControl = input<boolean>(true);
@@ -1317,7 +1353,7 @@ export class CoVideoPlayerComponent {
   });
 
   protected readonly liveBgStyle = computed(() => {
-    const c = this.liveColor()?.trim();
+    const c = this.resolvedLiveColor()?.trim();
     return c ? `color-mix(in srgb, ${c} 22%, transparent)` : null;
   });
 
@@ -1332,12 +1368,12 @@ export class CoVideoPlayerComponent {
       this.showTitle() && Boolean(this.title() || this.activeSource()?.title || s.protocolLabel);
     const hasTransient =
       s.state === 'reconnecting' || s.state === 'buffering' || s.state === 'loading';
-    const hasTopLive = this.hasLiveStatusBadge() && this.livePosition() !== 'bottom-controls';
+    const hasTopLive = this.hasLiveStatusBadge() && this.resolvedLivePosition() !== 'bottom-controls';
     return hasTitle || hasTransient || hasTopLive;
   });
 
   protected readonly canPip = computed(() => {
-    if (!this.isBrowser || this.disablePictureInPicture()) return false;
+    if (!this.isBrowser || this.resolvedDisablePictureInPicture()) return false;
     return Boolean(this.document.pictureInPictureEnabled);
   });
 
@@ -1417,7 +1453,7 @@ export class CoVideoPlayerComponent {
     const s = this.snap();
     if (s.detectedMode === 'live-dvr') {
       return s.isAtLiveEdge
-        ? this.labels().live || 'LIVE'
+        ? this.resolvedLabels().live || 'LIVE'
         : `-${formatDuration(s.liveEdgeOffsetSeconds ?? 0)}`;
     }
     return formatDuration(s.currentTimeSeconds);
@@ -1526,7 +1562,7 @@ export class CoVideoPlayerComponent {
     });
 
     effect(() => {
-      const opts = this.liveOptions();
+      const opts = this.resolvedLiveOptions();
       untracked(() => this.core.configureLiveOptions(opts));
     });
 
@@ -1562,7 +1598,7 @@ export class CoVideoPlayerComponent {
       const list = this.resolvedSources();
       const modeCfg = this.mode();
       const shouldAutoplay = this.autoplay();
-      const customAdapters = this.adapters();
+      const customAdapters = this.resolvedAdapters();
       this.reconnectKey();
 
       if (yt) {
@@ -1722,7 +1758,7 @@ export class CoVideoPlayerComponent {
   }
 
   protected cyclePlaybackRate(): void {
-    const rates = this.playbackRates();
+    const rates = this.resolvedPlaybackRates();
     if (rates.length === 0) return;
     const current = this.snap().playbackRate;
     const idx = rates.indexOf(current);

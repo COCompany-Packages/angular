@@ -35,6 +35,7 @@ import { MatTimepickerModule } from '@angular/material/timepicker';
 import {
   applyColorVarsToElement,
   CO_FORM_ERROR_MESSAGES,
+  CO_LABELS_CONFIG,
   type DateRangeText,
   type ErrorMessages,
   type HTMLInputTypeAttributeText,
@@ -684,7 +685,7 @@ export class CoInputChips extends CoFormControlBase<readonly string[]> {
             matStartDate
             formControlName="start"
             [readonly]="isReadonly()"
-            [placeholder]="namesRange().start"
+            [placeholder]="resolvedNamesRange().start"
             (dateChange)="onRangeUserChange()"
             (blur)="markTouched()"
           />
@@ -692,7 +693,7 @@ export class CoInputChips extends CoFormControlBase<readonly string[]> {
             matEndDate
             formControlName="end"
             [readonly]="isReadonly()"
-            [placeholder]="namesRange().end"
+            [placeholder]="resolvedNamesRange().end"
             (dateChange)="onRangeUserChange()"
             (blur)="markTouched()"
           />
@@ -766,13 +767,24 @@ export class CoInputChips extends CoFormControlBase<readonly string[]> {
 export class CoDatePicker extends CoFormControlBase<
   Temporal.PlainDateTime | TemporalRangeValue | null
 > {
-  readonly namesRange = input<DateRangeText>({ start: 'Start', end: 'End' });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
+  readonly namesRange = input<DateRangeText | undefined>(undefined);
   readonly type = input<PickerTypes>('date:single');
   readonly interval = input<string>('15m');
   readonly hint = input<string>('');
   readonly icon = input<MaterialIcon>('calendar_today');
   readonly disablePast = input<boolean>(false);
   readonly disableFuture = input<boolean>(false);
+
+  protected readonly resolvedNamesRange = computed<DateRangeText>(() => {
+    const local = this.namesRange();
+    if (local !== undefined) return local;
+    return {
+      start: this.labels?.forms?.rangeStart ?? 'Start',
+      end: this.labels?.forms?.rangeEnd ?? 'End',
+    };
+  });
 
   protected readonly singleControl = new FormControl<Temporal.PlainDateTime | null>(null);
   protected readonly rangeGroup = new FormGroup({

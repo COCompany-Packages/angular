@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
-import type { MaterialIcon } from '@co-company/angular';
+import { CO_LABELS_CONFIG, type MaterialIcon } from '@co-company/angular';
 import { CoColorDirective } from '@co-company/angular/directives';
 import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
@@ -61,7 +61,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
                 [attr.aria-expanded]="detailsExpanded()"
                 (click)="detailsExpanded.set(!detailsExpanded())"
               >
-                <span>{{ detailsExpanded() ? hideDetailsLabel() : showDetailsLabel() }}</span>
+                <span>{{ detailsExpanded() ? resolvedHideDetailsLabel() : resolvedShowDetailsLabel() }}</span>
                 <span class="co-alert-chevron" aria-hidden="true">
                   <co-icon icon="expand_more" size="1rem" />
                 </span>
@@ -112,7 +112,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
               size="sm"
               shape="circle"
               icon="close"
-              [ariaLabel]="closeAriaLabel()"
+              [ariaLabel]="resolvedCloseAriaLabel()"
               (clicked)="dismiss()"
             />
           }
@@ -345,6 +345,7 @@ const DEFAULT_ALERT_ICON: Readonly<Record<CoAlertVariant, MaterialIcon>> = {
 })
 export class CoAlert {
   protected readonly colorDir = inject(CoColorDirective);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   readonly variant = input<CoAlertVariant>('info');
   readonly mode = input<CoAlertMode>('detailed');
@@ -356,9 +357,23 @@ export class CoAlert {
   readonly secondaryActionLabel = input<string>('');
   readonly dismissible = input<boolean>(false);
   readonly dismissed = model<boolean>(false);
-  readonly showDetailsLabel = input<string>('Show details');
-  readonly hideDetailsLabel = input<string>('Hide details');
-  readonly closeAriaLabel = input<string>('Dismiss alert');
+  readonly showDetailsLabel = input<string | undefined>(undefined);
+  readonly hideDetailsLabel = input<string | undefined>(undefined);
+  readonly closeAriaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedShowDetailsLabel = computed(
+    () => this.showDetailsLabel() ?? this.labels?.alert?.showDetails ?? 'Show details',
+  );
+  protected readonly resolvedHideDetailsLabel = computed(
+    () => this.hideDetailsLabel() ?? this.labels?.alert?.hideDetails ?? 'Hide details',
+  );
+  protected readonly resolvedCloseAriaLabel = computed(
+    () =>
+      this.closeAriaLabel() ??
+      this.labels?.alert?.closeAriaLabel ??
+      this.labels?.common?.close ??
+      'Dismiss alert',
+  );
 
   readonly actionClick = output<void>();
   readonly secondaryActionClick = output<void>();

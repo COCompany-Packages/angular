@@ -12,6 +12,7 @@ import {
   CoImage,
   type CoImageDownloadEvent,
   type CoImageProtectionOptions,
+  type ImageAspectRatio,
   type ImageObjectFit,
   type ImageStage,
 } from '@co-company/angular/components/image';
@@ -530,9 +531,9 @@ export class CoMediaCard {
   // Optional image inputs (delegated to CoImage)
   readonly imageSrc = input<string | null | undefined>(null);
   readonly imageAlt = input<string>('');
-  readonly imageFallbackSrc = input<string | null | undefined>(null);
-  readonly imageFallbackText = input<string>('');
-  readonly aspectRatio = input<string>('16 / 9');
+  readonly imageFallbackSrc = input<string | null | undefined>(undefined);
+  readonly imageFallbackText = input<string | null | undefined>(undefined);
+  readonly aspectRatio = input<ImageAspectRatio>('16 / 9');
   readonly objectFit = input<ImageObjectFit>('cover');
   readonly objectPosition = input<string>('center');
   readonly imagePriority = input<boolean>(false);
@@ -574,7 +575,7 @@ export class CoMediaCard {
       Boolean(this.mediaSlot()) ||
       Boolean(this.imageSrc()?.trim()) ||
       Boolean(this.imageFallbackSrc()?.trim()) ||
-      Boolean(this.imageFallbackText().trim()),
+      Boolean(this.imageFallbackText()?.trim()),
   );
 
   protected readonly hasActions = computed<boolean>(

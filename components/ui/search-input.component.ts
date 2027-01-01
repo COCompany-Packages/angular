@@ -3,6 +3,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -12,6 +13,7 @@ import {
   PLATFORM_ID,
   viewChild,
 } from '@angular/core';
+import { CO_LABELS_CONFIG } from '@co-company/angular';
 import { CoBadge } from './badge.component';
 import { CoIcon } from './icon.component';
 
@@ -33,9 +35,9 @@ import { CoIcon } from './icon.component';
         type="search"
         class="co-search-field"
         [value]="value()"
-        [placeholder]="placeholder()"
+        [placeholder]="resolvedPlaceholder()"
         [disabled]="disabled()"
-        [attr.aria-label]="ariaLabel()"
+        [attr.aria-label]="resolvedAriaLabel()"
         (input)="onInput($event)"
         (keydown.enter)="onEnter()"
       />
@@ -45,7 +47,7 @@ import { CoIcon } from './icon.component';
         <button
           type="button"
           class="co-search-clear"
-          [attr.aria-label]="clearAriaLabel()"
+          [attr.aria-label]="resolvedClearAriaLabel()"
           (click)="clear()"
         >
           <co-icon icon="close" size="1rem" />
@@ -171,13 +173,32 @@ import { CoIcon } from './icon.component';
 export class CoSearchInput {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly document = inject(DOCUMENT);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
 
   readonly value = model<string>('');
-  readonly placeholder = input<string>('Search…');
-  readonly ariaLabel = input<string>('Search');
-  readonly clearAriaLabel = input<string>('Clear search');
+  readonly placeholder = input<string | undefined>(undefined);
+  readonly ariaLabel = input<string | undefined>(undefined);
+  readonly clearAriaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedPlaceholder = computed(
+    () =>
+      this.placeholder() ??
+      this.labels?.searchInput?.placeholder ??
+      this.labels?.common?.search ??
+      'Search…',
+  );
+  protected readonly resolvedAriaLabel = computed(
+    () => this.ariaLabel() ?? this.labels?.searchInput?.ariaLabel ?? 'Search',
+  );
+  protected readonly resolvedClearAriaLabel = computed(
+    () =>
+      this.clearAriaLabel() ??
+      this.labels?.searchInput?.clearAriaLabel ??
+      this.labels?.common?.clear ??
+      'Clear search',
+  );
   readonly debounceMs = input<number>(250);
   readonly loading = input<boolean>(false);
   readonly disabled = input<boolean>(false);

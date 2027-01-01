@@ -762,8 +762,8 @@ export class CoVideoPlaylistComponent {
 
   readonly title = input<string>('Video Playlist');
   readonly showTitle = input<boolean>(true);
-  readonly livePosition = input<CoVideoLivePosition>('top-right');
-  readonly liveColor = input<string | null>(null);
+  readonly livePosition = input<CoVideoLivePosition | undefined>(undefined);
+  readonly liveColor = input<string | null | undefined>(undefined);
   /** Mixed list of VOD, LIVE, LIVE-DVR, and YouTube items. Supports `[(items)]`. */
   readonly items = model<readonly CoVideoPlaylistItem[]>([]);
   /** Active video item ID. Supports `[(activeItemId)]`. */
@@ -795,13 +795,13 @@ export class CoVideoPlaylistComponent {
   readonly maxVisibleItems = input<number>(5);
   readonly volume = input<number>(1);
   readonly muted = input<boolean>(false);
-  readonly posterUrl = input<string>('');
-  readonly disablePictureInPicture = input<boolean>(false);
-  readonly disableRemotePlayback = input<boolean>(false);
-  readonly controlsList = input<string | null>(null);
+  readonly posterUrl = input<string | undefined>(undefined);
+  readonly disablePictureInPicture = input<boolean | undefined>(undefined);
+  readonly disableRemotePlayback = input<boolean | undefined>(undefined);
+  readonly controlsList = input<string | null | undefined>(undefined);
   readonly blurred = input<boolean>(false);
   readonly showDisabledPause = input<boolean>(false);
-  readonly playbackRates = input<readonly number[]>([0.5, 0.75, 1, 1.25, 1.5, 2]);
+  readonly playbackRates = input<readonly number[] | undefined>(undefined);
   readonly labels = input<CoPlayerLabels>({});
   readonly liveOptions = input<MediaLiveOptions | undefined>(undefined);
   readonly adapters = input<readonly MediaProtocolAdapter[] | undefined>(undefined);

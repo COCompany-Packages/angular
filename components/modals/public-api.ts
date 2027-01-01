@@ -23,6 +23,8 @@ import {
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import {
   applyColorVarsToElement,
+  CO_LABELS_CONFIG,
+  CO_UPLOAD_CONFIG,
   type ConfirmModalData,
   type DocumentViewerModalData,
   type UploadFileModalData,
@@ -66,13 +68,13 @@ type CoDocumentViewerKind = DocumentPreviewKind | 'video' | 'audio';
     <mat-dialog-content class="co-confirm-message">{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end" class="co-confirm-actions">
       <co-button variant="ghost" (clicked)="dialogRef.close()">
-        {{ data.cancelText || 'Cancel' }}
+        {{ cancelText() }}
       </co-button>
       <co-button
         [variant]="data.destructive ? 'danger' : 'solid'"
         (clicked)="dialogRef.close('confirm')"
       >
-        {{ data.confirmText || 'Confirm' }}
+        {{ confirmText() }}
       </co-button>
     </mat-dialog-actions>
   `,
@@ -86,7 +88,23 @@ type CoDocumentViewerKind = DocumentPreviewKind | 'video' | 'audio';
 export class CoConfirmModal {
   readonly dialogRef = inject(MatDialogRef<CoConfirmModal, 'confirm' | undefined>);
   readonly data = inject<ConfirmModalData>(MAT_DIALOG_DATA);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected readonly cancelText = computed(
+    () =>
+      this.data.cancelText ||
+      this.labels?.modal?.cancelText ||
+      this.labels?.common?.cancel ||
+      'Cancel',
+  );
+  protected readonly confirmText = computed(
+    () =>
+      this.data.confirmText ||
+      this.labels?.modal?.confirmText ||
+      this.labels?.common?.confirm ||
+      'Confirm',
+  );
 
   constructor() {
     if (this.data.color) {
@@ -115,28 +133,40 @@ export class CoConfirmDialogService {
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [MatDialogTitle, MatDialogContent, MatDialogActions, CoButton, CoUploadFile],
   template: `
-    <h2 mat-dialog-title>{{ data.title || 'Upload files' }}</h2>
+    <h2 mat-dialog-title>{{ modalTitle() }}</h2>
     <mat-dialog-content>
       <co-upload-file
         [accept]="data.accept"
-        [maxSizeMb]="data.maxSizeMb ?? 10"
+        [maxSizeMb]="data.maxSizeMb"
         [multiple]="data.multiple ?? false"
-        [maxFiles]="data.maxFiles ?? null"
-        [allowPreview]="data.allowPreview ?? true"
+        [maxFiles]="data.maxFiles"
+        [allowPreview]="resolvedAllowPreview()"
         (filePreview)="previewFile($event)"
         (filesConfirmed)="dialogRef.close($event)"
       />
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <co-button variant="ghost" (clicked)="dialogRef.close()">Cancel</co-button>
+      <co-button variant="ghost" (clicked)="dialogRef.close()">{{ cancelLabel() }}</co-button>
     </mat-dialog-actions>
   `,
 })
 export class CoUploadFileModal {
   readonly dialogRef = inject(MatDialogRef<CoUploadFileModal, File[] | undefined>);
   readonly data = inject<UploadFileModalData>(MAT_DIALOG_DATA);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+  private readonly uploadConfig = inject(CO_UPLOAD_CONFIG, { optional: true });
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly docViewer = inject(CoDocumentViewerService);
+
+  protected readonly modalTitle = computed(
+    () => this.data.title || this.labels?.upload?.title || 'Upload files',
+  );
+  protected readonly cancelLabel = computed(
+    () => this.labels?.upload?.cancel ?? this.labels?.common?.cancel ?? 'Cancel',
+  );
+  protected readonly resolvedAllowPreview = computed(
+    () => this.data.allowPreview ?? this.uploadConfig?.allowPreview ?? true,
+  );
 
   constructor() {
     if (this.data.color) {
@@ -195,10 +225,10 @@ export class CoUploadFileModal {
         <div class="co-doc-actions">
           @if (blob()) {
             <co-button variant="outline" size="sm" icon="open_in_new" (clicked)="openInNewTab()">
-              Open
+              {{ openLabel() }}
             </co-button>
             <co-button variant="solid" size="sm" icon="download" (clicked)="downloadCurrent()">
-              Download
+              {{ downloadLabel() }}
             </co-button>
           }
           <co-button
@@ -207,16 +237,16 @@ export class CoUploadFileModal {
             icon="close"
             [iconOnly]="true"
             [rounded]="true"
-            ariaLabel="Close"
+            [ariaLabel]="closeLabel()"
             (clicked)="dialogRef.close()"
           />
         </div>
       </header>
       <div class="co-doc-body">
         @if (loading()) {
-          <co-state-panel mode="loading" title="Loading document…" />
+          <co-state-panel mode="loading" [title]="loadingLabel()" />
         } @else if (errorMessage()) {
-          <co-state-panel mode="error" title="Unable to preview document" [description]="errorMessage()!" />
+          <co-state-panel mode="error" [title]="errorTitleLabel()" [description]="errorMessage()!" />
         } @else {
           @switch (kind()) {
             @case ('pdf') {
@@ -267,14 +297,14 @@ export class CoUploadFileModal {
                       [iconOnly]="true"
                       [rounded]="true"
                       [disabled]="imageZoom() <= 1"
-                      ariaLabel="Zoom out"
+                      [ariaLabel]="zoomOutLabel()"
                       (clicked)="zoomOut()"
                     />
                     <button
                       type="button"
                       class="co-doc-zoom-readout"
                       [disabled]="imageZoom() === 1 && imagePan().x === 0 && imagePan().y === 0"
-                      aria-label="Reset zoom"
+                      [attr.aria-label]="resetZoomLabel()"
                       (click)="resetImageZoom()"
                     >
                       {{ imageZoomPercent() }}%
@@ -286,7 +316,7 @@ export class CoUploadFileModal {
                       [iconOnly]="true"
                       [rounded]="true"
                       [disabled]="imageZoom() >= 4"
-                      ariaLabel="Zoom in"
+                      [ariaLabel]="zoomInLabel()"
                       (clicked)="zoomIn()"
                     />
                     <co-button
@@ -296,7 +326,7 @@ export class CoUploadFileModal {
                       [iconOnly]="true"
                       [rounded]="true"
                       [disabled]="imageZoom() === 1 && imagePan().x === 0 && imagePan().y === 0"
-                      ariaLabel="Fit to screen"
+                      [ariaLabel]="fitToScreenLabel()"
                       (clicked)="resetImageZoom()"
                     />
                   </div>
@@ -514,6 +544,33 @@ export class CoDocumentViewer {
 
   protected readonly fileInfo = computed<FileTypeInfo>(() =>
     resolveFileTypeInfo(this.data.filename, this.data.mimeType ?? this.blob()?.type),
+  );
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+  protected readonly openLabel = computed(() => this.labels?.documentViewer?.open ?? 'Open');
+  protected readonly downloadLabel = computed(
+    () => this.labels?.documentViewer?.download ?? 'Download',
+  );
+  protected readonly closeLabel = computed(
+    () => this.labels?.documentViewer?.close ?? this.labels?.common?.close ?? 'Close',
+  );
+  protected readonly loadingLabel = computed(
+    () =>
+      this.labels?.documentViewer?.loading ?? this.labels?.common?.loading ?? 'Loading document…',
+  );
+  protected readonly errorTitleLabel = computed(
+    () => this.labels?.documentViewer?.errorTitle ?? 'Unable to preview document',
+  );
+  protected readonly zoomInLabel = computed(
+    () => this.labels?.documentViewer?.zoomIn ?? 'Zoom in',
+  );
+  protected readonly zoomOutLabel = computed(
+    () => this.labels?.documentViewer?.zoomOut ?? 'Zoom out',
+  );
+  protected readonly resetZoomLabel = computed(
+    () => this.labels?.documentViewer?.resetZoom ?? 'Reset zoom',
+  );
+  protected readonly fitToScreenLabel = computed(
+    () => this.labels?.documentViewer?.fitToScreen ?? 'Fit to screen',
   );
   protected readonly viewerAccentColor = computed<string>(
     () => this.data.color ?? this.fileInfo().color,

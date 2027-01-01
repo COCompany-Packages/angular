@@ -2,8 +2,9 @@ import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryTransport } from '@co-company/logger/browser';
+import { provideCoAngular } from '@co-company/angular';
 import { CO_LOGGER, CoLoggerService, provideCoLogger } from '@co-company/angular/services';
-import { CoImage } from '@co-company/angular/components/image';
+import { CoImage, IMAGE_ASPECT_RATIOS, provideCoImage } from '@co-company/angular/components/image';
 import { ensureAngularTestEnv } from './setup';
 
 beforeAll(() => {
@@ -278,6 +279,108 @@ describe('@co-company/angular — CoImage (co-image)', () => {
       if (origCompleteDesc) {
         Object.defineProperty(ImgCtor.prototype, 'complete', origCompleteDesc);
       }
+    }
+  });
+
+  it('inherits global fallbackSrc and fallbackText from provideCoAngular({ image }) when inputs are omitted', () => {
+    TestBed.configureTestingModule({
+      imports: [CoImage],
+      providers: [
+        provideCoAngular({
+          image: {
+            fallbackSrc: 'https://cdn.example.com/global-backup.png',
+            fallbackText: 'global fallback message',
+          },
+        }),
+      ],
+    });
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('src', 'https://cdn.example.com/missing.png');
+    fixture.componentRef.setInput('alt', 'Product cover');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.resolvedFallbackSrc()).toBe(
+      'https://cdn.example.com/global-backup.png',
+    );
+    fixture.componentInstance.handleError('error-event');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeSrc()).toBe('https://cdn.example.com/global-backup.png');
+
+    fixture.componentInstance.handleError('error-event');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.stage()).toBe('text');
+    expect(fixture.nativeElement.textContent).toContain('Global Fallback Message');
+  });
+
+  it('ignores provideCoImage defaults when component fallbackSrc or fallbackText are explicitly provided (including empty/null)', () => {
+    TestBed.configureTestingModule({
+      imports: [CoImage],
+      providers: [
+        provideCoImage({
+          fallbackSrc: 'https://cdn.example.com/global-backup.png',
+          fallbackText: 'global fallback message',
+        }),
+      ],
+    });
+
+    const overrideFixture = TestBed.createComponent(CoImage);
+    overrideFixture.componentRef.setInput('src', 'https://cdn.example.com/missing.png');
+    overrideFixture.componentRef.setInput('alt', 'Card photo');
+    overrideFixture.componentRef.setInput('fallbackSrc', 'https://cdn.example.com/local-backup.png');
+    overrideFixture.componentRef.setInput('fallbackText', 'local text wins');
+    overrideFixture.detectChanges();
+
+    overrideFixture.componentInstance.handleError('error-event');
+    overrideFixture.detectChanges();
+    expect(overrideFixture.componentInstance.activeSrc()).toBe(
+      'https://cdn.example.com/local-backup.png',
+    );
+    overrideFixture.componentInstance.handleError('error-event');
+    overrideFixture.detectChanges();
+    expect(overrideFixture.nativeElement.textContent).toContain('Local Text Wins');
+    expect(overrideFixture.nativeElement.textContent).not.toContain('Global Fallback Message');
+
+    // Explicit null/empty suppresses provider defaults and falls back directly to alt
+    const suppressFixture = TestBed.createComponent(CoImage);
+    suppressFixture.componentRef.setInput('src', 'https://cdn.example.com/missing.png');
+    suppressFixture.componentRef.setInput('alt', 'Suppressed fallback');
+    suppressFixture.componentRef.setInput('fallbackSrc', null);
+    suppressFixture.componentRef.setInput('fallbackText', '');
+    suppressFixture.detectChanges();
+
+    expect(suppressFixture.componentInstance.resolvedFallbackSrc()).toBe('');
+    suppressFixture.componentInstance.handleError('error-event');
+    suppressFixture.detectChanges();
+    expect(suppressFixture.componentInstance.stage()).toBe('text');
+    expect(suppressFixture.nativeElement.textContent).toContain('Suppressed Fallback');
+    expect(suppressFixture.nativeElement.textContent).not.toContain('Global Fallback Message');
+  });
+
+  it('exposes static IMAGE_ASPECT_RATIOS presets, defaults to auto, and applies them to the frame', () => {
+    expect(IMAGE_ASPECT_RATIOS).toEqual([
+      '1 / 1',
+      '4 / 3',
+      '3 / 2',
+      '16 / 9',
+      '21 / 9',
+      '3 / 4',
+      '2 / 3',
+      '9 / 16',
+      'auto',
+    ]);
+
+    TestBed.configureTestingModule({ imports: [CoImage] });
+    const fixture = TestBed.createComponent(CoImage);
+    fixture.componentRef.setInput('alt', 'Ratio preset');
+    fixture.detectChanges();
+    const frame = fixture.nativeElement.querySelector('.co-img-frame') as HTMLElement;
+    expect(fixture.componentInstance.resolvedAspectRatio()).toBe('auto');
+    expect(frame.style.aspectRatio).toBe('auto');
+
+    for (const ratio of IMAGE_ASPECT_RATIOS) {
+      fixture.componentRef.setInput('aspectRatio', ratio);
+      fixture.detectChanges();
+      expect(frame.style.aspectRatio).toBe(ratio);
     }
   });
 });

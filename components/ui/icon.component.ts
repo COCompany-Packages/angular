@@ -1,6 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import type { IconFontSet, MaterialIcon } from '@co-company/angular';
+import { CO_ICON_CONFIG, type IconFontSet, type MaterialIcon } from '@co-company/angular';
 
 @Component({
   selector: 'co-icon',
@@ -11,8 +11,8 @@ import type { IconFontSet, MaterialIcon } from '@co-company/angular';
       <mat-icon
         [attr.role]="ariaLabel() ? 'img' : null"
         [attr.aria-label]="ariaLabel() || null"
-        [fontSet]="fontSet()"
-        [style.--co-icon-size]="size()"
+        [fontSet]="resolvedFontSet()"
+        [style.--co-icon-size]="resolvedSize()"
         [style.--co-icon-color]="color()"
         >{{ icon() }}</mat-icon
       >
@@ -48,9 +48,19 @@ import type { IconFontSet, MaterialIcon } from '@co-company/angular';
   ],
 })
 export class CoIcon {
+  private readonly iconConfig = inject(CO_ICON_CONFIG, { optional: true });
+
   readonly icon = input.required<MaterialIcon>();
   readonly color = input<string>('currentColor');
-  readonly size = input<string>('1.25rem');
-  readonly fontSet = input<IconFontSet>('material-icons-outlined');
+  readonly size = input<string | undefined>(undefined);
+  readonly fontSet = input<IconFontSet | undefined>(undefined);
   readonly ariaLabel = input<string>('');
+
+  protected readonly resolvedSize = computed<string>(
+    () => this.size() ?? this.iconConfig?.defaultSize ?? '1.25rem',
+  );
+
+  protected readonly resolvedFontSet = computed<IconFontSet>(
+    () => this.fontSet() ?? this.iconConfig?.fontSet ?? 'material-icons-outlined',
+  );
 }

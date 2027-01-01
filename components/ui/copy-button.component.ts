@@ -1,5 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { CO_LABELS_CONFIG } from '@co-company/angular';
 import { CoClipboardService } from '@co-company/angular/services';
 import { CoIcon } from './icon.component';
 
@@ -23,11 +24,11 @@ export type CoCopyVariant = 'button' | 'field';
           type="button"
           class="co-copy-trigger"
           [class.co-copy-trigger--copied]="copied()"
-          [attr.aria-label]="copied() ? copiedLabel() : label()"
+          [attr.aria-label]="copied() ? resolvedCopiedLabel() : resolvedLabel()"
           (click)="copy()"
         >
           <co-icon [icon]="copied() ? 'check' : 'content_copy'" size="1rem" />
-          <span>{{ copied() ? copiedLabel() : label() }}</span>
+          <span>{{ copied() ? resolvedCopiedLabel() : resolvedLabel() }}</span>
         </button>
       </div>
     } @else {
@@ -35,12 +36,12 @@ export type CoCopyVariant = 'button' | 'field';
         type="button"
         class="co-copy-btn"
         [class.co-copy-btn--copied]="copied()"
-        [attr.aria-label]="copied() ? copiedLabel() : label()"
+        [attr.aria-label]="copied() ? resolvedCopiedLabel() : resolvedLabel()"
         (click)="copy()"
       >
         <co-icon [icon]="copied() ? 'check' : 'content_copy'" size="1rem" />
         @if (showLabel()) {
-          <span>{{ copied() ? copiedLabel() : label() }}</span>
+          <span>{{ copied() ? resolvedCopiedLabel() : resolvedLabel() }}</span>
         }
       </button>
     }
@@ -123,16 +124,24 @@ export type CoCopyVariant = 'button' | 'field';
 })
 export class CoCopyButton {
   private readonly clipboard = inject(CoClipboardService);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly value = input.required<string>();
   readonly displayText = input<string>('');
   readonly variant = input<CoCopyVariant>('button');
-  readonly label = input<string>('Copy');
-  readonly copiedLabel = input<string>('Copied');
+  readonly label = input<string | undefined>(undefined);
+  readonly copiedLabel = input<string | undefined>(undefined);
   readonly showLabel = input<boolean>(true);
   readonly feedbackDurationMs = input<number>(1600);
   readonly notifyMessage = input<string | undefined>(undefined);
+
+  protected readonly resolvedLabel = computed(
+    () => this.label() ?? this.labels?.copyButton?.label ?? 'Copy',
+  );
+  protected readonly resolvedCopiedLabel = computed(
+    () => this.copiedLabel() ?? this.labels?.copyButton?.copiedLabel ?? 'Copied',
+  );
 
   readonly copiedChange = output<boolean>();
 
@@ -146,7 +155,7 @@ export class CoCopyButton {
   }
 
   async copy(): Promise<boolean> {
-    const msg = this.notifyMessage();
+    const msg = this.notifyMessage() ?? this.labels?.copyButton?.notifyMessage;
     const ok = await this.clipboard.copy(this.value(), msg ? { successMessage: msg } : undefined);
     if (!ok) return false;
     this.copied.set(true);

@@ -1,6 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
-import type { MaterialIcon } from '@co-company/angular';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
+import { CO_LABELS_CONFIG, type MaterialIcon } from '@co-company/angular';
 import { CoIcon } from './icon.component';
 
 export interface CoChipFilterOption<T extends string | number = string> {
@@ -46,7 +46,7 @@ export interface CoChipFilterOption<T extends string | number = string> {
       @if (showClear() && selected().length > 0) {
         <button type="button" class="co-chip-clear" (click)="clear()">
           <co-icon icon="close" size="0.9rem" />
-          <span>{{ clearLabel() }}</span>
+          <span>{{ resolvedClearLabel() }}</span>
         </button>
       }
     </div>
@@ -136,12 +136,22 @@ export interface CoChipFilterOption<T extends string | number = string> {
   ],
 })
 export class CoChipFilter<T extends string | number = string> {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly options = input<readonly CoChipFilterOption<T>[]>([]);
   readonly selected = model<readonly T[]>([]);
   readonly multiple = input<boolean>(true);
   readonly showClear = input<boolean>(true);
-  readonly clearLabel = input<string>('Clear');
+  readonly clearLabel = input<string | undefined>(undefined);
   readonly ariaLabel = input<string>('Filter options');
+
+  protected readonly resolvedClearLabel = computed(
+    () =>
+      this.clearLabel() ??
+      this.labels?.chipFilter?.clearLabel ??
+      this.labels?.common?.clear ??
+      'Clear',
+  );
 
   readonly selectionChange = output<readonly T[]>();
 

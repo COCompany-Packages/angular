@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import type { BadgeVariant } from '@co-company/angular';
+import { CO_LABELS_CONFIG, type BadgeVariant } from '@co-company/angular';
 import { CoBadge, CoButton } from '@co-company/angular/components/ui';
 import {
   executeObservablePipeline,
@@ -45,7 +45,7 @@ export interface PipelineRunResult<TOutput = unknown> {
       class="co-pipeline"
       [class.co-pipeline--vertical]="orientation() === 'vertical'"
       [class.co-pipeline--horizontal]="orientation() === 'horizontal'"
-      [attr.aria-label]="ariaLabel()"
+      [attr.aria-label]="resolvedAriaLabel()"
       aria-live="polite"
     >
       <ol class="co-pipeline-list" role="list">
@@ -97,7 +97,7 @@ export interface PipelineRunResult<TOutput = unknown> {
                       [disabled]="running()"
                       (clicked)="retryFrom(i)"
                     >
-                      {{ retryLabel() }}
+                      {{ resolvedRetryLabel() }}
                     </co-button>
                   }
                 </div>
@@ -238,13 +238,21 @@ export interface PipelineRunResult<TOutput = unknown> {
 })
 export class CoPipeline<TInput = unknown, TOutput = unknown> {
   private readonly logger = inject(CO_LOGGER, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   readonly stages = input.required<readonly NamedPipelineStage<unknown, unknown>[]>();
   readonly initialInput = input<TInput>(undefined as unknown as TInput);
   readonly orientation = input<PipelineOrientation>('horizontal');
   readonly allowRetry = input<boolean>(true);
-  readonly retryLabel = input<string>('Retry');
-  readonly ariaLabel = input<string>('Task pipeline progress');
+  readonly retryLabel = input<string | undefined>(undefined);
+  readonly ariaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedRetryLabel = computed(
+    () => this.retryLabel() ?? this.labels?.pipeline?.retry ?? this.labels?.common?.retry ?? 'Retry',
+  );
+  protected readonly resolvedAriaLabel = computed(
+    () => this.ariaLabel() ?? this.labels?.pipeline?.ariaLabel ?? 'Task pipeline progress',
+  );
 
   readonly stepChange = output<PipelineStepSnapshot>();
   readonly completed = output<PipelineRunResult<TOutput>>();

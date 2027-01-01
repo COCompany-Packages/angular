@@ -4,11 +4,13 @@ import {
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { CO_COLOR_PICKER_CONFIG } from '@co-company/angular';
 import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 import { CoIcon } from './icon.component';
 import { findFixedContainingBlock, getFixedContainingBlockBox } from './overlay-position.utils';
@@ -124,18 +126,18 @@ function hsvToHex(h: number, s: number, v: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.title]': 'null',
-    '[class.co-color-host--field]': 'variant() === "field"',
+    '[class.co-color-host--field]': 'resolvedVariant() === "field"',
   },
   template: `
     <div
       #rootEl
       class="co-color-root"
-      [class.co-color-root--field]="variant() === 'field'"
+      [class.co-color-root--field]="resolvedVariant() === 'field'"
       [class.co-color-root--open]="open()"
       [class.co-color-root--disabled]="isDisabled()"
       [class.co-color-root--invalid]="showError()"
     >
-      @if (variant() === 'field') {
+      @if (resolvedVariant() === 'field') {
         @if (displayLabel()) {
           <span class="co-color-field-label">
             {{ displayLabel() }}
@@ -209,7 +211,7 @@ function hsvToHex(h: number, s: number, v: number): string {
           @if (displayLabel()) {
             <span class="co-color-pill-label">{{ displayLabel() }}</span>
           }
-          @if (showHex()) {
+          @if (resolvedShowHex()) {
             <span class="co-color-pill-hex">{{ resolvedHex() }}</span>
           }
           <co-icon class="co-color-chevron" icon="expand_more" size="1rem" />
@@ -300,9 +302,9 @@ function hsvToHex(h: number, s: number, v: number): string {
           </div>
 
           <!-- Quick Presets -->
-          @if (showPresets() && presets().length > 0) {
+          @if (resolvedShowPresets() && resolvedPresets().length > 0) {
             <div class="co-color-presets" role="group" aria-label="Color presets">
-              @for (swatch of presets(); track swatch) {
+              @for (swatch of resolvedPresets(); track swatch) {
                 <button
                   type="button"
                   class="co-color-preset"
@@ -761,22 +763,39 @@ function hsvToHex(h: number, s: number, v: number): string {
   ],
 })
 export class CoColorPicker extends CoFormControlBase<string> {
+  private readonly colorPickerConfig = inject(CO_COLOR_PICKER_CONFIG, { optional: true });
   private readonly rootEl = viewChild<ElementRef<HTMLElement>>('rootEl');
   private readonly anchorEl = viewChild<ElementRef<HTMLElement>>('anchorEl');
   private readonly popoverEl = viewChild<ElementRef<HTMLElement>>('popoverEl');
   private readonly svPadEl = viewChild<ElementRef<HTMLElement>>('svPadEl');
 
-  readonly variant = input<CoColorPickerVariant>('pill');
+  readonly variant = input<CoColorPickerVariant | undefined>(undefined);
   /** Trigger size for compact mode (`sm`: 32px, `md`: 38px, `lg`: 44px — matches `CoButton`). */
   readonly size = input<CoColorPickerSize>('md');
   /** Trigger corner shape (`default` follows `--co-radius-md`, `rounded`, or `pill`). */
   readonly shape = input<CoColorPickerShape>('default');
-  readonly presets = input<readonly string[]>(DEFAULT_COLOR_PRESETS);
-  readonly showHex = input<boolean>(true);
-  readonly showPresets = input<boolean>(true);
-  readonly showEyedropper = input<boolean>(true);
+  readonly presets = input<readonly string[] | undefined>(undefined);
+  readonly showHex = input<boolean | undefined>(undefined);
+  readonly showPresets = input<boolean | undefined>(undefined);
+  readonly showEyedropper = input<boolean | undefined>(undefined);
   readonly hint = input<string>('');
   readonly ariaLabel = input<string>('Select color');
+
+  readonly resolvedVariant = computed<CoColorPickerVariant>(
+    () => this.variant() ?? this.colorPickerConfig?.variant ?? 'pill',
+  );
+  readonly resolvedPresets = computed<readonly string[]>(
+    () => this.presets() ?? this.colorPickerConfig?.presets ?? DEFAULT_COLOR_PRESETS,
+  );
+  readonly resolvedShowHex = computed<boolean>(
+    () => this.showHex() ?? this.colorPickerConfig?.showHex ?? true,
+  );
+  readonly resolvedShowPresets = computed<boolean>(
+    () => this.showPresets() ?? this.colorPickerConfig?.showPresets ?? true,
+  );
+  readonly resolvedShowEyedropper = computed<boolean>(
+    () => this.showEyedropper() ?? this.colorPickerConfig?.showEyedropper ?? true,
+  );
 
   protected readonly open = signal<boolean>(false);
   protected readonly rendered = signal<boolean>(false);
@@ -803,7 +822,7 @@ export class CoColorPicker extends CoFormControlBase<string> {
   protected readonly pureHueColor = computed(() => hsvToHex(this.hsv().h, 100, 100));
 
   protected readonly canUseEyedropper = computed(() => {
-    if (!this.isBrowser || !this.showEyedropper()) return false;
+    if (!this.isBrowser || !this.resolvedShowEyedropper()) return false;
     return typeof (globalThis as { EyeDropper?: unknown }).EyeDropper === 'function';
   });
 
@@ -1046,7 +1065,7 @@ export class CoColorPicker extends CoFormControlBase<string> {
     const popoverWidth = this.popoverEl()?.nativeElement.offsetWidth || 248;
     const estimatedHeight =
       this.popoverEl()?.nativeElement.offsetHeight ||
-      (this.showPresets() && this.presets().length > 0 ? 316 : 238);
+      (this.resolvedShowPresets() && this.resolvedPresets().length > 0 ? 316 : 238);
     const gap = 8;
     const margin = 8;
 

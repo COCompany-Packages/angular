@@ -24,6 +24,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import {
+  CO_BRAND_CONFIG,
+  CO_LABELS_CONFIG,
+  CO_UPLOAD_CONFIG,
   type AppShellNavItem,
   type BreadcrumbItem,
   type CoBrandLogoVariant,
@@ -210,8 +213,8 @@ export class CoCard {
     <header class="co-page-header">
       <div class="co-header-main">
         @if (routes().length > 0) {
-          <nav class="co-breadcrumbs" [attr.aria-label]="navAriaLabel()">
-            <a class="co-crumb-link" [routerLink]="rootPath()">{{ rootLabel() }}</a>
+          <nav class="co-breadcrumbs" [attr.aria-label]="resolvedNavAriaLabel()">
+            <a class="co-crumb-link" [routerLink]="resolvedRootPath()">{{ resolvedRootLabel() }}</a>
             @for (crumb of routes(); track crumb.label) {
               <co-icon icon="chevron_right" size="1rem" color="var(--co-text-helper, #6b7280)" />
               @if (crumb.path) {
@@ -294,18 +297,30 @@ export class CoCard {
   ],
 })
 export class CoPageHeader {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly name = input.required<string>();
   readonly subtitle = input<string>('');
   readonly routes = input<readonly BreadcrumbItem[]>([]);
-  readonly rootPath = input<string>('/');
-  readonly rootLabel = input<string>('Home');
-  readonly navAriaLabel = input<string>('Breadcrumb navigation');
+  readonly rootPath = input<string | undefined>(undefined);
+  readonly rootLabel = input<string | undefined>(undefined);
+  readonly navAriaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedRootPath = computed(
+    () => this.rootPath() ?? this.labels?.pageHeader?.rootPath ?? '/',
+  );
+  protected readonly resolvedRootLabel = computed(
+    () => this.rootLabel() ?? this.labels?.pageHeader?.rootLabel ?? 'Home',
+  );
+  protected readonly resolvedNavAriaLabel = computed(
+    () => this.navAriaLabel() ?? this.labels?.pageHeader?.navAriaLabel ?? 'Breadcrumb navigation',
+  );
 
   protected resolvePath(path: string): string {
     if (path.startsWith('/')) {
       return path;
     }
-    const base = this.rootPath().replace(/\/+$/, '');
+    const base = this.resolvedRootPath().replace(/\/+$/, '');
     return `${base}/${path}`;
   }
 }
@@ -325,14 +340,14 @@ export class CoPageHeader {
       @switch (mode()) {
         @case ('loading') {
           <mat-spinner [diameter]="32" />
-          <p class="co-state-title">{{ title() || loadingLabel() }}</p>
+          <p class="co-state-title">{{ title() || resolvedLoadingLabel() }}</p>
           @if (description()) {
             <p class="co-state-desc">{{ description() }}</p>
           }
         }
         @case ('empty') {
           <co-icon [icon]="icon() || 'inbox'" size="2.25rem" color="var(--co-text-helper, #6b7280)" />
-          <h3 class="co-state-title">{{ title() || emptyLabel() }}</h3>
+          <h3 class="co-state-title">{{ title() || resolvedEmptyLabel() }}</h3>
           @if (description()) {
             <p class="co-state-desc">{{ description() }}</p>
           }
@@ -344,7 +359,7 @@ export class CoPageHeader {
         }
         @case ('error') {
           <co-icon [icon]="icon() || 'error_outline'" size="2.25rem" color="var(--co-status-error, #dc2626)" />
-          <h3 class="co-state-title">{{ title() || errorLabel() }}</h3>
+          <h3 class="co-state-title">{{ title() || resolvedErrorLabel() }}</h3>
           @if (description()) {
             <p class="co-state-desc">{{ description() }}</p>
           }
@@ -387,15 +402,39 @@ export class CoPageHeader {
   ],
 })
 export class CoStatePanel {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly mode = input.required<StatePanelMode>();
   readonly title = input<string>('');
   readonly description = input<string>('');
   readonly icon = input<MaterialIcon | null>(null);
   readonly actionLabel = input<string>('');
-  readonly loadingLabel = input<string>('Loading data…');
-  readonly emptyLabel = input<string>('No items available');
-  readonly errorLabel = input<string>('Unable to load data');
+  readonly loadingLabel = input<string | undefined>(undefined);
+  readonly emptyLabel = input<string | undefined>(undefined);
+  readonly errorLabel = input<string | undefined>(undefined);
   readonly action = output<void>();
+
+  protected readonly resolvedLoadingLabel = computed(
+    () =>
+      this.loadingLabel() ??
+      this.labels?.statePanel?.loading ??
+      this.labels?.common?.loading ??
+      'Loading data…',
+  );
+  protected readonly resolvedEmptyLabel = computed(
+    () =>
+      this.emptyLabel() ??
+      this.labels?.statePanel?.empty ??
+      this.labels?.common?.empty ??
+      'No items available',
+  );
+  protected readonly resolvedErrorLabel = computed(
+    () =>
+      this.errorLabel() ??
+      this.labels?.statePanel?.error ??
+      this.labels?.common?.error ??
+      'Unable to load data',
+  );
 }
 
 @Component({
@@ -406,8 +445,8 @@ export class CoStatePanel {
   template: `
     <div class="co-loading-overlay" role="status" aria-live="polite">
       <mat-spinner [diameter]="diameter()" />
-      @if (label()) {
-        <p class="co-loading-label">{{ label() }}</p>
+      @if (resolvedLabel()) {
+        <p class="co-loading-label">{{ resolvedLabel() }}</p>
       }
     </div>
   `,
@@ -433,8 +472,18 @@ export class CoStatePanel {
   ],
 })
 export class CoLoadingScreen {
-  readonly label = input<string>('Loading…');
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
+  readonly label = input<string | undefined>(undefined);
   readonly diameter = input<number>(40);
+
+  protected readonly resolvedLabel = computed(
+    () =>
+      this.label() ??
+      this.labels?.loadingScreen?.label ??
+      this.labels?.common?.loading ??
+      'Loading…',
+  );
 }
 
 @Component({
@@ -456,12 +505,19 @@ export class CoLoadingScreen {
 })
 export class CoThemeToggle {
   protected readonly theme = inject(CoThemeService);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
-  readonly switchToLightLabel = input<string>('Switch to light theme');
-  readonly switchToDarkLabel = input<string>('Switch to dark theme');
+  readonly switchToLightLabel = input<string | undefined>(undefined);
+  readonly switchToDarkLabel = input<string | undefined>(undefined);
 
   protected readonly tooltipText = computed(() =>
-    this.theme.isDark() ? this.switchToLightLabel() : this.switchToDarkLabel(),
+    this.theme.isDark()
+      ? (this.switchToLightLabel() ??
+        this.labels?.themeToggle?.switchToLight ??
+        'Switch to light theme')
+      : (this.switchToDarkLabel() ??
+        this.labels?.themeToggle?.switchToDark ??
+        'Switch to dark theme'),
   );
 
   protected onToggle(event: MouseEvent): void {
@@ -481,10 +537,10 @@ export class CoThemeToggle {
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   template: `
     <div class="co-brand-badge" [class.compact]="compact()">
-      @if (prefix()) {
-        <span class="co-parent-prefix">{{ prefix() }}</span>
+      @if (resolvedPrefix()) {
+        <span class="co-parent-prefix">{{ resolvedPrefix() }}</span>
       }
-      <div class="co-lockup" [attr.aria-label]="brandName()">
+      <div class="co-lockup" [attr.aria-label]="resolvedBrandName()">
         @if (variant() === 'isotype') {
           @if (effectiveIsotypeUrl()) {
             <img
@@ -503,11 +559,11 @@ export class CoThemeToggle {
               </svg>
             }
           }
-        } @else if (variant() === 'lockup' && logoUrl() && !isotypeUrl()) {
+        } @else if (variant() === 'lockup' && resolvedLogoUrl() && !resolvedIsotypeUrl()) {
           <img
             class="co-logo-img co-logo-img--lockup"
             [class.co-logo-img--compact]="compact()"
-            [src]="logoUrl()"
+            [src]="resolvedLogoUrl()"
             [alt]="effectiveAlt()"
           />
         } @else {
@@ -539,13 +595,13 @@ export class CoThemeToggle {
             <span class="co-brand-divider" aria-hidden="true"></span>
           }
           <span class="co-brand-wordmark" [class.co-brand-wordmark--compact]="compact()">
-            {{ brandName() }}
+            {{ resolvedBrandName() }}
           </span>
         }
-        <span class="co-sr-only">{{ brandName() }}</span>
+        <span class="co-sr-only">{{ resolvedBrandName() }}</span>
       </div>
-      @if (showDescription() && description()) {
-        <span class="co-parent-desc">{{ description() }}</span>
+      @if (showDescription() && resolvedDescription()) {
+        <span class="co-parent-desc">{{ resolvedDescription() }}</span>
       }
     </div>
   `,
@@ -667,27 +723,45 @@ export class CoThemeToggle {
   ],
 })
 export class CoBrandBadge {
-  readonly brandName = input<string>('Brand');
-  readonly logoUrl = input<string>('');
-  readonly isotypeUrl = input<string>('');
-  readonly logoAlt = input<string>('');
+  private readonly brandConfig = inject(CO_BRAND_CONFIG, { optional: true });
+
+  readonly brandName = input<string | undefined>(undefined);
+  readonly logoUrl = input<string | undefined>(undefined);
+  readonly isotypeUrl = input<string | undefined>(undefined);
+  readonly logoAlt = input<string | undefined>(undefined);
   readonly useCustomSlot = input<boolean>(false);
-  readonly prefix = input<string>('');
+  readonly prefix = input<string | undefined>(undefined);
   readonly variant = input<CoBrandLogoVariant>('horizontal');
   readonly showDescription = input<boolean>(false);
-  readonly description = input<string>('');
+  readonly description = input<string | undefined>(undefined);
   readonly compact = input<boolean>(false);
 
+  protected readonly resolvedBrandName = computed(
+    () => this.brandName() ?? this.brandConfig?.brandName ?? 'Brand',
+  );
+  protected readonly resolvedLogoUrl = computed(
+    () => this.logoUrl() ?? this.brandConfig?.logoUrl ?? '',
+  );
+  protected readonly resolvedIsotypeUrl = computed(
+    () => this.isotypeUrl() ?? this.brandConfig?.isotypeUrl ?? '',
+  );
+  protected readonly resolvedPrefix = computed(
+    () => this.prefix() ?? this.brandConfig?.prefix ?? '',
+  );
+  protected readonly resolvedDescription = computed(
+    () => this.description() ?? this.brandConfig?.description ?? '',
+  );
+
   protected readonly effectiveIsotypeUrl = computed(
-    () => this.isotypeUrl().trim() || this.logoUrl().trim(),
+    () => this.resolvedIsotypeUrl().trim() || this.resolvedLogoUrl().trim(),
   );
 
   protected readonly effectiveAlt = computed(
-    () => this.logoAlt().trim() || this.brandName(),
+    () => (this.logoAlt() ?? this.brandConfig?.logoAlt ?? '').trim() || this.resolvedBrandName(),
   );
 
   protected readonly brandInitials = computed(() => {
-    const words = this.brandName()
+    const words = this.resolvedBrandName()
       .replace(/[^A-Za-z0-9\s]/g, ' ')
       .trim()
       .split(/\s+/)
@@ -807,7 +881,7 @@ function collectDefaultExpandedKeys(
         <aside
           class="co-shell-sidebar"
           [class.co-shell-sidebar--open]="mobileDrawerOpen()"
-          [attr.aria-label]="navAriaLabel()"
+          [attr.aria-label]="resolvedNavAriaLabel()"
           (mouseenter)="onSidebarMouseEnter()"
           (mouseleave)="onSidebarMouseLeave()"
         >
@@ -819,9 +893,9 @@ function collectDefaultExpandedKeys(
               <button
                 type="button"
                 class="co-shell-collapse-btn"
-                [attr.aria-label]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                [attr.aria-label]="isPinnedCollapsed() ? resolvedExpandLabel() : resolvedCollapseLabel()"
                 [attr.aria-expanded]="!visuallyCollapsed()"
-                [attr.title]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                [attr.title]="isPinnedCollapsed() ? resolvedExpandLabel() : resolvedCollapseLabel()"
                 (click)="toggleCollapse()"
               >
                 <co-icon
@@ -978,7 +1052,7 @@ function collectDefaultExpandedKeys(
                 <button
                   mat-icon-button
                   type="button"
-                  [attr.aria-label]="menuAriaLabel()"
+                  [attr.aria-label]="resolvedMenuAriaLabel()"
                   (click)="mobileDrawerOpen.set(true)"
                 >
                   <co-icon [icon]="menuIcon()" />
@@ -1008,7 +1082,7 @@ function collectDefaultExpandedKeys(
           <button
             type="button"
             class="co-shell-mobile-menu-fab"
-            [attr.aria-label]="menuAriaLabel()"
+            [attr.aria-label]="resolvedMenuAriaLabel()"
             (click)="mobileDrawerOpen.set(true)"
           >
             <co-icon [icon]="menuIcon()" size="1.25rem" />
@@ -1554,6 +1628,7 @@ export class CoAppShell {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router, { optional: true });
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   readonly navItems = input<readonly AppShellNavItem[]>([]);
   readonly collapsed = input<boolean>(false);
@@ -1581,10 +1656,23 @@ export class CoAppShell {
   readonly navStorageKey = input<string>('co-app-shell-nav');
   /** Si es true y el usuario entra a la raíz `'/'`, redirige automáticamente a la última ruta guardada. */
   readonly autoRestoreLastRoute = input<boolean>(false);
-  readonly navAriaLabel = input<string>('Main navigation');
-  readonly menuAriaLabel = input<string>('Open menu');
-  readonly expandLabel = input<string>('Expand sidebar');
-  readonly collapseLabel = input<string>('Collapse sidebar');
+  readonly navAriaLabel = input<string | undefined>(undefined);
+  readonly menuAriaLabel = input<string | undefined>(undefined);
+  readonly expandLabel = input<string | undefined>(undefined);
+  readonly collapseLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedNavAriaLabel = computed(
+    () => this.navAriaLabel() ?? this.labels?.appShell?.navAriaLabel ?? 'Main navigation',
+  );
+  protected readonly resolvedMenuAriaLabel = computed(
+    () => this.menuAriaLabel() ?? this.labels?.appShell?.menuAriaLabel ?? 'Open menu',
+  );
+  protected readonly resolvedExpandLabel = computed(
+    () => this.expandLabel() ?? this.labels?.appShell?.expand ?? 'Expand sidebar',
+  );
+  protected readonly resolvedCollapseLabel = computed(
+    () => this.collapseLabel() ?? this.labels?.appShell?.collapse ?? 'Collapse sidebar',
+  );
   /** Icono mostrado en el botón del sidebar cuando está colapsado. Por defecto `'chevron_right'`. */
   readonly expandIcon = input<MaterialIcon>('chevron_right');
   /** Icono mostrado en el botón del sidebar cuando está expandido. Por defecto `'chevron_left'`. */
@@ -1985,9 +2073,9 @@ export function getUploadFileKey(file: File): string {
           (change)="onFilesChosen($event)"
         />
         <co-icon icon="cloud_upload" size="2rem" color="var(--co-accent, #1652cc)" />
-        <p class="co-dropzone-title">{{ dropzoneLabel() }}</p>
+        <p class="co-dropzone-title">{{ resolvedDropzoneLabel() }}</p>
         <small class="co-dropzone-hint">
-          {{ acceptedFormatsLabel() }} · Max {{ maxSizeMb() }} MB
+          {{ acceptedFormatsLabel() }} · Max {{ resolvedMaxSizeMb() }} MB
         </small>
       </div>
 
@@ -2013,24 +2101,24 @@ export function getUploadFileKey(file: File): string {
                     icon="check_circle"
                     size="1.1rem"
                     color="var(--co-status-success, #15803d)"
-                    [ariaLabel]="successLabel()"
+                    [ariaLabel]="resolvedSuccessLabel()"
                   />
                 } @else if (state?.status === 'error') {
                   <co-icon
                     icon="error_outline"
                     size="1.1rem"
                     color="var(--co-status-error, #c91d26)"
-                    [ariaLabel]="failedLabel()"
+                    [ariaLabel]="resolvedFailedLabel()"
                   />
                 }
-                @if (allowPreview()) {
+                @if (resolvedAllowPreview()) {
                   <co-button
                     variant="ghost"
                     size="sm"
                     icon="visibility"
                     [iconOnly]="true"
                     [rounded]="true"
-                    [ariaLabel]="previewLabel() + ': ' + file.name"
+                    [ariaLabel]="resolvedPreviewLabel() + ': ' + file.name"
                     (clicked)="previewFile(file)"
                   />
                 }
@@ -2079,20 +2167,20 @@ export function getUploadFileKey(file: File): string {
             <co-badge
               variant="success"
               icon="check_circle"
-              [text]="uploadSummary().succeeded + ' ' + successLabel()"
+              [text]="uploadSummary().succeeded + ' ' + resolvedSuccessLabel()"
             />
           }
           @if (uploadSummary().failed > 0) {
             <co-badge
               variant="error"
               icon="error_outline"
-              [text]="uploadSummary().failed + ' ' + failedLabel()"
+              [text]="uploadSummary().failed + ' ' + resolvedFailedLabel()"
             />
           }
           @if (uploadSummary().pending > 0) {
             <co-badge
               variant="info"
-              [text]="uploadSummary().pending + ' ' + uploadingLabel()"
+              [text]="uploadSummary().pending + ' ' + resolvedUploadingLabel()"
             />
           }
         </div>
@@ -2100,9 +2188,9 @@ export function getUploadFileKey(file: File): string {
 
       @if (showConfirmButton() && selectedFiles().length > 0) {
         <div class="co-upload-actions">
-          <co-button variant="ghost" (clicked)="clearAll()">Clear</co-button>
+          <co-button variant="ghost" (clicked)="clearAll()">{{ resolvedClearLabel() }}</co-button>
           <co-button variant="solid" (clicked)="confirmUpload()">
-            {{ confirmLabel() }}
+            {{ resolvedConfirmLabel() }}
           </co-button>
         </div>
       }
@@ -2217,30 +2305,72 @@ export function getUploadFileKey(file: File): string {
   ],
 })
 export class CoUploadFile {
+  private readonly uploadConfig = inject(CO_UPLOAD_CONFIG, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly accept = input.required<readonly UploadableFileType[]>();
-  readonly maxSizeMb = input<number>(10);
+  readonly maxSizeMb = input<number | undefined>(undefined);
   readonly multiple = input<boolean>(false);
-  readonly maxFiles = input<number | null>(null);
+  readonly maxFiles = input<number | null | undefined>(undefined);
   readonly showConfirmButton = input<boolean>(true);
-  readonly dropzoneLabel = input<string>('Drag files here or click to select');
-  readonly confirmLabel = input<string>('Confirm files');
+  readonly dropzoneLabel = input<string | undefined>(undefined);
+  readonly confirmLabel = input<string | undefined>(undefined);
   /** Optional human-readable summary shown beneath the dropzone instead of listing every extension. */
   readonly acceptLabel = input<string>('');
-  readonly allowPreview = input<boolean>(false);
-  readonly previewLabel = input<string>('Preview file');
+  readonly allowPreview = input<boolean | undefined>(undefined);
+  readonly previewLabel = input<string | undefined>(undefined);
   /**
    * Optional per-file upload state map keyed by `getUploadFileKey(file)` or `file.name`.
    * When omitted (`null`), progress bars and success/failure totals are completely hidden.
    */
   readonly uploadStates = input<Readonly<Record<string, CoUploadFileState>> | null>(null);
-  readonly successLabel = input<string>('Succeeded');
-  readonly failedLabel = input<string>('Failed');
-  readonly uploadingLabel = input<string>('Uploading');
+  readonly successLabel = input<string | undefined>(undefined);
+  readonly failedLabel = input<string | undefined>(undefined);
+  readonly uploadingLabel = input<string | undefined>(undefined);
   readonly filesConfirmed = output<File[]>();
   readonly filesChange = output<File[]>();
   readonly filePreview = output<File>();
   /** Emitted once when every selected file reaches a terminal state (`'success'` or `'error'`). */
   readonly uploadResult = output<CoUploadSummary>();
+
+  readonly resolvedMaxSizeMb = computed<number>(
+    () => this.maxSizeMb() ?? this.uploadConfig?.maxSizeMb ?? 10,
+  );
+  readonly resolvedMaxFiles = computed<number | null>(() => {
+    const local = this.maxFiles();
+    return local !== undefined ? local : (this.uploadConfig?.maxFiles ?? null);
+  });
+  readonly resolvedAllowPreview = computed<boolean>(
+    () => this.allowPreview() ?? this.uploadConfig?.allowPreview ?? false,
+  );
+  protected readonly resolvedDropzoneLabel = computed(
+    () =>
+      this.dropzoneLabel() ??
+      this.labels?.upload?.dropzone ??
+      'Drag files here or click to select',
+  );
+  protected readonly resolvedConfirmLabel = computed(
+    () =>
+      this.confirmLabel() ??
+      this.labels?.upload?.confirm ??
+      this.labels?.common?.confirm ??
+      'Confirm files',
+  );
+  protected readonly resolvedClearLabel = computed(
+    () => this.labels?.common?.clear ?? 'Clear',
+  );
+  protected readonly resolvedPreviewLabel = computed(
+    () => this.previewLabel() ?? this.labels?.upload?.preview ?? 'Preview file',
+  );
+  protected readonly resolvedSuccessLabel = computed(
+    () => this.successLabel() ?? this.labels?.upload?.success ?? 'Succeeded',
+  );
+  protected readonly resolvedFailedLabel = computed(
+    () => this.failedLabel() ?? this.labels?.upload?.failed ?? 'Failed',
+  );
+  protected readonly resolvedUploadingLabel = computed(
+    () => this.uploadingLabel() ?? this.labels?.upload?.uploading ?? 'Uploading',
+  );
 
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
@@ -2343,7 +2473,7 @@ export class CoUploadFile {
   protected readonly isDisabled = computed(() => {
     const count = this.selectedFiles().length;
     if (!this.multiple()) return count >= 1;
-    const max = this.maxFiles();
+    const max = this.resolvedMaxFiles();
     return max !== null && count >= max;
   });
 
@@ -2419,14 +2549,15 @@ export class CoUploadFile {
       return;
     }
 
-    const maxBytes = this.maxSizeMb() * 1024 * 1024;
+    const maxMb = this.resolvedMaxSizeMb();
+    const maxBytes = maxMb * 1024 * 1024;
     const allowedPatterns = this.accept().map((t) => t.trim().toLowerCase());
     const isWildcard = allowedPatterns.includes('*/*') || allowedPatterns.length === 0;
     const validFiles: File[] = [];
 
     for (const file of files) {
       if (file.size > maxBytes) {
-        this.errorMessage.set(`"${file.name}" exceeds the ${this.maxSizeMb()} MB limit.`);
+        this.errorMessage.set(`"${file.name}" exceeds the ${maxMb} MB limit.`);
         return;
       }
       if (!isWildcard && !this.isTypeAllowed(file, allowedPatterns)) {
@@ -2441,7 +2572,7 @@ export class CoUploadFile {
       }
     }
 
-    const maxCount = this.maxFiles();
+    const maxCount = this.resolvedMaxFiles();
     if (
       this.multiple() &&
       maxCount !== null &&

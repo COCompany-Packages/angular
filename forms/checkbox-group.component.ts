@@ -2,11 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { type MaterialIcon } from '@co-company/angular';
+import { CO_LABELS_CONFIG, type MaterialIcon } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
 import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 
@@ -72,7 +73,7 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
                   </svg>
                 }
               </span>
-              <span>{{ selectAllLabel() }}</span>
+              <span>{{ resolvedSelectAllLabel() }}</span>
             </button>
           }
         </div>
@@ -382,13 +383,23 @@ export type CoCheckboxGroupVariant = 'standard' | 'cards';
   ],
 })
 export class CoCheckboxGroup<T = string> extends CoFormControlBase<readonly T[]> {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly options = input.required<readonly CoCheckboxOption<T>[]>();
   readonly variant = input<CoCheckboxGroupVariant>('standard');
   readonly orientation = input<'vertical' | 'horizontal'>('vertical');
   readonly showSelectAll = input<boolean>(false);
-  readonly selectAllLabel = input<string>('Select all');
+  readonly selectAllLabel = input<string | undefined>(undefined);
   readonly maxSelected = input<number | null>(null);
   readonly hint = input<string>('');
+
+  protected readonly resolvedSelectAllLabel = computed(
+    () =>
+      this.selectAllLabel() ??
+      this.labels?.forms?.selectAll ??
+      this.labels?.common?.selectAll ??
+      'Select all',
+  );
 
   readonly selectionChange = output<readonly T[]>();
 

@@ -1,5 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, ElementRef, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { CO_CHARTS_CONFIG, CO_LABELS_CONFIG } from '@co-company/angular';
 import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
 
 /**
@@ -49,7 +50,7 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
       @if (loading()) {
         <div class="co-chart-state co-chart-state--loading" role="status" aria-live="polite">
           <span class="co-chart-spinner" aria-hidden="true"></span>
-          <span>{{ loadingMessage() }}</span>
+          <span>{{ resolvedLoadingMessage() }}</span>
         </div>
       } @else if (error()) {
         <div class="co-chart-state co-chart-state--error" role="alert">
@@ -57,7 +58,7 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
         </div>
       } @else if (empty()) {
         <div class="co-chart-state co-chart-state--empty" role="status">
-          <span>{{ emptyMessage() }}</span>
+          <span>{{ resolvedEmptyMessage() }}</span>
         </div>
       } @else {
         <div
@@ -252,19 +253,39 @@ import type { CoChartLegendEntry, CoChartTooltipItem } from './chart.types';
   ],
 })
 export class CoChartFrame {
+  private readonly chartsConfig = inject(CO_CHARTS_CONFIG, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly loading = input<boolean>(false);
   readonly empty = input<boolean>(false);
   readonly error = input<string | null>(null);
-  readonly loadingMessage = input<string>('Loading chart data…');
-  readonly emptyMessage = input<string>('No data available.');
+  readonly loadingMessage = input<string | undefined>(undefined);
+  readonly emptyMessage = input<string | undefined>(undefined);
   readonly legend = input<readonly CoChartLegendEntry[]>([]);
   readonly showLegend = input<boolean>(true);
   readonly legendPosition = input<'top' | 'bottom'>('top');
   readonly tooltipEnabled = input<boolean>(true);
   readonly activeTooltip = input<CoChartTooltipItem | null>(null);
+
+  protected readonly resolvedLoadingMessage = computed(
+    () =>
+      this.loadingMessage() ??
+      this.chartsConfig?.loadingMessage ??
+      this.labels?.charts?.loading ??
+      this.labels?.common?.loading ??
+      'Loading chart data…',
+  );
+  protected readonly resolvedEmptyMessage = computed(
+    () =>
+      this.emptyMessage() ??
+      this.chartsConfig?.emptyMessage ??
+      this.labels?.charts?.empty ??
+      this.labels?.common?.empty ??
+      'No data available.',
+  );
 
   private readonly canvasEl = viewChild<ElementRef<HTMLElement>>('canvasEl');
 

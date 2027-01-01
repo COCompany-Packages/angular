@@ -3,6 +3,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   inject,
@@ -13,6 +14,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { CO_LABELS_CONFIG } from '@co-company/angular';
 import { CoIcon } from './icon.component';
 
 export type CoDrawerPosition = 'right' | 'left';
@@ -60,7 +62,7 @@ const DRAWER_EXIT_MS = 230;
             <button
               type="button"
               class="co-drawer-close"
-              [attr.aria-label]="closeAriaLabel()"
+              [attr.aria-label]="resolvedCloseAriaLabel()"
               (click)="close()"
             >
               <co-icon icon="close" size="1.2rem" />
@@ -257,6 +259,7 @@ const DRAWER_EXIT_MS = 230;
 export class CoDrawer {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly document = inject(DOCUMENT);
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly open = model<boolean>(false);
@@ -266,7 +269,15 @@ export class CoDrawer {
   readonly width = input<string>('440px');
   readonly closeOnBackdrop = input<boolean>(true);
   readonly closeOnEscape = input<boolean>(true);
-  readonly closeAriaLabel = input<string>('Close panel');
+  readonly closeAriaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedCloseAriaLabel = computed(
+    () =>
+      this.closeAriaLabel() ??
+      this.labels?.drawer?.closeAriaLabel ??
+      this.labels?.common?.close ??
+      'Close panel',
+  );
 
   readonly closed = output<void>();
 

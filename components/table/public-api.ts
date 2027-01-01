@@ -30,6 +30,8 @@ import { MatSort, MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import {
   applyColorVarsToElement,
+  CO_LABELS_CONFIG,
+  CO_TABLE_CONFIG,
   CO_TABLE_PREFERENCES,
   type ActionTable,
   type ColumnTableCell,
@@ -135,7 +137,7 @@ function isComponentColumn<T>(
                   align="end"
                   triggerVariant="icon"
                   triggerIcon="more_vert"
-                  [triggerAriaLabel]="config().actionsAriaLabel || 'Row actions'"
+                  [triggerAriaLabel]="resolvedActionsAriaLabel()"
                   [items]="buildRowMenuItems(row)"
                 />
               </td>
@@ -151,7 +153,7 @@ function isComponentColumn<T>(
           ></tr>
           <tr class="mat-row" *matNoDataRow>
             <td class="co-no-data" [attr.colspan]="renderedColumns().length">
-              {{ config().messageNoData || 'No data available' }}
+              {{ resolvedMessageNoData() }}
             </td>
           </tr>
         </table>
@@ -268,6 +270,8 @@ function isComponentColumn<T>(
 })
 export class CoTable<T extends object = Record<string, unknown>> {
   private readonly prefs = inject(CO_TABLE_PREFERENCES, { optional: true });
+  private readonly tableConfig = inject(CO_TABLE_CONFIG, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   readonly config = input.required<TableConfig<T>>();
   readonly displayedColumns = input<readonly string[]>([]);
@@ -284,11 +288,36 @@ export class CoTable<T extends object = Record<string, unknown>> {
 
   protected readonly hasActions = computed(() => (this.config().actions?.length ?? 0) > 0);
   protected readonly showPaginator = computed(
-    () => (this.config().sizeOptions?.length ?? 0) > 0 || Boolean(this.config().server),
+    () =>
+      (this.config().sizeOptions?.length ?? 0) > 0 ||
+      Boolean(this.config().server) ||
+      (this.tableConfig?.pageSizeOptions?.length ?? 0) > 0,
   );
-  protected readonly pageSizeOptions = computed(() => [...(this.config().sizeOptions ?? [10, 25, 50])]);
+  protected readonly pageSizeOptions = computed(() => [
+    ...(this.config().sizeOptions ?? this.tableConfig?.pageSizeOptions ?? [10, 25, 50]),
+  ]);
   protected readonly initialPageSize = computed(
-    () => this.config().pageSize ?? this.prefs?.getPageSize() ?? this.pageSizeOptions()[0] ?? 10,
+    () =>
+      this.config().pageSize ??
+      this.prefs?.getPageSize() ??
+      this.tableConfig?.defaultPageSize ??
+      this.pageSizeOptions()[0] ??
+      10,
+  );
+  protected readonly resolvedMessageNoData = computed(
+    () =>
+      this.config().messageNoData ??
+      this.tableConfig?.messageNoData ??
+      this.labels?.table?.noData ??
+      this.labels?.common?.empty ??
+      'No data available',
+  );
+  protected readonly resolvedActionsAriaLabel = computed(
+    () =>
+      this.config().actionsAriaLabel ??
+      this.tableConfig?.actionsAriaLabel ??
+      this.labels?.table?.actionsAriaLabel ??
+      'Row actions',
   );
   protected readonly totalLength = computed(
     () => this.config().server?.totalItems ?? this.config().data.length,
@@ -916,7 +945,7 @@ export class CoModalFilter {
       badgeVariant="info"
       (clicked)="open()"
     >
-      {{ label() }}
+      {{ resolvedLabel() }}
     </co-button>
   `,
   styles: [
@@ -931,25 +960,50 @@ export class CoTableFilter<T = Record<string, unknown>> {
   private readonly dialog = inject(MatDialog);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly colorDir = inject(CoColorDirective);
+  private readonly tableConfig = inject(CO_TABLE_CONFIG, { optional: true });
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
 
   readonly controls = input.required<readonly ModalFilterControl[]>();
   /** Optional external filter values; each instance also remembers its own last applied values automatically. */
   readonly currentValues = input<Readonly<Record<string, unknown>> | undefined>(undefined);
-  readonly title = input<string>('Filters');
-  readonly label = input<string>('Filter');
+  readonly title = input<string | undefined>(undefined);
+  readonly label = input<string | undefined>(undefined);
   /** Modal grid columns: `'auto'` uses 2 columns for >= 3 controls, or explicitly `1` | `2`. */
-  readonly columns = input<ModalFilterColumns>('auto');
-  readonly clearLabel = input<string>('Clear');
-  readonly cancelLabel = input<string>('Cancel');
-  readonly applyLabel = input<string>('Apply');
+  readonly columns = input<ModalFilterColumns | undefined>(undefined);
+  readonly clearLabel = input<string | undefined>(undefined);
+  readonly cancelLabel = input<string | undefined>(undefined);
+  readonly applyLabel = input<string | undefined>(undefined);
   /** Displays a compact active-filter count badge inside the button whenever at least 1 filter is active. */
   readonly showActiveCount = input<boolean>(true);
   /** Optional unique key per table to persist last applied filters across reloads/routes (SSR-safe). */
   readonly storageKey = input<string | null>(null);
   /** Web Storage backend used when `storageKey` is set. */
-  readonly storage = input<FilterStorageMode>('session');
+  readonly storage = input<FilterStorageMode | undefined>(undefined);
   /** Emits `filterChange` automatically on initialization when persisted filters are restored from `storageKey`. */
   readonly emitOnRestore = input<boolean>(false);
+
+  protected readonly resolvedTitle = computed(
+    () => this.title() ?? this.labels?.table?.filtersTitle ?? 'Filters',
+  );
+  protected readonly resolvedLabel = computed(
+    () => this.label() ?? this.labels?.table?.filterButton ?? 'Filter',
+  );
+  protected readonly resolvedColumns = computed<ModalFilterColumns>(
+    () => this.columns() ?? this.tableConfig?.filterColumns ?? 'auto',
+  );
+  protected readonly resolvedClearLabel = computed(
+    () => this.clearLabel() ?? this.labels?.table?.clear ?? this.labels?.common?.clear ?? 'Clear',
+  );
+  protected readonly resolvedCancelLabel = computed(
+    () =>
+      this.cancelLabel() ?? this.labels?.table?.cancel ?? this.labels?.common?.cancel ?? 'Cancel',
+  );
+  protected readonly resolvedApplyLabel = computed(
+    () => this.applyLabel() ?? this.labels?.table?.apply ?? this.labels?.common?.apply ?? 'Apply',
+  );
+  protected readonly resolvedStorage = computed<FilterStorageMode>(
+    () => this.storage() ?? this.tableConfig?.filterStorage ?? 'session',
+  );
 
   readonly filterChange = output<FilterTableEvent<T>>();
 
@@ -982,7 +1036,7 @@ export class CoTableFilter<T = Record<string, unknown>> {
 
     effect(() => {
       const key = this.storageKey()?.trim() || null;
-      const mode = this.storage();
+      const mode = this.resolvedStorage();
       const ctrls = this.controls();
       if (!key || key === this.restoredStorageKey || !isPlatformBrowser(this.platformId)) {
         return;
@@ -1005,14 +1059,14 @@ export class CoTableFilter<T = Record<string, unknown>> {
       CoModalFilter,
       {
         data: {
-          title: this.title(),
+          title: this.resolvedTitle(),
           controls: this.controls(),
           currentValues: this.values(),
           ignoreInitialValues: this.wasCleared(),
-          columns: this.columns(),
-          clearLabel: this.clearLabel(),
-          cancelLabel: this.cancelLabel(),
-          applyLabel: this.applyLabel(),
+          columns: this.resolvedColumns(),
+          clearLabel: this.resolvedClearLabel(),
+          cancelLabel: this.resolvedCancelLabel(),
+          applyLabel: this.resolvedApplyLabel(),
           color: this.colorDir.resolvedColor(),
         },
         maxWidth: '94vw',
@@ -1073,7 +1127,7 @@ export class CoTableFilter<T = Record<string, unknown>> {
   private writeToStorage(values: Readonly<Record<string, unknown>>): void {
     const key = this.storageKey()?.trim();
     if (!key) return;
-    const store = this.getStorage(this.storage());
+    const store = this.getStorage(this.resolvedStorage());
     if (!store) return;
     try {
       const serialized = serializeFilterValues(values, this.controls());
@@ -1086,7 +1140,7 @@ export class CoTableFilter<T = Record<string, unknown>> {
   private removeFromStorage(): void {
     const key = this.storageKey()?.trim();
     if (!key) return;
-    const store = this.getStorage(this.storage());
+    const store = this.getStorage(this.resolvedStorage());
     if (!store) return;
     try {
       store.removeItem(key);

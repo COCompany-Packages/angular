@@ -6,8 +6,10 @@ import {
   computed,
   effect,
   ElementRef,
+  type EnvironmentProviders,
   inject,
   input,
+  makeEnvironmentProviders,
   OnDestroy,
   output,
   PLATFORM_ID,
@@ -15,13 +17,38 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { CO_IMAGE_CONFIG, CO_LABELS_CONFIG, type CoImageConfig } from '@co-company/angular';
 import { CoButton, CoSkeleton } from '@co-company/angular/components/ui';
 import { CoColorDirective } from '@co-company/angular/directives';
 import { CO_LOGGER } from '@co-company/angular/services';
 import { toTitleCase } from '@co-company/utils';
 
+export { CO_IMAGE_CONFIG, type CoImageConfig };
+
 export type ImageStage = 'loading' | 'primary' | 'secondary' | 'text';
 export type ImageObjectFit = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none';
+
+export const IMAGE_ASPECT_RATIOS = [
+  '1 / 1',
+  '4 / 3',
+  '3 / 2',
+  '16 / 9',
+  '21 / 9',
+  '3 / 4',
+  '2 / 3',
+  '9 / 16',
+  'auto',
+] as const;
+
+export type ImageAspectRatio = (typeof IMAGE_ASPECT_RATIOS)[number];
+
+/**
+ * Standalone provider helper to configure global `CoImage` fallback defaults (`CO_IMAGE_CONFIG`).
+ * Component-level `[fallbackSrc]` and `[fallbackText]` inputs take precedence over these values.
+ */
+export function provideCoImage(config: CoImageConfig): EnvironmentProviders {
+  return makeEnvironmentProviders([{ provide: CO_IMAGE_CONFIG, useValue: config }]);
+}
 
 export interface CoImageProtectionOptions {
   readonly blockContextMenu?: boolean;
@@ -90,13 +117,13 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
       [class.co-img-frame--no-select]="effectiveBlockSelection()"
       [class.co-img-frame--no-drag]="effectiveBlockDrag()"
       [class.co-img-frame--no-long-press]="effectiveBlockLongPress()"
-      [style.aspect-ratio]="aspectRatio()"
+      [style.aspect-ratio]="resolvedAspectRatio()"
       [style.width]="width() ?? '100%'"
       [style.border-radius]="borderRadius()"
       [attr.role]="stage() === 'text' ? 'img' : null"
       [attr.aria-label]="stage() === 'text' ? (alt() || resolvedFallbackText()) : null"
       [attr.data-stage]="stage()"
-      [attr.data-protected]="protected() ? 'true' : null"
+      [attr.data-protected]="resolvedProtected() ? 'true' : null"
       (contextmenu)="onContextMenu($event)"
       (dragstart)="onDragStart($event)"
       (selectstart)="onSelectStart($event)"
@@ -132,7 +159,7 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
               [placeholder]="placeholder() ?? false"
               [alt]="alt()"
               [attr.draggable]="effectiveBlockDrag() ? 'false' : null"
-              [style.object-fit]="objectFit()"
+              [style.object-fit]="resolvedObjectFit()"
               [style.object-position]="objectPosition()"
               (load)="handleLoad($event)"
               (error)="handleError('error-event')"
@@ -144,11 +171,11 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
               [class.co-img-el--ready]="stage() === 'primary'"
               [src]="activeSrc()"
               [alt]="alt()"
-              [attr.loading]="priority() ? 'eager' : loading()"
+              [attr.loading]="priority() ? 'eager' : resolvedLoading()"
               [attr.fetchpriority]="priority() ? 'high' : null"
               [attr.decoding]="decoding()"
               [attr.draggable]="effectiveBlockDrag() ? 'false' : null"
-              [style.object-fit]="objectFit()"
+              [style.object-fit]="resolvedObjectFit()"
               [style.object-position]="objectPosition()"
               (load)="handleLoad($event)"
               (error)="handleError('error-event')"
@@ -171,7 +198,7 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
               [placeholder]="placeholder() ?? false"
               [alt]="alt()"
               [attr.draggable]="effectiveBlockDrag() ? 'false' : null"
-              [style.object-fit]="objectFit()"
+              [style.object-fit]="resolvedObjectFit()"
               [style.object-position]="objectPosition()"
               (load)="handleLoad($event)"
               (error)="handleError('error-event')"
@@ -183,11 +210,11 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
               [class.co-img-el--ready]="stage() === 'secondary'"
               [src]="activeSrc()"
               [alt]="alt()"
-              [attr.loading]="priority() ? 'eager' : loading()"
+              [attr.loading]="priority() ? 'eager' : resolvedLoading()"
               [attr.fetchpriority]="priority() ? 'high' : null"
               [attr.decoding]="decoding()"
               [attr.draggable]="effectiveBlockDrag() ? 'false' : null"
-              [style.object-fit]="objectFit()"
+              [style.object-fit]="resolvedObjectFit()"
               [style.object-position]="objectPosition()"
               (load)="handleLoad($event)"
               (error)="handleError('error-event')"
@@ -214,7 +241,7 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
               icon="download"
               [iconOnly]="true"
               [loading]="downloading()"
-              [ariaLabel]="downloadAriaLabel()"
+              [ariaLabel]="resolvedDownloadAriaLabel()"
               (clicked)="triggerDownload($event)"
             />
           </div>
@@ -321,6 +348,8 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
 })
 export class CoImage implements OnDestroy {
   private readonly logger = inject(CO_LOGGER, { optional: true });
+  private readonly imageConfig = inject(CO_IMAGE_CONFIG, { optional: true });
+  private readonly labelsConfig = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly document = inject(DOCUMENT);
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -329,20 +358,23 @@ export class CoImage implements OnDestroy {
   readonly src = input<string | null | undefined>(null);
   /** Mandatory accessible alternative text describing the image. */
   readonly alt = input.required<string>();
-  readonly fallbackSrc = input<string | null | undefined>(null);
-  readonly fallbackText = input<string>('');
-  readonly aspectRatio = input<string>('16 / 9');
+  /** Local secondary fallback URL. When explicitly provided (even `""` or `null`), ignores `CO_IMAGE_CONFIG.fallbackSrc`. */
+  readonly fallbackSrc = input<string | null | undefined>(undefined);
+  /** Local fallback text. When explicitly provided (even `""` or `null`), ignores `CO_IMAGE_CONFIG.fallbackText`. */
+  readonly fallbackText = input<string | null | undefined>(undefined);
+  /** Static aspect ratio preset applied to the reserved image frame (defaults to `CO_IMAGE_CONFIG.aspectRatio` or `'auto'`). */
+  readonly aspectRatio = input<ImageAspectRatio | undefined>(undefined);
   readonly width = input<string | null>(null);
   readonly borderRadius = input<string>('var(--co-radius-md, 8px)');
-  readonly objectFit = input<ImageObjectFit>('cover');
+  readonly objectFit = input<ImageObjectFit | undefined>(undefined);
   readonly objectPosition = input<string>('center');
-  readonly loading = input<'lazy' | 'eager' | 'auto'>('lazy');
+  readonly loading = input<'lazy' | 'eager' | 'auto' | undefined>(undefined);
   readonly decoding = input<'async' | 'sync' | 'auto'>('async');
   /** Optional load timeout in milliseconds; triggers fallback if exceeded. */
-  readonly timeoutMs = input<number | null>(null);
+  readonly timeoutMs = input<number | null | undefined>(undefined);
 
   /** Enables `NgOptimizedImage` automatically for compatible URLs (HTTP/HTTPS/relative). */
-  readonly optimized = input<boolean>(true);
+  readonly optimized = input<boolean | undefined>(undefined);
   /** Marks the image as LCP priority (`fetchpriority="high"`, eager loading). */
   readonly priority = input<boolean>(false);
   /** Responsive `sizes` attribute forwarded to `NgOptimizedImage`. */
@@ -358,7 +390,7 @@ export class CoImage implements OnDestroy {
    * Opt-in preset activating all browser-side deterrence options (`blockContextMenu`,
    * `blockDrag`, `blockSelection`, `blockLongPress`). Takes precedence over `downloadable`.
    */
-  readonly protected = input<boolean>(false);
+  readonly protected = input<boolean | undefined>(undefined);
   /** Blocks right-click context menu on the image (opt-in deterrence). */
   readonly blockContextMenu = input<boolean>(false);
   /** Blocks drag-and-drop saving of the image (opt-in deterrence). */
@@ -373,7 +405,7 @@ export class CoImage implements OnDestroy {
   /** Optional filename used when downloading the image. */
   readonly downloadFilename = input<string>('');
   /** Accessible label for the floating download button. */
-  readonly downloadAriaLabel = input<string>('Download image');
+  readonly downloadAriaLabel = input<string | undefined>(undefined);
 
   readonly stageChange = output<ImageStage>();
   readonly loadFailed = output<{ readonly failedSrc: string; readonly reason: string }>();
@@ -387,49 +419,90 @@ export class CoImage implements OnDestroy {
   private intersectionObserver: IntersectionObserver | null = null;
   private attemptNonce = 0;
 
+  readonly resolvedAspectRatio = computed<ImageAspectRatio>(
+    () => this.aspectRatio() ?? this.imageConfig?.aspectRatio ?? 'auto',
+  );
+  readonly resolvedObjectFit = computed<ImageObjectFit>(
+    () => this.objectFit() ?? this.imageConfig?.objectFit ?? 'cover',
+  );
+  readonly resolvedLoading = computed<'lazy' | 'eager' | 'auto'>(
+    () => this.loading() ?? this.imageConfig?.loading ?? 'lazy',
+  );
+  readonly resolvedTimeoutMs = computed<number | null>(() => {
+    const local = this.timeoutMs();
+    return local !== undefined ? local : (this.imageConfig?.timeoutMs ?? null);
+  });
+  readonly resolvedOptimized = computed<boolean>(
+    () => this.optimized() ?? this.imageConfig?.optimized ?? true,
+  );
+  readonly resolvedProtected = computed<boolean>(
+    () => this.protected() ?? this.imageConfig?.protected ?? false,
+  );
+  readonly resolvedDownloadAriaLabel = computed<string>(
+    () =>
+      this.downloadAriaLabel() ??
+      this.imageConfig?.downloadAriaLabel ??
+      this.labelsConfig?.image?.downloadAriaLabel ??
+      'Download image',
+  );
+
+  readonly resolvedFallbackSrc = computed<string>(() => {
+    const local = this.fallbackSrc();
+    if (local !== undefined) {
+      return local?.trim() ?? '';
+    }
+    return this.imageConfig?.fallbackSrc?.trim() ?? '';
+  });
+
   readonly activeSrc = computed<string>(() => {
     const primary = this.src()?.trim() ?? '';
-    const secondary = this.fallbackSrc()?.trim() ?? '';
+    const secondary = this.resolvedFallbackSrc();
     return this.usingSecondary() ? secondary : primary;
   });
 
   readonly useOptimizedImage = computed<boolean>(
-    () => this.optimized() && isNgOptimizedEligible(this.activeSrc()),
+    () => this.resolvedOptimized() && isNgOptimizedEligible(this.activeSrc()),
   );
 
   protected readonly ngOptimizedLoading = computed<'lazy' | 'eager' | 'auto' | undefined>(() =>
-    this.priority() ? undefined : this.loading(),
+    this.priority() ? undefined : this.resolvedLoading(),
   );
 
   readonly effectiveBlockContextMenu = computed<boolean>(
-    () => this.protected() || this.blockContextMenu(),
+    () => this.resolvedProtected() || this.blockContextMenu(),
   );
-  readonly effectiveBlockDrag = computed<boolean>(() => this.protected() || this.blockDrag());
+  readonly effectiveBlockDrag = computed<boolean>(
+    () => this.resolvedProtected() || this.blockDrag(),
+  );
   readonly effectiveBlockSelection = computed<boolean>(
-    () => this.protected() || this.blockSelection(),
+    () => this.resolvedProtected() || this.blockSelection(),
   );
   readonly effectiveBlockLongPress = computed<boolean>(
-    () => this.protected() || this.blockLongPress(),
+    () => this.resolvedProtected() || this.blockLongPress(),
   );
 
   /** `protected` takes strict precedence over `downloadable` to prevent contradictory UI states. */
   readonly canDownload = computed<boolean>(
     () =>
       this.downloadable() &&
-      !this.protected() &&
+      !this.resolvedProtected() &&
       (this.stage() === 'primary' || this.stage() === 'secondary') &&
       Boolean(this.activeSrc()),
   );
 
   readonly resolvedFallbackText = computed<string>(() => {
-    const custom = this.fallbackText().trim();
+    const local = this.fallbackText();
+    const custom =
+      local !== undefined
+        ? (local?.trim() ?? '')
+        : (this.imageConfig?.fallbackText?.trim() ?? '');
     const raw = custom || this.alt().trim() || 'Image unavailable';
     return toTitleCase(raw);
   });
 
   constructor() {
     effect(() => {
-      if (this.protected() && this.downloadable()) {
+      if (this.resolvedProtected() && this.downloadable()) {
         this.logger?.warn(
           'CoImage: `protected` takes precedence over `downloadable`; the download button is hidden. Use individual block* inputs if you want partial deterrence with downloads enabled.',
         );
@@ -438,7 +511,7 @@ export class CoImage implements OnDestroy {
 
     effect(() => {
       const primary = this.src()?.trim() ?? '';
-      const secondary = this.fallbackSrc()?.trim() ?? '';
+      const secondary = this.resolvedFallbackSrc();
       this.clearTimer();
       this.attemptNonce += 1;
 
@@ -470,7 +543,7 @@ export class CoImage implements OnDestroy {
 
       if (this.stage() !== 'loading') return;
 
-      if (this.priority() || this.loading() === 'eager' || src.startsWith('data:')) {
+      if (this.priority() || this.resolvedLoading() === 'eager' || src.startsWith('data:')) {
         if (typeof requestAnimationFrame === 'function') {
           this.clearRaf();
           this.rafHandle = requestAnimationFrame(() => {
@@ -593,7 +666,7 @@ export class CoImage implements OnDestroy {
       this.logger?.warn('Image load failed', { failedSrc, reason });
     }
 
-    const secondary = this.fallbackSrc()?.trim() ?? '';
+    const secondary = this.resolvedFallbackSrc();
     if (!this.usingSecondary() && secondary && secondary !== failedSrc) {
       this.attemptNonce += 1;
       this.usingSecondary.set(true);
@@ -606,7 +679,7 @@ export class CoImage implements OnDestroy {
   }
 
   private armTimeout(nonce: number): void {
-    const ms = this.timeoutMs();
+    const ms = this.resolvedTimeoutMs();
     if (!ms || ms <= 0) return;
     this.timeoutHandle = setTimeout(() => {
       if (nonce === this.attemptNonce && this.stage() === 'loading') {

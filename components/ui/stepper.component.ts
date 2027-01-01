@@ -1,6 +1,6 @@
 import { CoColorDirective } from '@co-company/angular/directives';
-import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
-import type { MaterialIcon } from '@co-company/angular';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { CO_LABELS_CONFIG, type MaterialIcon } from '@co-company/angular';
 import { CoButton } from './button.component';
 import { CoIcon } from './icon.component';
 
@@ -63,7 +63,7 @@ export interface CoStepperStep {
                 <span class="co-stepper-labels">
                   <span class="co-stepper-label">{{ step.label }}</span>
                   @if (step.optional) {
-                    <small class="co-stepper-optional">{{ optionalLabel() }}</small>
+                    <small class="co-stepper-optional">{{ resolvedOptionalLabel() }}</small>
                   }
                 </span>
               </button>
@@ -107,7 +107,7 @@ export interface CoStepperStep {
             [disabled]="activeStepIndex() <= 0"
             (clicked)="previous()"
           >
-            {{ backLabel() }}
+            {{ resolvedBackLabel() }}
           </co-button>
 
           @if (activeStepIndex() < steps().length - 1) {
@@ -117,7 +117,7 @@ export interface CoStepperStep {
               size="sm"
               (clicked)="next()"
             >
-              {{ nextLabel() }}
+              {{ resolvedNextLabel() }}
             </co-button>
           } @else {
             <co-button
@@ -126,7 +126,7 @@ export interface CoStepperStep {
               size="sm"
               (clicked)="finish()"
             >
-              {{ finishLabel() }}
+              {{ resolvedFinishLabel() }}
             </co-button>
           }
         </footer>
@@ -452,16 +452,39 @@ export interface CoStepperStep {
   ],
 })
 export class CoStepper {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+
   readonly steps = input<readonly CoStepperStep[]>([]);
   readonly activeStepIndex = model<number>(0);
   readonly orientation = input<CoStepperOrientation>('horizontal');
   readonly linear = input<boolean>(false);
   readonly showNavigation = input<boolean>(true);
-  readonly backLabel = input<string>('Back');
-  readonly nextLabel = input<string>('Next');
-  readonly finishLabel = input<string>('Finish');
-  readonly optionalLabel = input<string>('Optional');
+  readonly backLabel = input<string | undefined>(undefined);
+  readonly nextLabel = input<string | undefined>(undefined);
+  readonly finishLabel = input<string | undefined>(undefined);
+  readonly optionalLabel = input<string | undefined>(undefined);
   readonly ariaLabel = input<string>('Step wizard');
+
+  protected readonly resolvedBackLabel = computed(
+    () => this.backLabel() ?? this.labels?.stepper?.backLabel ?? this.labels?.common?.back ?? 'Back',
+  );
+  protected readonly resolvedNextLabel = computed(
+    () => this.nextLabel() ?? this.labels?.stepper?.nextLabel ?? this.labels?.common?.next ?? 'Next',
+  );
+  protected readonly resolvedFinishLabel = computed(
+    () =>
+      this.finishLabel() ??
+      this.labels?.stepper?.finishLabel ??
+      this.labels?.common?.finish ??
+      'Finish',
+  );
+  protected readonly resolvedOptionalLabel = computed(
+    () =>
+      this.optionalLabel() ??
+      this.labels?.stepper?.optionalLabel ??
+      this.labels?.common?.optional ??
+      'Optional',
+  );
 
   readonly stepChange = output<{ readonly index: number; readonly step: CoStepperStep }>();
   readonly finished = output<void>();

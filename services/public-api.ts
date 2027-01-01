@@ -377,10 +377,15 @@ export function createRuntimeConfig<T extends object>(
   };
 }
 
+export interface CoLoggerProviderConfig extends BrowserLoggerConfig {
+  /** Optional pre-configured `Logger` instance (e.g. from `@co-company/logger/angular` or with custom external transports). */
+  readonly instance?: Logger;
+}
+
 /**
  * Injection token for configuring `@co-company/logger/browser` in Angular >= 22 (<24).
  */
-export const CO_LOGGER_CONFIG = new InjectionToken<BrowserLoggerConfig>('CO_LOGGER_CONFIG');
+export const CO_LOGGER_CONFIG = new InjectionToken<CoLoggerProviderConfig>('CO_LOGGER_CONFIG');
 
 /**
  * Injection token resolving the shared browser-safe `Logger` instance.
@@ -389,6 +394,9 @@ export const CO_LOGGER = new InjectionToken<Logger>('CO_LOGGER', {
   providedIn: 'root',
   factory: () => {
     const config = inject(CO_LOGGER_CONFIG, { optional: true });
+    if (config?.instance) {
+      return config.instance;
+    }
     return createBrowserLogger({
       service: 'angular-app',
       ...(config ?? {}),
@@ -398,13 +406,16 @@ export const CO_LOGGER = new InjectionToken<Logger>('CO_LOGGER', {
 
 /**
  * Provides a custom-configured (or silenced) `@co-company/logger/browser` instance in Angular DI.
+ * Supports passing external logger transports (`OtelTransport`, `PinoTransport`, `WinstonTransport`,
+ * `ConsolaTransport`, `BunyanTransport`, `Log4jsTransport`) via `transports` or a pre-built `instance`.
  */
-export function provideCoLogger(config: BrowserLoggerConfig = {}): EnvironmentProviders {
+export function provideCoLogger(config: CoLoggerProviderConfig = {}): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: CO_LOGGER_CONFIG, useValue: config },
     {
       provide: CO_LOGGER,
       useFactory: () =>
+        config.instance ??
         createBrowserLogger({
           service: 'angular-app',
           ...config,

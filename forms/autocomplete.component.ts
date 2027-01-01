@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   output,
   signal,
@@ -17,7 +18,7 @@ import {
 import { type ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput, MatInputModule } from '@angular/material/input';
-import type { MaterialIcon } from '@co-company/angular';
+import { CO_LABELS_CONFIG, type MaterialIcon } from '@co-company/angular';
 import { CoIcon } from '@co-company/angular/components/ui';
 import { CoColorDirective, CoFormControlBase } from '@co-company/angular/directives';
 
@@ -77,7 +78,7 @@ export interface CoAutocompleteOption<T = string> {
           <button
             type="button"
             class="co-ac-clear"
-            [attr.aria-label]="clearAriaLabel()"
+            [attr.aria-label]="resolvedClearAriaLabel()"
             (mousedown)="$event.preventDefault()"
             (click)="clear()"
           >
@@ -96,7 +97,7 @@ export interface CoAutocompleteOption<T = string> {
       >
         @if (filteredOptions().length === 0) {
           <mat-option [disabled]="true" class="co-ac-empty">
-            {{ noResultsLabel() }}
+            {{ resolvedNoResultsLabel() }}
           </mat-option>
         } @else {
           @for (opt of filteredOptions(); track opt.value) {
@@ -206,6 +207,7 @@ export interface CoAutocompleteOption<T = string> {
   ],
 })
 export class CoAutocomplete<T = string> extends CoFormControlBase<T | null> {
+  private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
   private readonly inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly matInputRef = viewChild(MatInput);
 
@@ -216,8 +218,23 @@ export class CoAutocomplete<T = string> extends CoFormControlBase<T | null> {
   readonly allowFreeText = input<boolean>(false);
   readonly loading = input<boolean>(false);
   readonly hint = input<string>('');
-  readonly noResultsLabel = input<string>('No matching options');
-  readonly clearAriaLabel = input<string>('Clear selection');
+  readonly noResultsLabel = input<string | undefined>(undefined);
+  readonly clearAriaLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedNoResultsLabel = computed(
+    () =>
+      this.noResultsLabel() ??
+      this.labels?.forms?.noResults ??
+      this.labels?.common?.noResults ??
+      'No matching options',
+  );
+  protected readonly resolvedClearAriaLabel = computed(
+    () =>
+      this.clearAriaLabel() ??
+      this.labels?.forms?.clearAriaLabel ??
+      this.labels?.common?.clear ??
+      'Clear selection',
+  );
   readonly filterFn = input<((option: CoAutocompleteOption<T>, query: string) => boolean) | null>(
     null,
   );

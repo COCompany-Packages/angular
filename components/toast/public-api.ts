@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   Injectable,
-  InjectionToken,
   makeEnvironmentProviders,
   signal,
   type EnvironmentProviders,
@@ -14,23 +13,21 @@ import {
   MatSnackBar,
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
-import type {
-  CoToastConfig,
-  DetailedToastData,
-  MaterialIcon,
-  SimpleToastData,
-  ToastAction,
-  ToastAppearance,
-  ToastPosition,
-  ToastServiceDetail,
-  ToastVariant,
+import {
+  CO_TOAST_CONFIG,
+  type CoToastConfig,
+  type DetailedToastData,
+  type MaterialIcon,
+  type SimpleToastData,
+  type ToastAction,
+  type ToastAppearance,
+  type ToastPosition,
+  type ToastServiceDetail,
+  type ToastVariant,
 } from '@co-company/angular';
 import { CoButton, CoIcon } from '@co-company/angular/components/ui';
 
-export type { CoToastConfig, ToastAppearance };
-
-/** Injection token for configuring default toast appearance, position, duration, and labels. */
-export const CO_TOAST_CONFIG = new InjectionToken<CoToastConfig>('CO_TOAST_CONFIG');
+export { CO_TOAST_CONFIG, type CoToastConfig, type ToastAppearance };
 
 /** Provides global default configuration for `CoToastService`. */
 export function provideCoToast(config: CoToastConfig): EnvironmentProviders {
