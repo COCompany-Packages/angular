@@ -6,6 +6,18 @@ Todas las publicaciones automáticas en npm y cambios de `@co-company/angular` s
 
 <!-- releases -->
 
+## [v1.7.0] - 2026-12-28
+
+- **Paquete npm:** [`@co-company/angular@1.7.0`](https://www.npmjs.com/package/@co-company/angular/v/1.7.0)
+- **Publicado en (UTC):** `2026-12-28T01:17:53.1828479Z`
+- **Tipo de versión:** `minor` | **Pipeline:** GitHub Actions | **Commit:** `fa57742`
+
+### Nuevas funcionalidades
+- feat: responsive (`0ca7162`)
+
+### Mantenimiento y otros cambios
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`fa57742`)
+
 ## [v1.6.0] - 2026-12-28
 
 - **Paquete npm:** [`@co-company/angular@1.6.0`](https://www.npmjs.com/package/@co-company/angular/v/1.6.0)
