@@ -1116,4 +1116,30 @@ describe('@co-company/angular/components/video — Smart CoVideoPlaylistComponen
     expect(aRoot.style.getPropertyValue('--co-player-live-color')).toBe('#f59e0b');
     aFix.destroy();
   });
+
+  it('preserves NativeHtml5Adapter fallback when only an HLS-only adapter is registered', async () => {
+    const hlsOnlyAdapter: MediaProtocolAdapter = {
+      name: 'hls-js-custom',
+      canHandle: (source) => source.src.endsWith('.m3u8'),
+      attach: async () => undefined,
+      detach: () => undefined,
+    };
+
+    const audioEl = document.createElement('audio');
+    const audioCore = new MediaPlaybackCore({ mediaKind: 'audio', adapters: [hlsOnlyAdapter] });
+    audioCore.attachElement(audioEl);
+    await audioCore.load({ src: '/api/v1/media/track-1/public', mimeType: 'audio/mpeg' });
+    expect(audioCore.snapshot().state).not.toBe('error');
+    expect(audioEl.getAttribute('src')).toBe('/api/v1/media/track-1/public');
+    audioCore.destroy();
+
+    const videoEl = document.createElement('video');
+    const videoCore = new MediaPlaybackCore({ mediaKind: 'video' });
+    videoCore.setAdapters([hlsOnlyAdapter]);
+    videoCore.attachElement(videoEl);
+    await videoCore.load({ src: '/api/v1/media/video-1/public', mimeType: 'video/mp4' });
+    expect(videoCore.snapshot().state).not.toBe('error');
+    expect(videoEl.getAttribute('src')).toBe('/api/v1/media/video-1/public');
+    videoCore.destroy();
+  });
 });

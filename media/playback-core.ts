@@ -136,7 +136,7 @@ export class MediaPlaybackCore {
 
   constructor(options: MediaPlaybackCoreOptions) {
     this.mediaKind = options.mediaKind;
-    this.adapters = options.adapters ?? this.buildDefaultAdapters();
+    this.adapters = this.resolveAdapters(options.adapters);
     this.maxReconnectAttempts = options.maxReconnectAttempts ?? 4;
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1500;
     this.liveEdgeThresholdSeconds = options.liveEdgeThresholdSeconds ?? 6;
@@ -152,10 +152,24 @@ export class MediaPlaybackCore {
   }
 
   /**
-   * Replaces the protocol adapter registry used for subsequent `load()` calls.
+   * Registers protocol adapters used for subsequent `load()` calls.
+   * Always preserves the built-in default adapters (`webrtc-whep` and `native-html5`)
+   * as fallbacks unless already provided by name, so registering e.g. only `hls.js`
+   * never breaks native HTML5 MP3/WAV/MP4/WebM playback.
    */
   setAdapters(adapters?: readonly MediaProtocolAdapter[]): void {
-    this.adapters = adapters && adapters.length > 0 ? adapters : this.buildDefaultAdapters();
+    this.adapters = this.resolveAdapters(adapters);
+  }
+
+  private resolveAdapters(
+    adapters?: readonly MediaProtocolAdapter[],
+  ): readonly MediaProtocolAdapter[] {
+    const defaults = this.buildDefaultAdapters();
+    if (!adapters || adapters.length === 0) {
+      return defaults;
+    }
+    const providedNames = new Set(adapters.map((a) => a.name));
+    return [...adapters, ...defaults.filter((d) => !providedNames.has(d.name))];
   }
 
   /**
