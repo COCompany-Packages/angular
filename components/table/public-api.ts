@@ -373,6 +373,9 @@ export class CoTable<T extends object = Record<string, unknown>> {
       icon: this.resolveActionIcon(act, row),
       hidden: act.hidden ? act.hidden(row) : false,
       disabled: act.disabled ? act.disabled(row) : false,
+      danger: typeof act.danger === 'function' ? act.danger(row) : (act.danger ?? false),
+      dividerBefore: act.dividerBefore ?? false,
+      groupLabel: act.groupLabel,
       action: () => act.action(row),
     }));
   }

@@ -1178,12 +1178,16 @@ function collectDefaultExpandedKeys(
         transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .co-shell--collapsed .co-shell-brand {
-        padding: 0 0.5rem 0 0.625rem;
+        justify-content: center;
+        padding: 0 0.5rem;
         --co-brand-lockup-gap: 0px;
         --co-brand-divider-width: 0px;
         --co-brand-divider-opacity: 0;
         --co-brand-text-max-width: 0px;
         --co-brand-text-opacity: 0;
+      }
+      .co-shell--collapsed .co-shell-brand-slot {
+        justify-content: center;
       }
       .co-shell-brand-slot {
         flex: 1;
@@ -1231,6 +1235,7 @@ function collectDefaultExpandedKeys(
         overflow-x: hidden;
       }
       .co-shell-nav-section {
+        flex-shrink: 0;
         padding: 0.75rem 1rem 0.25rem;
         font-size: 0.7rem;
         font-weight: 500;
@@ -1428,7 +1433,20 @@ function collectDefaultExpandedKeys(
           padding 220ms ease,
           margin-left 220ms ease;
       }
+      .co-shell--collapsed .co-shell-nav {
+        padding-inline: 0.5rem;
+      }
+      .co-shell--collapsed .co-shell-nav-item {
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        margin-inline: auto;
+        justify-content: center;
+      }
       .co-shell--collapsed .co-shell-nav-label {
+        flex: 0 0 0;
+        width: 0;
+        max-width: 0;
         opacity: 0;
         transform: translateX(-6px);
         margin-left: 0;

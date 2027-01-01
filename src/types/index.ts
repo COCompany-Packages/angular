@@ -518,6 +518,12 @@ export interface ActionTable<T> {
   readonly action: (element: T) => void;
   readonly disabled?: (element: T) => boolean;
   readonly hidden?: (element: T) => boolean;
+  /** Renders the menu item in destructive/danger red styling. */
+  readonly danger?: boolean | ((element: T) => boolean);
+  /** Inserts a visual separator line before this action in the row menu. */
+  readonly dividerBefore?: boolean;
+  /** Optional small uppercase section header shown above this action. */
+  readonly groupLabel?: string;
 }
 
 export interface ServerSideConfig {
