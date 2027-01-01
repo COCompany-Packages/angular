@@ -6,6 +6,18 @@ All automated npm releases and changes for `@co-company/angular` are recorded in
 
 <!-- releases -->
 
+## [v1.8.2] - 2027-01-01
+
+- **npm package:** [`@co-company/angular@1.8.2`](https://www.npmjs.com/package/@co-company/angular/v/1.8.2)
+- **Published at (UTC):** `2027-01-01T19:32:22.500351074Z`
+- **Release type:** `patch` | **Pipeline:** GitHub Actions | **Commit:** `04601a3`
+
+### Fixes
+- fix: media adapters (`9a0947a`)
+
+### Maintenance & Other Changes
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`04601a3`)
+
 ## [v1.8.1] - 2027-01-01
 
 - **npm package:** [`@co-company/angular@1.8.1`](https://www.npmjs.com/package/@co-company/angular/v/1.8.1)
