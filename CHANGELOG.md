@@ -6,6 +6,16 @@ All automated npm releases and changes for `@co-company/angular` are recorded in
 
 <!-- releases -->
 
+## [v1.9.1] - 2027-01-02
+
+- **npm package:** [`@co-company/angular@1.9.1`](https://www.npmjs.com/package/@co-company/angular/v/1.9.1)
+- **Published at (UTC):** `2027-01-02T03:48:53.555677979Z`
+- **Release type:** `patch` | **Pipeline:** GitHub Actions | **Commit:** `fdeeede`
+
+### Maintenance & Other Changes
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`fdeeede`)
+- docs: docs update (`6f690cb`)
+
 ## [v1.9.0] - 2027-01-02
 
 - **npm package:** [`@co-company/angular@1.9.0`](https://www.npmjs.com/package/@co-company/angular/v/1.9.0)
