@@ -24,12 +24,15 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import {
+  CO_APP_SHELL_CONFIG,
   CO_BRAND_CONFIG,
   CO_LABELS_CONFIG,
   CO_UPLOAD_CONFIG,
   type AppShellNavItem,
   type BreadcrumbItem,
   type CoBrandLogoVariant,
+  type CoHideScrollbarMode,
+  type CoOverflowMode,
   type MaterialIcon,
   type StatePanelMode,
   type UploadableFileType,
@@ -614,14 +617,15 @@ export class CoThemeToggle {
       .co-brand-badge {
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
-        gap: 0.4rem;
+        align-items: var(--co-brand-align, flex-start);
+        gap: var(--co-brand-stack-gap, 0.4rem);
         color: var(--co-text-secondary, currentColor);
       }
       .co-brand-badge.compact {
-        gap: 0.2rem;
+        gap: var(--co-brand-stack-gap, 0.2rem);
       }
       .co-parent-prefix {
+        display: var(--co-brand-extra-display, block);
         font-size: 0.75rem;
         font-weight: 400;
         color: var(--co-text-helper, #6b7280);
@@ -705,6 +709,7 @@ export class CoThemeToggle {
         font-size: 0.82rem;
       }
       .co-parent-desc {
+        display: var(--co-brand-extra-display, block);
         font-size: 0.75rem;
         font-weight: 300;
         line-height: 1.5;
@@ -870,7 +875,7 @@ function collectDefaultExpandedKeys(
       [class.co-shell--collapsed]="visuallyCollapsed()"
       [class.co-shell--slot-collapsed]="slotCollapsed()"
       [class.co-shell--hover-overlay]="isHoverOverlay()"
-      [class.co-shell--hide-footer-collapsed]="hideFooterWhenCollapsed()"
+      [class.co-shell--hide-footer-collapsed]="resolvedHideFooterWhenCollapsed()"
       [class.co-shell--mobile]="isMobile()"
     >
       @if (isMobile() && mobileDrawerOpen()) {
@@ -885,11 +890,16 @@ function collectDefaultExpandedKeys(
           (mouseenter)="onSidebarMouseEnter()"
           (mouseleave)="onSidebarMouseLeave()"
         >
-          <div class="co-shell-brand">
+          <div
+            class="co-shell-brand"
+            [class.co-shell-brand--with-toggle]="
+              !isMobile() && collapsible() && resolvedCollapseButtonPosition() === 'sidebar'
+            "
+          >
             <div class="co-shell-brand-slot">
               <ng-content select="[coShellBrand]" />
             </div>
-            @if (!isMobile() && collapsible() && collapseButtonPosition() === 'sidebar') {
+            @if (!isMobile() && collapsible() && resolvedCollapseButtonPosition() === 'sidebar') {
               <button
                 type="button"
                 class="co-shell-collapse-btn"
@@ -906,7 +916,11 @@ function collectDefaultExpandedKeys(
             }
           </div>
 
-          <nav class="co-shell-nav">
+          <nav
+            class="co-shell-nav"
+            [attr.data-overflow]="resolvedNavOverflow()"
+            [attr.data-hide-scrollbar]="resolvedNavHideScrollbar()"
+          >
             <ng-template #navTree let-items="items" let-depth="depth" let-parentKey="parentKey">
               @for (item of items; track (item.id ?? item.route ?? item.label) + '-' + $index) {
                 @let key = itemKey(item, parentKey, $index);
@@ -1043,7 +1057,7 @@ function collectDefaultExpandedKeys(
 
       <div
         class="co-shell-body"
-        [class.co-shell-body--scroll]="showTopbar() && !stickyTopbar()"
+        [class.co-shell-body--scroll]="showTopbar() && !resolvedStickyTopbar()"
       >
         @if (showTopbar()) {
           <header class="co-shell-topbar">
@@ -1057,13 +1071,13 @@ function collectDefaultExpandedKeys(
                 >
                   <co-icon [icon]="menuIcon()" />
                 </button>
-              } @else if (collapsible() && collapseButtonPosition() === 'topbar') {
+              } @else if (collapsible() && resolvedCollapseButtonPosition() === 'topbar') {
                 <button
                   type="button"
                   class="co-shell-collapse-btn"
-                  [attr.aria-label]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                  [attr.aria-label]="isPinnedCollapsed() ? resolvedExpandLabel() : resolvedCollapseLabel()"
                   [attr.aria-expanded]="!visuallyCollapsed()"
-                  [attr.title]="isPinnedCollapsed() ? expandLabel() : collapseLabel()"
+                  [attr.title]="isPinnedCollapsed() ? resolvedExpandLabel() : resolvedCollapseLabel()"
                   (click)="toggleCollapse()"
                 >
                   <co-icon
@@ -1088,7 +1102,11 @@ function collectDefaultExpandedKeys(
             <co-icon [icon]="menuIcon()" size="1.25rem" />
           </button>
         }
-        <main class="co-shell-content">
+        <main
+          class="co-shell-content"
+          [attr.data-overflow]="resolvedContentOverflow()"
+          [attr.data-hide-scrollbar]="resolvedContentHideScrollbar()"
+        >
           <ng-content />
         </main>
       </div>
@@ -1179,12 +1197,32 @@ function collectDefaultExpandedKeys(
       }
       .co-shell--collapsed .co-shell-brand {
         justify-content: center;
-        padding: 0 0.5rem;
+        gap: 0.25rem;
+        padding: 0 0.45rem;
         --co-brand-lockup-gap: 0px;
         --co-brand-divider-width: 0px;
         --co-brand-divider-opacity: 0;
         --co-brand-text-max-width: 0px;
         --co-brand-text-opacity: 0;
+        --co-brand-extra-display: none;
+        --co-brand-stack-gap: 0px;
+        --co-brand-align: center;
+      }
+      .co-shell--collapsed .co-shell-brand--with-toggle {
+        flex-direction: column;
+        height: auto;
+        min-height: calc(var(--co-shell-topbar-height, 60px) + 12px);
+        padding: 0.5rem 0.35rem 0.4rem;
+        gap: 0.3rem;
+      }
+      .co-shell--collapsed .co-shell-brand--with-toggle .co-shell-brand-slot {
+        flex: 0 0 auto;
+        width: 100%;
+        justify-content: center;
+      }
+      .co-shell--collapsed .co-shell-brand--with-toggle .co-shell-collapse-btn {
+        width: 26px;
+        height: 24px;
       }
       .co-shell--collapsed .co-shell-brand-slot {
         justify-content: center;
@@ -1233,14 +1271,105 @@ function collectDefaultExpandedKeys(
         padding: var(--co-space-3, 0.75rem);
         overflow-y: auto;
         overflow-x: hidden;
+        overscroll-behavior: contain;
+      }
+      @supports not selector(::-webkit-scrollbar) {
+        .co-shell-nav,
+        .co-shell-content,
+        .co-shell-body--scroll {
+          scrollbar-width: thin;
+          scrollbar-color: var(--co-scrollbar-thumb, color-mix(in srgb, var(--co-border-strong, #8a8a84) 65%, transparent))
+            var(--co-scrollbar-track, transparent);
+        }
+      }
+      .co-shell-nav[data-hide-scrollbar='both'],
+      .co-shell-content[data-hide-scrollbar='both'] {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .co-shell-nav[data-hide-scrollbar='both']::-webkit-scrollbar,
+      .co-shell-content[data-hide-scrollbar='both']::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .co-shell-nav[data-hide-scrollbar='x']::-webkit-scrollbar:horizontal,
+      .co-shell-content[data-hide-scrollbar='x']::-webkit-scrollbar:horizontal {
+        display: none;
+        height: 0;
+      }
+      .co-shell-nav[data-hide-scrollbar='y']::-webkit-scrollbar:vertical,
+      .co-shell-content[data-hide-scrollbar='y']::-webkit-scrollbar:vertical {
+        display: none;
+        width: 0;
+      }
+      .co-shell-nav[data-overflow='none'],
+      .co-shell-content[data-overflow='none'] {
+        overflow-x: hidden;
+        overflow-y: hidden;
+      }
+      .co-shell-nav[data-overflow='x'],
+      .co-shell-content[data-overflow='x'] {
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      .co-shell-nav[data-overflow='y'],
+      .co-shell-nav[data-overflow='auto'],
+      .co-shell-content[data-overflow='y'],
+      .co-shell-content[data-overflow='auto'] {
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+      .co-shell-nav[data-overflow='both'],
+      .co-shell-content[data-overflow='both'] {
+        overflow-x: auto;
+        overflow-y: auto;
+      }
+      .co-shell-nav::-webkit-scrollbar,
+      .co-shell-content::-webkit-scrollbar,
+      .co-shell-body--scroll::-webkit-scrollbar {
+        width: var(--co-scrollbar-size, 6px);
+        height: var(--co-scrollbar-size, 6px);
+      }
+      .co-shell-nav::-webkit-scrollbar-track,
+      .co-shell-content::-webkit-scrollbar-track,
+      .co-shell-body--scroll::-webkit-scrollbar-track {
+        background: var(--co-scrollbar-track, transparent);
+      }
+      .co-shell-nav::-webkit-scrollbar-thumb,
+      .co-shell-content::-webkit-scrollbar-thumb,
+      .co-shell-body--scroll::-webkit-scrollbar-thumb {
+        background-color: var(--co-scrollbar-thumb, color-mix(in srgb, var(--co-border-strong, #8a8a84) 65%, transparent));
+        border-radius: var(--co-scrollbar-radius, 9999px);
+      }
+      .co-shell-nav::-webkit-scrollbar-thumb:hover,
+      .co-shell-content::-webkit-scrollbar-thumb:hover,
+      .co-shell-body--scroll::-webkit-scrollbar-thumb:hover {
+        background-color: var(--co-scrollbar-thumb-hover, var(--co-text-secondary, #4a525a));
+      }
+      .co-shell-nav::-webkit-scrollbar-button,
+      .co-shell-content::-webkit-scrollbar-button,
+      .co-shell-body--scroll::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .co-shell-nav::-webkit-scrollbar-corner,
+      .co-shell-content::-webkit-scrollbar-corner,
+      .co-shell-body--scroll::-webkit-scrollbar-corner {
+        background: transparent;
       }
       .co-shell-nav-section {
         flex-shrink: 0;
+        min-height: 28px;
+        display: flex;
+        align-items: flex-end;
         padding: 0.75rem 1rem 0.25rem;
-        font-size: 0.7rem;
-        font-weight: 500;
-        letter-spacing: 0.04em;
-        color: var(--co-shell-section-color, var(--co-text-helper, #61615c));
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--co-shell-section-color, var(--co-text-secondary, #4a525a));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1253,10 +1382,19 @@ function collectDefaultExpandedKeys(
           padding 200ms ease;
       }
       .co-shell--collapsed .co-shell-nav-section {
-        opacity: 0;
-        max-height: 0;
-        padding-top: 0;
-        padding-bottom: 0;
+        min-height: 0;
+        height: 1px;
+        width: 24px;
+        margin: 0.35rem auto;
+        padding: 0;
+        font-size: 0;
+        color: transparent;
+        background-color: var(--co-border-subtle, #deded9);
+        opacity: 0.8;
+        overflow: hidden;
+      }
+      .co-shell--collapsed .co-shell-nav-section:first-child {
+        display: none;
       }
       .co-shell-nav-item {
         box-sizing: border-box;
@@ -1279,6 +1417,13 @@ function collectDefaultExpandedKeys(
           color 150ms ease,
           border-color 150ms ease,
           box-shadow 150ms ease;
+      }
+      .co-shell-nav-item co-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        line-height: 1;
       }
       .co-shell-nav-item:hover,
       .co-shell-nav-item:focus-visible {
@@ -1436,33 +1581,28 @@ function collectDefaultExpandedKeys(
       .co-shell--collapsed .co-shell-nav {
         padding-inline: 0.5rem;
       }
+      .co-shell--collapsed .co-shell-nav-parent-row {
+        justify-content: center;
+      }
       .co-shell--collapsed .co-shell-nav-item {
         width: 42px;
         height: 42px;
         padding: 0;
         margin-inline: auto;
         justify-content: center;
+        gap: 0;
       }
-      .co-shell--collapsed .co-shell-nav-label {
-        flex: 0 0 0;
-        width: 0;
-        max-width: 0;
-        opacity: 0;
-        transform: translateX(-6px);
-        margin-left: 0;
-        pointer-events: none;
+      .co-shell--collapsed .co-shell-nav-item--split {
+        flex: 0 0 42px;
+        width: 42px;
+        padding: 0;
+        justify-content: center;
       }
+      .co-shell--collapsed .co-shell-nav-label,
       .co-shell--collapsed .co-shell-nav-badge,
       .co-shell--collapsed .co-shell-nav-chevron,
       .co-shell--collapsed .co-shell-nav-chevron-btn {
-        opacity: 0;
-        max-width: 0;
-        min-width: 0;
-        width: 0;
-        padding-inline: 0;
-        margin: 0;
-        overflow: hidden;
-        pointer-events: none;
+        display: none;
       }
       .co-shell-sidebar-footer {
         flex-shrink: 0;
@@ -1517,6 +1657,9 @@ function collectDefaultExpandedKeys(
         --co-brand-divider-opacity: 0;
         --co-brand-text-max-width: 0px;
         --co-brand-text-opacity: 0;
+        --co-brand-extra-display: none;
+        --co-brand-stack-gap: 0px;
+        --co-brand-align: center;
       }
       /* Si existe versión compacta [coShellSidebarFooterCollapsed], alterna suavemente */
       .co-shell--collapsed .co-shell-sidebar-footer:has(.co-shell-footer-collapsed:not(:empty)) .co-shell-footer-expanded {
@@ -1647,29 +1790,38 @@ export class CoAppShell {
   private readonly router = inject(Router, { optional: true });
   private readonly platformId = inject(PLATFORM_ID);
   private readonly labels = inject(CO_LABELS_CONFIG, { optional: true });
+  private readonly appShellConfig = inject(CO_APP_SHELL_CONFIG, { optional: true });
 
   readonly navItems = input<readonly AppShellNavItem[]>([]);
   readonly collapsed = input<boolean>(false);
   /** Permite mostrar u ocultar el botón de colapsar en escritorio. */
   readonly collapsible = input<boolean>(true);
-  /** Ubica el botón de colapsar en el encabezado del sidebar o en el topbar. */
-  readonly collapseButtonPosition = input<'sidebar' | 'topbar'>('sidebar');
+  /** Ubica el botón de colapsar en el topbar (por defecto) o en el encabezado del sidebar. */
+  readonly collapseButtonPosition = input<'sidebar' | 'topbar' | undefined>(undefined);
   /** Cuando está colapsado en escritorio, despliega el sidebar suavemente al acercar el mouse. */
-  readonly expandOnHover = input<boolean>(false);
+  readonly expandOnHover = input<boolean | undefined>(undefined);
   /** 'overlay' despliega el sidebar sobre el contenido sin moverlo; 'push' empuja el contenido. */
-  readonly hoverExpandMode = input<AppShellHoverMode>('overlay');
+  readonly hoverExpandMode = input<AppShellHoverMode | undefined>(undefined);
   /** Retardo en ms antes de desplegar/colapsar al pasar el mouse (evita parpadeos accidentales). */
-  readonly hoverDelayMs = input<number>(60);
+  readonly hoverDelayMs = input<number | undefined>(undefined);
   /** Si es true, oculta el footer del sidebar cuando está colapsado (por defecto permanece visible). */
-  readonly hideFooterWhenCollapsed = input<boolean>(false);
+  readonly hideFooterWhenCollapsed = input<boolean | undefined>(undefined);
+  /** Controla qué ejes muestran barra de desplazamiento en el sidebar (`'none' | 'x' | 'y' | 'both' | 'auto'`). */
+  readonly navOverflow = input<CoOverflowMode | undefined>(undefined);
+  /** Controla qué ejes muestran barra de desplazamiento en el área principal (`'none' | 'x' | 'y' | 'both' | 'auto'`). */
+  readonly contentOverflow = input<CoOverflowMode | undefined>(undefined);
+  /** Oculta visualmente la barra de scroll del sidebar manteniendo el desplazamiento funcional (`'none' | 'x' | 'y' | 'both'`). */
+  readonly navHideScrollbar = input<CoHideScrollbarMode | undefined>(undefined);
+  /** Oculta visualmente la barra de scroll del contenido manteniendo el desplazamiento funcional (`'none' | 'x' | 'y' | 'both'`). */
+  readonly contentHideScrollbar = input<CoHideScrollbarMode | undefined>(undefined);
   /** Muestra u oculta la barra superior (navbar superior). Por defecto es true. */
   readonly showTopbar = input<boolean>(true);
   /** Fija la barra superior arriba mientras solo el contenido hace scroll. Por defecto es true. */
-  readonly stickyTopbar = input<boolean>(true);
+  readonly stickyTopbar = input<boolean | undefined>(undefined);
   /** Si es true, al abrir un grupo de navegación cierra los grupos hermanos de primer nivel. */
   readonly accordionNav = input<boolean>(false);
   /** Guarda automáticamente la última ruta visitada y grupos expandidos en sessionStorage (SSR-safe). */
-  readonly persistNavState = input<boolean>(true);
+  readonly persistNavState = input<boolean | undefined>(undefined);
   /** Clave de almacenamiento para el estado de navegación cuando `persistNavState` está activo. */
   readonly navStorageKey = input<string>('co-app-shell-nav');
   /** Si es true y el usuario entra a la raíz `'/'`, redirige automáticamente a la última ruta guardada. */
@@ -1678,6 +1830,40 @@ export class CoAppShell {
   readonly menuAriaLabel = input<string | undefined>(undefined);
   readonly expandLabel = input<string | undefined>(undefined);
   readonly collapseLabel = input<string | undefined>(undefined);
+
+  protected readonly resolvedCollapseButtonPosition = computed<'sidebar' | 'topbar'>(
+    () => this.collapseButtonPosition() ?? this.appShellConfig?.collapseButtonPosition ?? 'topbar',
+  );
+  protected readonly resolvedExpandOnHover = computed<boolean>(
+    () => this.expandOnHover() ?? this.appShellConfig?.expandOnHover ?? false,
+  );
+  protected readonly resolvedHoverExpandMode = computed<AppShellHoverMode>(
+    () => this.hoverExpandMode() ?? this.appShellConfig?.hoverExpandMode ?? 'overlay',
+  );
+  protected readonly resolvedHoverDelayMs = computed<number>(
+    () => this.hoverDelayMs() ?? this.appShellConfig?.hoverDelayMs ?? 60,
+  );
+  protected readonly resolvedHideFooterWhenCollapsed = computed<boolean>(
+    () => this.hideFooterWhenCollapsed() ?? this.appShellConfig?.hideFooterWhenCollapsed ?? false,
+  );
+  protected readonly resolvedNavOverflow = computed<CoOverflowMode>(
+    () => this.navOverflow() ?? this.appShellConfig?.navOverflow ?? 'y',
+  );
+  protected readonly resolvedContentOverflow = computed<CoOverflowMode>(
+    () => this.contentOverflow() ?? this.appShellConfig?.contentOverflow ?? 'y',
+  );
+  protected readonly resolvedNavHideScrollbar = computed<CoHideScrollbarMode>(
+    () => this.navHideScrollbar() ?? this.appShellConfig?.navHideScrollbar ?? 'none',
+  );
+  protected readonly resolvedContentHideScrollbar = computed<CoHideScrollbarMode>(
+    () => this.contentHideScrollbar() ?? this.appShellConfig?.contentHideScrollbar ?? 'none',
+  );
+  protected readonly resolvedStickyTopbar = computed<boolean>(
+    () => this.stickyTopbar() ?? this.appShellConfig?.stickyTopbar ?? true,
+  );
+  protected readonly resolvedPersistNavState = computed<boolean>(
+    () => this.persistNavState() ?? this.appShellConfig?.persistNavState ?? true,
+  );
 
   protected readonly resolvedNavAriaLabel = computed(
     () => this.navAriaLabel() ?? this.labels?.appShell?.navAriaLabel ?? 'Main navigation',
@@ -1713,6 +1899,7 @@ export class CoAppShell {
 
   private enterTimer: ReturnType<typeof setTimeout> | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private pointerInsideSidebar = false;
   private suppressHoverUntilLeave = false;
   private hydratedNavKey: string | null = null;
 
@@ -1727,7 +1914,7 @@ export class CoAppShell {
   );
 
   protected readonly isHoverExpanded = computed(
-    () => this.isPinnedCollapsed() && this.expandOnHover() && this.hoverExpanded(),
+    () => this.isPinnedCollapsed() && this.resolvedExpandOnHover() && this.hoverExpanded(),
   );
 
   protected readonly visuallyCollapsed = computed(
@@ -1737,11 +1924,11 @@ export class CoAppShell {
   protected readonly slotCollapsed = computed(
     () =>
       this.isPinnedCollapsed() &&
-      !(this.isHoverExpanded() && this.hoverExpandMode() === 'push'),
+      !(this.isHoverExpanded() && this.resolvedHoverExpandMode() === 'push'),
   );
 
   protected readonly isHoverOverlay = computed(
-    () => this.isHoverExpanded() && this.hoverExpandMode() === 'overlay',
+    () => this.isHoverExpanded() && this.resolvedHoverExpandMode() === 'overlay',
   );
 
   constructor() {
@@ -1777,7 +1964,7 @@ export class CoAppShell {
     effect(() => {
       const items = this.navItems();
       const key = this.navStorageKey();
-      const persist = this.persistNavState();
+      const persist = this.resolvedPersistNavState();
       const url = this.activeUrl();
 
       if (items.length === 0) return;
@@ -1827,6 +2014,15 @@ export class CoAppShell {
       this.syncActiveAncestors(url, false);
     });
 
+    effect(() => {
+      const hoverEnabled = this.resolvedExpandOnHover();
+      this.suppressHoverUntilLeave = false;
+      if (!hoverEnabled) {
+        this.clearHoverTimers();
+        this.hoverExpanded.set(false);
+      }
+    });
+
     this.destroyRef.onDestroy(() => {
       this.clearHoverTimers();
     });
@@ -1862,7 +2058,7 @@ export class CoAppShell {
       next.add(key);
     }
     this.expandedGroupKeys.set(next);
-    if (this.persistNavState()) {
+    if (this.resolvedPersistNavState()) {
       this.saveNavState(this.navStorageKey(), this.activeUrl(), next);
     }
   }
@@ -1898,7 +2094,7 @@ export class CoAppShell {
         this.expandedGroupKeys.set(copy);
       }
     }
-    if (persistRoute && untracked(() => this.persistNavState())) {
+    if (persistRoute && untracked(() => this.resolvedPersistNavState())) {
       this.saveNavState(untracked(() => this.navStorageKey()), url, nextExpanded);
     }
   }
@@ -1956,23 +2152,24 @@ export class CoAppShell {
     const next = !this.isPinnedCollapsed();
     this.pinnedCollapsed.set(next);
     this.hoverExpanded.set(false);
-    // Si el usuario colapsó manualmente, evita re-desplegar por hover hasta que saque el cursor.
-    this.suppressHoverUntilLeave = next;
-    if (this.persistNavState()) {
+    // Solo suprime el re-despliegue por hover si el cursor está actualmente dentro del sidebar.
+    this.suppressHoverUntilLeave = next && this.pointerInsideSidebar;
+    if (this.resolvedPersistNavState()) {
       this.saveNavState(this.navStorageKey(), this.activeUrl(), this.expandedGroupKeys(), next);
     }
     this.collapsedChange.emit(next);
   }
 
   protected onSidebarMouseEnter(): void {
+    this.pointerInsideSidebar = true;
     if (this.leaveTimer !== null) {
       clearTimeout(this.leaveTimer);
       this.leaveTimer = null;
     }
-    if (!this.expandOnHover() || !this.isPinnedCollapsed() || this.suppressHoverUntilLeave) {
+    if (!this.resolvedExpandOnHover() || !this.isPinnedCollapsed() || this.suppressHoverUntilLeave) {
       return;
     }
-    const delay = Math.max(0, this.hoverDelayMs());
+    const delay = Math.max(0, this.resolvedHoverDelayMs());
     if (delay === 0) {
       this.hoverExpanded.set(true);
       return;
@@ -1982,13 +2179,14 @@ export class CoAppShell {
     }
     this.enterTimer = setTimeout(() => {
       this.enterTimer = null;
-      if (this.expandOnHover() && this.isPinnedCollapsed()) {
+      if (this.resolvedExpandOnHover() && this.isPinnedCollapsed()) {
         this.hoverExpanded.set(true);
       }
     }, delay);
   }
 
   protected onSidebarMouseLeave(): void {
+    this.pointerInsideSidebar = false;
     if (this.enterTimer !== null) {
       clearTimeout(this.enterTimer);
       this.enterTimer = null;
@@ -1997,7 +2195,7 @@ export class CoAppShell {
     if (!this.hoverExpanded()) {
       return;
     }
-    const baseDelay = Math.max(0, this.hoverDelayMs());
+    const baseDelay = Math.max(0, this.resolvedHoverDelayMs());
     const leaveDelay = baseDelay === 0 ? 0 : Math.max(baseDelay, 90);
     if (leaveDelay === 0) {
       this.hoverExpanded.set(false);

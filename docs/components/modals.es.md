@@ -4,22 +4,30 @@
 
 ```ts
 import {
-  CoConfirmModal,
+  CO_MODAL_DATA,
+  CO_MODAL_REF,
+  CoAlertModal,
   CoConfirmDialogService,
-  CoUploadFileModal,
+  CoConfirmModal,
   CoDocumentViewer,
   CoDocumentViewerService,
+  CoModalRef,
+  CoModalService,
+  CoModalShell,
+  CoPromptModal,
+  CoUploadFileModal,
+  provideCoModal,
 } from '@co-company/angular/components/modals';
 ```
 
-Suite standalone de diálogos sobre **Angular Material Dialog** (`MatDialog`) y servicios inyectables en raíz para confirmaciones, carga de archivos con vista previa integrada y previsualización en cliente de documentos PDF, imágenes (con zoom y paneo), texto plano/código, `.docx`, `.xlsx`, `.csv`, video y audio.
+Suite unificada de modales standalone sin barras de overflow en X/Y construida sobre **Angular Material Dialog** (`MatDialog`). Cada modal se autoajusta al contenido, scrollea únicamente su cuerpo interno cuando supera `92dvh` y responde a los tokens CSS `--co-modal-*`.
 
 ### Cuándo usarlo
-- Proteger acciones destructivas o irreversibles mediante un diálogo de confirmación basado en promesas (`CoConfirmDialogService.confirm`).
-- Recoger archivos validados en un diálogo con vista previa integrada (`CoUploadFileModal`).
-- Previsualizar objetos `Blob` locales o cargados bajo demanda (`loadBlob`) en formatos de oficina, multimedia, imagen, texto y PDF (`CoDocumentViewerService.open`).
+- Abrir **cualquier componente standalone** o un `TemplateRef` inline dentro de un modal estilizado con `inputs` reactivos, `CO_MODAL_DATA`, guard `beforeClose`, estado `setBusy()` y marco automático opcional (`CoModalService.open`, `CoModalService.openTemplate`).
+- Ejecutar flujos listos para usar con `CoModalService.confirm()`, `alert()`, `prompt()`, `upload()` y `viewDocument()`.
+- Construir modales personalizados manualmente con `<co-modal-shell>` (`[coModalHeader]`, cuerpo principal y `[coModalFooter]`).
 
-> Las interfaces de datos (`ConfirmModalData`, `UploadFileModalData`, `DocumentViewerModalData`, `UploadableFileType`) se importan desde la raíz `@co-company/angular`.
+> Las interfaces (`CoModalGlobalConfig`, `CoModalSize`, `ConfirmModalData`, `AlertModalData`, `PromptModalData`, `UploadFileModalData`, `DocumentViewerModalData`, `UploadableFileType`) se importan desde `@co-company/angular`.
 
 ---
 
@@ -29,11 +37,41 @@ Suite standalone de diálogos sobre **Angular Material Dialog** (`MatDialog`) y 
 
 | Símbolo | Tipo | Punto de entrada | Descripción |
 | --- | --- | --- | --- |
-| `CoConfirmModal` | `class` (Componente) | `@co-company/angular/components/modals` | Diálogo standalone de confirmación (`co-confirm-modal`). |
-| `CoConfirmDialogService` | `class` (Servicio) | `@co-company/angular/components/modals` | Servicio raíz que abre `CoConfirmModal` y resuelve `Promise<boolean>`. |
-| `CoUploadFileModal` | `class` (Componente) | `@co-company/angular/components/modals` | Diálogo standalone de carga de archivos que envuelve `<co-upload-file>` (`co-upload-file-modal`). |
-| `CoDocumentViewer` | `class` (Componente) | `@co-company/angular/components/modals` | Visor universal standalone de documentos en diálogo (`co-document-viewer`). |
+| `CoModalService` | `class` (Servicio) | `@co-company/angular/components/modals` | Servicio raíz unificado: `open`, `openTemplate`, `confirm`, `alert`, `prompt`, `upload`, `viewDocument`, `closeAll`, `openCount`, `hasOpenModals`. |
+| `CoModalRef` | `class` | `@co-company/angular/components/modals` | Manejador tipado del modal (`close`, `afterClosed`, `afterClosed$`, `setBusy`, `updateTitle`, `updateSize`, `componentInstance`). |
+| `CoModalShell` | `class` (Componente) | `@co-company/angular/components/modals` | Contenedor reutilizable sin overflow (`<co-modal-shell>`) con cabecera, cuerpo autoajustable y slot `[coModalFooter]`. |
+| `CO_MODAL_DATA` / `CO_MODAL_REF` | `InjectionToken` | `@co-company/angular/components/modals` | Tokens de inyección para datos y referencia activa `CoModalRef`. |
+| `provideCoModal` | `function` | `@co-company/angular/components/modals` | Configura valores globales (`defaultSize`, `padding`, `position`, `scrollable`, `backdropBlur`, `closable`, `maxHeight`). También disponible vía `provideCoAngular({ modal })`. |
+| `CoAlertModal` | `class` (Componente) | `@co-company/angular/components/modals` | Modal semántico de aviso con un solo botón (`<co-alert-modal>`). |
+| `CoPromptModal` | `class` (Componente) | `@co-company/angular/components/modals` | Modal de entrada de texto con validación (`<co-prompt-modal>`). |
+| `CoConfirmModal` | `class` (Componente) | `@co-company/angular/components/modals` | Diálogo standalone de confirmación basado en `<co-modal-shell>` (`<co-confirm-modal>`). |
+| `CoConfirmDialogService` | `class` (Servicio) | `@co-company/angular/components/modals` | Servicio raíz retrocompatible que delega en `CoModalService.confirm()`. |
+| `CoUploadFileModal` | `class` (Componente) | `@co-company/angular/components/modals` | Diálogo standalone de carga de archivos basado en `<co-modal-shell>` (`<co-upload-file-modal>`). |
+| `CoDocumentViewer` | `class` (Componente) | `@co-company/angular/components/modals` | Visor universal standalone de documentos en diálogo (`<co-document-viewer>`). |
 | `CoDocumentViewerService` | `class` (Servicio) | `@co-company/angular/components/modals` | Servicio raíz que abre `CoDocumentViewer` y ejecuta descargas en el navegador. |
+
+---
+
+### `CoModalService` (`providedIn: 'root'`)
+
+```ts
+const ref = this.modals.open<MiFormularioModal, { id: string }, boolean>(MiFormularioModal, {
+  title: 'Programar publicación',
+  subtitle: 'Selecciona fecha y zona horaria',
+  icon: 'schedule',
+  size: 'md',
+  data: { id: article.id },
+  inputs: { readonly: false },
+  beforeClose: (saved) => saved || this.confirmarDescarte(),
+  tokens: { '--co-modal-radius': '14px' },
+});
+
+const saved = await ref.afterClosed();
+```
+
+#### Tokens CSS (`--co-modal-*`)
+
+`--co-modal-bg`, `--co-modal-header-bg`, `--co-modal-footer-bg`, `--co-modal-border`, `--co-modal-text`, `--co-modal-muted`, `--co-modal-radius`, `--co-modal-shadow`, `--co-modal-backdrop`, `--co-modal-padding`, `--co-modal-max-height`, `--co-modal-font`.
 
 ---
 

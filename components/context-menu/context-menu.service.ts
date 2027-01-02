@@ -418,7 +418,9 @@ export class CoContextMenuService {
     });
 
     this.appRef.attachView(ref.hostView);
-    this.document.body.appendChild(ref.location.nativeElement);
+    const overlayEl = ref.location.nativeElement as HTMLElement;
+    this.inheritScopedTokens(target, overlayEl);
+    this.document.body.appendChild(overlayEl);
     ref.changeDetectorRef.detectChanges();
     ref.instance.reposition();
 
@@ -429,6 +431,48 @@ export class CoContextMenuService {
     this.overlayRef = ref;
     this.openState.set(true);
     return true;
+  }
+
+  /**
+   * Copies locally overridden `--co-menu-*` and `--co-accent*` CSS custom properties
+   * from the clicked target's subtree onto the body-mounted overlay host so scoped
+   * theme containers work seamlessly without global CSS overrides.
+   */
+  private inheritScopedTokens(target: HTMLElement, overlayEl: HTMLElement): void {
+    const view = this.document.defaultView;
+    if (!view || typeof view.getComputedStyle !== 'function') return;
+    const rootStyle = view.getComputedStyle(this.document.documentElement);
+    const targetStyle = view.getComputedStyle(target);
+    const tokenNames = [
+      '--co-menu-bg',
+      '--co-menu-border',
+      '--co-menu-radius',
+      '--co-menu-shadow',
+      '--co-menu-text',
+      '--co-menu-hover-bg',
+      '--co-menu-muted',
+      '--co-menu-danger',
+      '--co-menu-font',
+      '--co-accent',
+      '--co-accent-hover',
+      '--co-accent-contrast',
+      '--co-surface-layer-1',
+      '--co-surface-layer-2',
+      '--co-border-subtle',
+      '--co-text-primary',
+      '--co-text-secondary',
+      '--co-radius-md',
+      '--co-radius-lg',
+      '--co-status-error',
+      '--co-status-error-bg',
+    ];
+    for (const token of tokenNames) {
+      const targetVal = targetStyle.getPropertyValue(token).trim();
+      const rootVal = rootStyle.getPropertyValue(token).trim();
+      if (targetVal && targetVal !== rootVal) {
+        overlayEl.style.setProperty(token, targetVal);
+      }
+    }
   }
 
   /** Closes any currently open custom context menu. */

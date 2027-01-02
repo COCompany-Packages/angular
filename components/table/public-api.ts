@@ -20,7 +20,6 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
@@ -44,6 +43,11 @@ import {
   type TableConfig,
   type TemporalRangeValue,
 } from '@co-company/angular';
+import {
+  CO_MODAL_DATA,
+  CoModalRef,
+  CoModalService,
+} from '@co-company/angular/components/modals';
 import {
   CoBadge,
   CoButton,
@@ -704,7 +708,7 @@ function deserializeFilterValues(
           [iconOnly]="true"
           [rounded]="true"
           [ariaLabel]="data.cancelLabel || 'Close'"
-          (clicked)="dialogRef.close()"
+          (clicked)="closeModal()"
         />
       </header>
 
@@ -764,7 +768,7 @@ function deserializeFilterValues(
             {{ data.clearLabel || 'Clear' }}
           </co-button>
           <div class="co-filter-footer-actions">
-            <co-button variant="ghost" size="sm" (clicked)="dialogRef.close()">
+            <co-button variant="ghost" size="sm" (clicked)="closeModal()">
               {{ data.cancelLabel || 'Cancel' }}
             </co-button>
             <co-button variant="solid" size="sm" type="submit" icon="check">
@@ -777,19 +781,32 @@ function deserializeFilterValues(
   `,
   styles: [
     `
+      :host {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        max-width: 100%;
+        max-height: var(--co-modal-max-height, 92dvh);
+        overflow: hidden;
+      }
       .co-filter-modal {
         display: flex;
         flex-direction: column;
-        width: min(440px, 92vw);
-        max-height: min(82vh, 640px);
-        background: var(--co-surface-layer-1, #ffffff);
-        color: var(--co-text-primary, #1d1d1b);
-        font-family: var(--co-font-sans, system-ui, sans-serif);
+        width: min(440px, 94vw);
+        max-width: 100%;
+        max-height: min(86dvh, 660px);
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--co-modal-bg, var(--co-surface-layer-1, #ffffff));
+        color: var(--co-modal-text, var(--co-text-primary, #1d1d1b));
+        font-family: var(--co-modal-font, var(--co-font-sans, system-ui, sans-serif));
         --mat-form-field-container-height: 44px;
         --mat-form-field-container-vertical-padding: 10px;
       }
       .co-filter-modal--wide {
-        width: min(580px, 92vw);
+        width: min(580px, 94vw);
       }
       .co-filter-header {
         display: flex;
@@ -832,9 +849,14 @@ function deserializeFilterValues(
         flex: 1;
       }
       .co-filter-body {
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
         padding: 0.95rem 1.1rem;
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
       }
       .co-filter-grid {
         display: grid;
@@ -888,8 +910,12 @@ function deserializeFilterValues(
   ],
 })
 export class CoModalFilter {
+  readonly modalRef = inject<CoModalRef<FilterTableEvent | undefined, CoModalFilter>>(CoModalRef, {
+    optional: true,
+  });
   readonly dialogRef = inject(MatDialogRef<CoModalFilter, FilterTableEvent | undefined>);
-  readonly data = inject<ModalFilterData>(MAT_DIALOG_DATA);
+  readonly data = (inject(CO_MODAL_DATA, { optional: true }) ??
+    inject(MAT_DIALOG_DATA)) as ModalFilterData;
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -927,10 +953,17 @@ export class CoModalFilter {
   }
   protected clear(): void {
     this.form.reset();
-    this.dialogRef.close({ filters: {}, cleared: true });
+    this.closeModal({ filters: {}, cleared: true });
   }
   protected apply(): void {
-    this.dialogRef.close({ filters: this.form.getRawValue(), cleared: false });
+    this.closeModal({ filters: this.form.getRawValue(), cleared: false });
+  }
+  protected closeModal(result?: FilterTableEvent): void {
+    if (this.modalRef) {
+      this.modalRef.close(result);
+    } else {
+      this.dialogRef.close(result);
+    }
   }
 }
 
@@ -960,7 +993,7 @@ export class CoModalFilter {
   ],
 })
 export class CoTableFilter<T = Record<string, unknown>> {
-  private readonly dialog = inject(MatDialog);
+  private readonly modals = inject(CoModalService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly colorDir = inject(CoColorDirective);
   private readonly tableConfig = inject(CO_TABLE_CONFIG, { optional: true });
@@ -1058,7 +1091,7 @@ export class CoTableFilter<T = Record<string, unknown>> {
 
   /** Opens the filter modal preloaded with this instance's last applied values. */
   open(): void {
-    const ref = this.dialog.open<CoModalFilter, ModalFilterData, FilterTableEvent<T> | undefined>(
+    const ref = this.modals.open<CoModalFilter, ModalFilterData, FilterTableEvent<T> | undefined>(
       CoModalFilter,
       {
         data: {
@@ -1072,11 +1105,14 @@ export class CoTableFilter<T = Record<string, unknown>> {
           applyLabel: this.resolvedApplyLabel(),
           color: this.colorDir.resolvedColor(),
         },
-        maxWidth: '94vw',
-        panelClass: ['co-filter-dialog'],
+        size: 'auto',
+        padding: 'none',
+        scrollable: 'never',
+        color: this.colorDir.resolvedColor(),
+        panelClass: 'co-filter-dialog',
       },
     );
-    ref.afterClosed().subscribe((result) => {
+    ref.afterClosed$.subscribe((result) => {
       if (!result) return;
       if (result.cleared) {
         this.savedValues.set({});

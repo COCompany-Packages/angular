@@ -1,5 +1,7 @@
 import { InjectionToken, type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import type {
+  CoAppShellConfig,
+  CoModalGlobalConfig,
   CoToastConfig,
   ErrorMessages,
   IconFontSet,
@@ -549,6 +551,12 @@ export const CO_COLOR_PICKER_CONFIG = new InjectionToken<CoColorPickerConfig>(
 /** Injection token for configuring global media adapters, labels, playback rates, and live defaults. */
 export const CO_MEDIA_CONFIG = new InjectionToken<CoMediaConfig>('CO_MEDIA_CONFIG');
 
+/** Injection token for configuring default size, padding, backdrop blur, and behavior for `CoModalService`. */
+export const CO_MODAL_CONFIG = new InjectionToken<CoModalGlobalConfig>('CO_MODAL_CONFIG');
+
+/** Injection token for configuring default `CoAppShell` collapse button position, hover expand, and overflow axes. */
+export const CO_APP_SHELL_CONFIG = new InjectionToken<CoAppShellConfig>('CO_APP_SHELL_CONFIG');
+
 export interface CoAngularProviderOptions {
   readonly theme?: CoThemeConfig;
   readonly seo?: CoSeoConfig;
@@ -566,6 +574,8 @@ export interface CoAngularProviderOptions {
   readonly charts?: CoChartsConfig;
   readonly colorPicker?: CoColorPickerConfig;
   readonly media?: CoMediaConfig;
+  readonly modal?: CoModalGlobalConfig;
+  readonly appShell?: CoAppShellConfig;
 }
 
 /**
@@ -620,6 +630,12 @@ export function provideCoAngular(options: CoAngularProviderOptions = {}): Enviro
   }
   if (options.media) {
     providers.push({ provide: CO_MEDIA_CONFIG, useValue: options.media });
+  }
+  if (options.modal) {
+    providers.push({ provide: CO_MODAL_CONFIG, useValue: options.modal });
+  }
+  if (options.appShell) {
+    providers.push({ provide: CO_APP_SHELL_CONFIG, useValue: options.appShell });
   }
   return makeEnvironmentProviders(providers);
 }

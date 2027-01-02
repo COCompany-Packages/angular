@@ -458,7 +458,9 @@ describe('@co-company/angular — Standalone UI, Forms & Table Components', () =
     // Reopening A preloads its remembered values; cancel preserves them
     nextResult = undefined;
     filterA.componentInstance.open();
-    const lastCallData = openSpy.mock.calls.at(-1)?.[1]?.data as ModalFilterData;
+    const lastCallData = (
+      openSpy.mock.calls.at(-1)?.[1]?.data as { config: { data: ModalFilterData } }
+    ).config.data;
     expect(lastCallData.currentValues).toEqual({ query: 'Ana', activeOnly: true, dept: null });
     expect(lastCallData.ignoreInitialValues).toBe(false);
     expect(filterA.componentInstance.activeCount()).toBe(2);
@@ -472,7 +474,9 @@ describe('@co-company/angular — Standalone UI, Forms & Table Components', () =
 
     nextResult = undefined;
     filterA.componentInstance.open();
-    const afterClearData = openSpy.mock.calls.at(-1)?.[1]?.data as ModalFilterData;
+    const afterClearData = (
+      openSpy.mock.calls.at(-1)?.[1]?.data as { config: { data: ModalFilterData } }
+    ).config.data;
     expect(afterClearData.ignoreInitialValues).toBe(true);
   });
 

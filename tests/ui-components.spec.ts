@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -1290,6 +1290,75 @@ describe('@co-company/angular/components/ui — Extended Enterprise UI Suite', (
         allSucceeded: false,
       },
     ]);
+    fix.destroy();
+  });
+
+  it('CoAppShell supports topbar collapse, immediate hover-expand on sidebar, and clean reopen with two-way [(collapsed)]', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+
+    @Component({
+      standalone: true,
+      imports: [CoAppShell],
+      template: `
+        <co-app-shell
+          [navItems]="[{ id: 'd', label: 'Dashboard', icon: 'dashboard' }]"
+          [(collapsed)]="isCollapsed"
+          [collapsible]="true"
+          [persistNavState]="false"
+          [expandOnHover]="true"
+          [hoverDelayMs]="0"
+          collapseButtonPosition="topbar"
+        >
+          <div>Body</div>
+        </co-app-shell>
+      `,
+    })
+    class ShellHost {
+      readonly isCollapsed = signal(false);
+    }
+
+    const fix = TestBed.createComponent(ShellHost);
+    fix.detectChanges();
+
+    const shellEl = fix.nativeElement.querySelector('.co-shell') as HTMLElement;
+    const asideEl = fix.nativeElement.querySelector('.co-shell-sidebar') as HTMLElement;
+    const topbarBtn = fix.nativeElement.querySelector(
+      '.co-shell-topbar .co-shell-collapse-btn',
+    ) as HTMLButtonElement;
+
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(false);
+
+    // 1. Collapse via topbar button (cursor is NOT inside aside)
+    topbarBtn.click();
+    fix.detectChanges();
+    expect(fix.componentInstance.isCollapsed()).toBe(true);
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(true);
+
+    // 2. Hover immediately over sidebar -> must expand without requiring a dummy mouseleave first
+    asideEl.dispatchEvent(new MouseEvent('mouseenter'));
+    fix.detectChanges();
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(false);
+    expect(shellEl.classList.contains('co-shell--hover-overlay')).toBe(true);
+
+    // 3. Leave sidebar -> returns to collapsed
+    asideEl.dispatchEvent(new MouseEvent('mouseleave'));
+    fix.detectChanges();
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(true);
+
+    // 4. Click topbar button again -> re-opens cleanly
+    topbarBtn.click();
+    fix.detectChanges();
+    expect(fix.componentInstance.isCollapsed()).toBe(false);
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(false);
+
+    // 5. External signal toggle -> collapses and re-opens
+    fix.componentInstance.isCollapsed.set(true);
+    fix.detectChanges();
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(true);
+    fix.componentInstance.isCollapsed.set(false);
+    fix.detectChanges();
+    expect(shellEl.classList.contains('co-shell--collapsed')).toBe(false);
+
     fix.destroy();
   });
 });

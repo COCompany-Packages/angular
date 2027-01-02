@@ -376,11 +376,14 @@ describe('@co-company/angular — CoImage (co-image)', () => {
     const frame = fixture.nativeElement.querySelector('.co-img-frame') as HTMLElement;
     expect(fixture.componentInstance.resolvedAspectRatio()).toBe('auto');
     expect(frame.style.aspectRatio).toBe('auto');
+    expect(frame.classList.contains('co-img-frame--auto')).toBe(true);
+    expect(fixture.componentInstance.useOptimizedImage()).toBe(false);
 
     for (const ratio of IMAGE_ASPECT_RATIOS) {
       fixture.componentRef.setInput('aspectRatio', ratio);
       fixture.detectChanges();
       expect(frame.style.aspectRatio).toBe(ratio);
+      expect(frame.classList.contains('co-img-frame--auto')).toBe(ratio === 'auto');
     }
   });
 });

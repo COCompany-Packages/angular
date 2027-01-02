@@ -114,6 +114,7 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
   template: `
     <div
       class="co-img-frame"
+      [class.co-img-frame--auto]="resolvedAspectRatio() === 'auto'"
       [class.co-img-frame--no-select]="effectiveBlockSelection()"
       [class.co-img-frame--no-drag]="effectiveBlockDrag()"
       [class.co-img-frame--no-long-press]="effectiveBlockLongPress()"
@@ -298,6 +299,16 @@ function deriveDownloadFilename(src: string, explicit: string, alt: string): str
         opacity: 0;
         transition: opacity 180ms ease;
       }
+      .co-img-frame--auto[data-stage='loading'],
+      .co-img-frame--auto[data-stage='text'] {
+        min-height: var(--co-img-min-height, 140px);
+      }
+      .co-img-frame--auto .co-img-el {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        height: var(--co-img-height, auto);
+      }
       .co-img-el--ready {
         opacity: 1;
       }
@@ -461,7 +472,10 @@ export class CoImage implements OnDestroy {
   });
 
   readonly useOptimizedImage = computed<boolean>(
-    () => this.resolvedOptimized() && isNgOptimizedEligible(this.activeSrc()),
+    () =>
+      this.resolvedOptimized() &&
+      this.resolvedAspectRatio() !== 'auto' &&
+      isNgOptimizedEligible(this.activeSrc()),
   );
 
   protected readonly ngOptimizedLoading = computed<'lazy' | 'eager' | 'auto' | undefined>(() =>

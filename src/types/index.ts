@@ -126,6 +126,7 @@ export interface SimpleToastData {
   readonly variant: ToastVariant;
   readonly appearance?: ToastAppearance;
   readonly closeAriaLabel?: string;
+  readonly tokens?: Readonly<Record<string, string>>;
 }
 
 export interface DetailedToastData {
@@ -138,6 +139,7 @@ export interface DetailedToastData {
   readonly actions?: readonly ToastAction[];
   readonly closeAriaLabel?: string;
   readonly sourcePrefix?: string;
+  readonly tokens?: Readonly<Record<string, string>>;
 }
 
 export interface ToastServiceDetail {
@@ -150,6 +152,8 @@ export interface ToastServiceDetail {
   readonly expandable?: boolean;
   readonly actions?: readonly ToastAction[];
   readonly persistent?: boolean;
+  readonly tokens?: Readonly<Record<string, string>>;
+  readonly panelClass?: string | readonly string[];
 }
 
 export type UploadableFileType =
@@ -435,6 +439,90 @@ export type UploadableFileType =
   | '.wasm'
   | '.bin'
   | (string & {});
+
+export type CoOverflowMode = 'none' | 'x' | 'y' | 'both' | 'auto';
+
+/** Controls which scrollbar track(s) are visually hidden while keeping scrolling functional. */
+export type CoHideScrollbarMode = 'none' | 'x' | 'y' | 'both';
+
+export type CoModalSize = 'auto' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+
+export type CoModalPadding = 'none' | 'compact' | 'normal';
+
+export type CoModalPosition = 'center' | 'top';
+
+export type CoModalScrollable = 'auto' | 'never';
+
+export interface CoAppShellConfig {
+  /** Default collapse button location (`'topbar'` by default, or `'sidebar'`). */
+  readonly collapseButtonPosition?: 'sidebar' | 'topbar';
+  /** Default hover-expand behavior when collapsed on desktop. */
+  readonly expandOnHover?: boolean;
+  /** Default hover expansion strategy (`'overlay'` or `'push'`). */
+  readonly hoverExpandMode?: 'overlay' | 'push';
+  /** Default hover open/close delay in ms (default: `60`). */
+  readonly hoverDelayMs?: number;
+  /** Hide sidebar footer automatically when collapsed. */
+  readonly hideFooterWhenCollapsed?: boolean;
+  /** Default scrollbar / overflow behavior for the sidebar navigation (`'none' | 'x' | 'y' | 'both' | 'auto'`). */
+  readonly navOverflow?: CoOverflowMode;
+  /** Default scrollbar / overflow behavior for the main shell content (`'none' | 'x' | 'y' | 'both' | 'auto'`). */
+  readonly contentOverflow?: CoOverflowMode;
+  /** Visually hide scrollbars on sidebar nav while keeping scrolling functional (`'none' | 'x' | 'y' | 'both'`). */
+  readonly navHideScrollbar?: CoHideScrollbarMode;
+  /** Visually hide scrollbars on shell content while keeping scrolling functional (`'none' | 'x' | 'y' | 'both'`). */
+  readonly contentHideScrollbar?: CoHideScrollbarMode;
+  /** Default sticky topbar behavior. */
+  readonly stickyTopbar?: boolean;
+  /** Default session persistence for navigation state. */
+  readonly persistNavState?: boolean;
+}
+
+export interface CoModalGlobalConfig {
+  /** Global default size preset for `CoModalService.open()` (default: `'auto'`). */
+  readonly defaultSize?: CoModalSize;
+  /** Global default inner padding for `CoModalShell` / automatic chrome (default: `'normal'`). */
+  readonly padding?: CoModalPadding;
+  /** Global default vertical alignment in viewport (default: `'center'`). */
+  readonly position?: CoModalPosition;
+  /** Global default scroll behavior (`'auto'` scrolls only body when > maxHeight; `'never'` disables scrollbars). */
+  readonly scrollable?: CoModalScrollable;
+  /** Granular overflow axis control (`'none' | 'x' | 'y' | 'both' | 'auto'`). Overrides `scrollable` when set. */
+  readonly overflow?: CoOverflowMode;
+  /** Visually hide modal scrollbars on X, Y, or both axes while keeping scrolling functional (`'none' | 'x' | 'y' | 'both'`). */
+  readonly hideScrollbar?: CoHideScrollbarMode;
+  /** Global default blur backdrop behind modals (default: `true`). */
+  readonly backdropBlur?: boolean;
+  /** Global default for allowing Escape / backdrop click to close modals (default: `true`). */
+  readonly closable?: boolean;
+  /** Global default max-height CSS value (default: `'92dvh'`). */
+  readonly maxHeight?: string;
+}
+
+export interface AlertModalData {
+  readonly title: string;
+  readonly message: string;
+  readonly variant?: ToastVariant;
+  readonly icon?: MaterialIcon;
+  readonly confirmText?: string;
+  readonly color?: string | null;
+  readonly size?: CoModalSize;
+}
+
+export interface PromptModalData {
+  readonly title: string;
+  readonly message?: string;
+  readonly label?: string;
+  readonly placeholder?: string;
+  readonly initialValue?: string;
+  readonly inputType?: HTMLInputTypeAttributeText;
+  readonly required?: boolean;
+  readonly confirmText?: string;
+  readonly cancelText?: string;
+  readonly validator?: (value: string) => string | null;
+  readonly color?: string | null;
+  readonly size?: CoModalSize;
+}
 
 export interface UploadFileModalData {
   readonly title?: string;

@@ -90,7 +90,7 @@ const SHARED_TOAST_STYLES = `
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
-    <div [class]="hostClasses()" role="status">
+    <div [class]="hostClasses()" [style]="data.tokens ?? null" role="status">
       <co-icon
         class="co-toast-icon"
         [icon]="icon()"
@@ -147,7 +147,7 @@ export class CoSimpleToast {
   hostDirectives: [{ directive: CoColorDirective, inputs: ['color'] }],
   imports: [CoButton, CoIcon],
   template: `
-    <div [class]="hostClasses()">
+    <div [class]="hostClasses()" [style]="data.tokens ?? null">
       <div class="co-dt-header">
         <co-icon
           class="co-toast-icon"
@@ -262,10 +262,19 @@ export class CoToastService {
     position?: ToastPosition,
     durationMs?: number,
     appearance?: ToastAppearance,
+    options?: {
+      readonly tokens?: Readonly<Record<string, string>>;
+      readonly panelClass?: string | readonly string[];
+    },
   ): MatSnackBarRef<CoSimpleToast> {
     const resolvedPos = position ?? this.config?.position ?? DEFAULT_POSITION;
     const resolvedDuration = durationMs ?? this.config?.durationMs ?? 5000;
     const resolvedAppearance = appearance ?? this.config?.appearance ?? 'accent-left';
+    const extraClasses = options?.panelClass
+      ? Array.isArray(options.panelClass)
+        ? [...options.panelClass]
+        : [options.panelClass]
+      : [];
 
     return this.snackBar.openFromComponent(CoSimpleToast, {
       data: {
@@ -273,11 +282,12 @@ export class CoToastService {
         variant,
         appearance: resolvedAppearance,
         ...(this.config?.closeAriaLabel ? { closeAriaLabel: this.config.closeAriaLabel } : {}),
+        ...(options?.tokens ? { tokens: options.tokens } : {}),
       } satisfies SimpleToastData,
       duration: resolvedDuration,
       horizontalPosition: resolvedPos.horizontal,
       verticalPosition: resolvedPos.vertical,
-      panelClass: ['co-toast-panel-reset'],
+      panelClass: ['co-toast-panel-reset', ...extraClasses],
     });
   }
 
@@ -292,10 +302,17 @@ export class CoToastService {
       position,
       persistent = false,
       appearance,
+      tokens,
+      panelClass,
     } = config;
     const resolvedPos = position ?? this.config?.position ?? DEFAULT_POSITION;
     const resolvedDuration = this.config?.detailedDurationMs ?? 6000;
     const resolvedAppearance = appearance ?? this.config?.appearance ?? 'accent-left';
+    const extraClasses = panelClass
+      ? Array.isArray(panelClass)
+        ? [...panelClass]
+        : [panelClass]
+      : [];
 
     return this.snackBar.openFromComponent(CoDetailedToast, {
       data: {
@@ -308,11 +325,12 @@ export class CoToastService {
         actions: actions?.slice(0, 5),
         ...(this.config?.closeAriaLabel ? { closeAriaLabel: this.config.closeAriaLabel } : {}),
         ...(this.config?.sourcePrefix ? { sourcePrefix: this.config.sourcePrefix } : {}),
+        ...(tokens ? { tokens } : {}),
       } satisfies DetailedToastData,
       duration: persistent ? undefined : resolvedDuration,
       horizontalPosition: resolvedPos.horizontal,
       verticalPosition: resolvedPos.vertical,
-      panelClass: ['co-toast-panel-reset'],
+      panelClass: ['co-toast-panel-reset', ...extraClasses],
     });
   }
 }

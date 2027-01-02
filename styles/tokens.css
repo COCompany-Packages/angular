@@ -249,6 +249,26 @@
   --co-menu-shadow: var(--co-shadow-md);
   --co-menu-font: var(--co-font-sans);
 
+  --co-modal-bg: var(--co-surface-layer-1);
+  --co-modal-header-bg: var(--co-surface-layer-1);
+  --co-modal-footer-bg: var(--co-surface-layer-2);
+  --co-modal-border: var(--co-border-subtle);
+  --co-modal-text: var(--co-text-primary);
+  --co-modal-muted: var(--co-text-secondary);
+  --co-modal-radius: var(--co-radius-lg);
+  --co-modal-shadow: var(--co-shadow-lg);
+  --co-modal-backdrop: var(--co-backdrop);
+  --co-modal-padding: 1.25rem;
+  --co-modal-max-height: 92dvh;
+  --co-modal-font: var(--co-font-sans);
+
+  /* Custom sleek scrollbars (arrow-free, light/dark reactive) */
+  --co-scrollbar-size: 6px;
+  --co-scrollbar-radius: var(--co-radius-pill);
+  --co-scrollbar-track: transparent;
+  --co-scrollbar-thumb: color-mix(in srgb, var(--co-border-strong) 65%, transparent);
+  --co-scrollbar-thumb-hover: var(--co-text-secondary);
+
   --co-btn-radius: var(--co-radius-md);
   --co-btn-font: var(--co-font-sans);
   --co-btn-group-gap: var(--co-space-2);
@@ -520,16 +540,235 @@
   padding: 0 !important;
 }
 
+.co-modal-dialog-panel {
+  max-width: 94vw !important;
+  max-height: var(--co-modal-max-height, 92dvh) !important;
+}
+
+.co-modal-dialog-panel .mat-mdc-dialog-container,
+.co-modal-dialog-panel .mdc-dialog__container,
+.co-modal-dialog-panel .mat-mdc-dialog-surface {
+  max-width: 100%;
+  max-height: var(--co-modal-max-height, 92dvh);
+  overflow: hidden !important;
+}
+
+.co-modal-dialog-panel .mat-mdc-dialog-surface {
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  border-radius: var(--co-modal-radius, var(--co-radius-lg)) !important;
+  border: 1px solid var(--co-modal-border, var(--co-border-subtle));
+  background: var(--co-modal-bg, var(--co-surface-layer-1)) !important;
+  color: var(--co-modal-text, var(--co-text-primary)) !important;
+  box-shadow: var(--co-modal-shadow, var(--co-shadow-lg)) !important;
+  font-family: var(--co-modal-font, var(--co-font-sans));
+}
+
+.co-modal-dialog-panel .mat-mdc-dialog-component-host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.co-modal-dialog-panel--top {
+  align-self: flex-start;
+  margin-top: clamp(1rem, 6vh, 4rem);
+}
+
+.co-modal-dialog-backdrop {
+  background: var(--co-modal-backdrop, var(--co-backdrop));
+}
+
+.co-modal-dialog-backdrop--blur {
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/* Unified sleek, arrow-free scrollbars across @co-company/angular scrollable containers.
+ * Uses ::-webkit-scrollbar on Chromium/Safari (enables arrow-free thumbs & per-axis hiding)
+ * and falls back to scrollbar-width/scrollbar-color on Firefox. */
+@supports not selector(::-webkit-scrollbar) {
+  :where(
+    .co-shell-nav,
+    .co-shell-content,
+    .co-shell-body--scroll,
+    .co-modal-body,
+    .co-modal-bare,
+    .co-doc-body,
+    .co-filter-body,
+    .co-table-scroll,
+    .co-scroll-styled,
+    .co-scroll-x,
+    .co-scroll-y,
+    .co-scroll-both
+  ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--co-scrollbar-thumb) var(--co-scrollbar-track);
+  }
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar {
+  width: var(--co-scrollbar-size, 6px);
+  height: var(--co-scrollbar-size, 6px);
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar-track {
+  background: var(--co-scrollbar-track, transparent);
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar-thumb {
+  background-color: var(--co-scrollbar-thumb);
+  border-radius: var(--co-scrollbar-radius, 9999px);
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar-thumb:hover {
+  background-color: var(--co-scrollbar-thumb-hover);
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:where(
+  .co-shell-nav,
+  .co-shell-content,
+  .co-shell-body--scroll,
+  .co-modal-body,
+  .co-modal-bare,
+  .co-doc-body,
+  .co-filter-body,
+  .co-table-scroll,
+  .co-scroll-styled,
+  .co-scroll-x,
+  .co-scroll-y,
+  .co-scroll-both
+)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Overflow axis utility classes */
+.co-scroll-none {
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+}
+.co-scroll-x {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+.co-scroll-y {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+.co-scroll-both {
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+}
+
+/* Visually hide scrollbar track(s) while keeping scrolling fully functional */
+.co-scrollbar-hide,
+[data-hide-scrollbar='both'] {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.co-scrollbar-hide::-webkit-scrollbar,
+[data-hide-scrollbar='both']::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.co-scrollbar-hide-x::-webkit-scrollbar:horizontal,
+[data-hide-scrollbar='x']::-webkit-scrollbar:horizontal {
+  display: none !important;
+  height: 0 !important;
+}
+.co-scrollbar-hide-y::-webkit-scrollbar:vertical,
+[data-hide-scrollbar='y']::-webkit-scrollbar:vertical {
+  display: none !important;
+  width: 0 !important;
+}
+
 .co-doc-viewer-dialog .mat-mdc-dialog-surface,
 .co-filter-dialog .mat-mdc-dialog-surface,
 .co-cmd-dialog-panel .mat-mdc-dialog-surface {
   padding: 0;
   overflow: hidden;
-  border-radius: var(--co-cmd-radius, var(--co-radius-lg));
-  border: 1px solid var(--co-cmd-border, var(--co-border-subtle));
-  background: var(--co-cmd-bg, var(--co-surface-layer-1));
-  color: var(--co-cmd-text, var(--co-text-primary));
-  box-shadow: var(--co-shadow-lg);
+  border-radius: var(--co-modal-radius, var(--co-cmd-radius, var(--co-radius-lg)));
+  border: 1px solid var(--co-modal-border, var(--co-cmd-border, var(--co-border-subtle)));
+  background: var(--co-modal-bg, var(--co-cmd-bg, var(--co-surface-layer-1)));
+  color: var(--co-modal-text, var(--co-cmd-text, var(--co-text-primary)));
+  box-shadow: var(--co-modal-shadow, var(--co-shadow-lg));
 }
 
 .co-cmd-dialog-backdrop {

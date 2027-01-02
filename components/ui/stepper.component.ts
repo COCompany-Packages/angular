@@ -490,13 +490,14 @@ export class CoStepper {
   readonly finished = output<void>();
 
   protected readonly stepDirection = signal<'forward' | 'backward'>('forward');
+  protected readonly completedAll = signal<boolean>(false);
 
   protected readonly activeStep = computed<CoStepperStep | null>(
     () => this.steps()[this.activeStepIndex()] ?? null,
   );
 
   protected isStepCompleted(step: CoStepperStep, idx: number): boolean {
-    return Boolean(step.completed) || idx < this.activeStepIndex();
+    return this.completedAll() || Boolean(step.completed) || idx < this.activeStepIndex();
   }
 
   protected canJumpTo(index: number): boolean {
@@ -513,6 +514,9 @@ export class CoStepper {
     if (!target) return;
     const currentIdx = this.activeStepIndex();
     if (index === currentIdx) return;
+    if (index < list.length - 1) {
+      this.completedAll.set(false);
+    }
     this.stepDirection.set(index > currentIdx ? 'forward' : 'backward');
     this.activeStepIndex.set(index);
     this.stepChange.emit({ index, step: target });
@@ -527,6 +531,12 @@ export class CoStepper {
   }
 
   finish(): void {
+    this.completedAll.set(true);
     this.finished.emit();
+  }
+
+  reset(): void {
+    this.completedAll.set(false);
+    this.activeStepIndex.set(0);
   }
 }
