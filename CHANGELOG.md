@@ -6,6 +6,18 @@ All automated npm releases and changes for `@co-company/angular` are recorded in
 
 <!-- releases -->
 
+## [v1.9.2] - 2027-01-02
+
+- **npm package:** [`@co-company/angular@1.9.2`](https://www.npmjs.com/package/@co-company/angular/v/1.9.2)
+- **Published at (UTC):** `2027-01-02T16:18:46.211030029Z`
+- **Release type:** `patch` | **Pipeline:** GitHub Actions | **Commit:** `a627c87`
+
+### Fixes
+- fix: agents support (`323fe21`)
+
+### Maintenance & Other Changes
+- Merge branch 'main' of https://github.com/COCompany-Packages/angular (`a627c87`)
+
 ## [v1.9.1] - 2027-01-02
 
 - **npm package:** [`@co-company/angular@1.9.1`](https://www.npmjs.com/package/@co-company/angular/v/1.9.1)
