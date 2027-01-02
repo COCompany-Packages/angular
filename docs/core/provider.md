@@ -19,7 +19,7 @@ export const appConfig: ApplicationConfig = {
 ```
 
 - **`options` parameter:** **Optional** (defaults to `{}`).
-- **All 16 top-level properties are optional.** Only tokens for keys you explicitly provide are registered in Angular's injector.
+- **All 18 top-level properties are optional.** Only tokens for keys you explicitly provide are registered in Angular's injector.
 - **Tree-shaking preserved:** configuring any key (e.g. `image`, `labels`, `media`) does **not** pull components or secondary entry points into your main bundle.
 - **Strict precedence rule:**
   1. **Local component input** (including explicit `""`, `null`, or `false`) → **always wins**.
@@ -48,6 +48,8 @@ export const appConfig: ApplicationConfig = {
 | `charts` | `CoChartsConfig` | No | `CO_CHARTS_CONFIG` | Default chart palette, legend, tooltip, downsampling, and state messages. |
 | `colorPicker` | `CoColorPickerConfig` | No | `CO_COLOR_PICKER_CONFIG` | Default presets, variant, and controls for `co-color-picker`. |
 | `media` | `CoMediaConfig` | No | `CO_MEDIA_CONFIG` | Global streaming adapters, labels, playback rates, and LIVE defaults for media players. |
+| `appShell` | `CoAppShellConfig` | No | `CO_APP_SHELL_CONFIG` | Default collapse toggle placement, hover-expand behavior, and overflow/scrollbar controls for `co-app-shell`. |
+| `modal` | `CoModalGlobalConfig` | No | `CO_MODAL_CONFIG` | Global size, padding, position, `overflow`, `hideScrollbar`, blur, and closable defaults for `CoModalService` / `<co-modal-shell>`. |
 
 ---
 
@@ -318,6 +320,44 @@ Configures `CoVideoPlayerComponent`, `CoVideoPlaylistComponent`, and `CoAudioPla
 
 ---
 
+### 3.17 `appShell` (`CoAppShellConfig`)
+
+Configures global defaults for `co-app-shell` (`CoAppShell`).
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `collapseButtonPosition` | `'topbar' \| 'sidebar'` | No | `'topbar'` | Default placement of the sidebar collapse toggle button. |
+| `expandOnHover` | `boolean` | No | `false` | Temporarily expands a collapsed sidebar on pointer hover on desktop. |
+| `hoverExpandMode` | `'overlay' \| 'push'` | No | `'overlay'` | Hover expansion mode: floating overlay or pushing main content. |
+| `hoverDelayMs` | `number` | No | `60` | Open/close hover delay in milliseconds. |
+| `hideFooterWhenCollapsed` | `boolean` | No | `false` | Automatically hides the sidebar footer when collapsed. |
+| `navOverflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'y'` | Axis overflow mode for the sidebar navigation list. |
+| `contentOverflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'y'` | Axis overflow mode for the main shell content area. |
+| `navHideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Visually hides scrollbars on the sidebar while keeping scrolling functional. |
+| `contentHideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Visually hides scrollbars on the content area while keeping scrolling functional. |
+| `stickyTopbar` | `boolean` | No | `true` | Keeps the topbar sticky during scroll. |
+| `persistNavState` | `boolean` | No | `false` | Persists collapsed/submenu states in `sessionStorage`. |
+
+---
+
+### 3.18 `modal` (`CoModalGlobalConfig`)
+
+Configures global defaults for `CoModalService`, `CoModalHost`, and `<co-modal-shell>` (`@co-company/angular/components/modals`). Shares the same `CO_MODAL_CONFIG` token as `provideCoModal()`.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `defaultSize` | `'auto' \| 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | No | `'auto'` | Responsive preset width when neither `size` nor `width` is passed to `open()`. |
+| `padding` | `'none' \| 'compact' \| 'normal'` | No | `'normal'` | Inner body padding preset. |
+| `position` | `'center' \| 'top'` | No | `'center'` | Vertical placement in the viewport. |
+| `scrollable` | `'auto' \| 'never'` | No | `'auto'` | `'auto'` scrolls body only when exceeding `maxHeight`; `'never'` disables scrolling. |
+| `overflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'auto'` | Granular axis overflow mode (overrides `scrollable` when set). |
+| `hideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Visually hides scrollbars on X, Y, or both axes while keeping scrolling functional. |
+| `backdropBlur` | `boolean` | No | `true` | Enables subtle backdrop blur behind modals. |
+| `closable` | `boolean` | No | `true` | Allows closing via backdrop click, Escape key, or header close button. |
+| `maxHeight` | `string` | No | `'92dvh'` | CSS max-height of the modal container. |
+
+---
+
 ## 4. Full Example in `app.config.ts`
 
 ```ts
@@ -363,6 +403,19 @@ export const appConfig: ApplicationConfig = {
         playbackRates: [0.75, 1, 1.25, 1.5, 2],
         liveOptions: { autoReconnect: true, maxReconnectAttempts: 5, reconnectBaseDelayMs: 1000 },
         labels: { live: 'LIVE', play: 'Play', pause: 'Pause' },
+      },
+      appShell: {
+        collapseButtonPosition: 'topbar',
+        navOverflow: 'both',
+        contentOverflow: 'both',
+        navHideScrollbar: 'both',
+        contentHideScrollbar: 'both',
+      },
+      modal: {
+        defaultSize: 'auto',
+        overflow: 'both',
+        hideScrollbar: 'both',
+        backdropBlur: true,
       },
     }),
   ],

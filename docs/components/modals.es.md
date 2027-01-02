@@ -54,20 +54,67 @@ Suite unificada de modales standalone sin barras de overflow en X/Y construida s
 
 ### `CoModalService` (`providedIn: 'root'`)
 
-```ts
-const ref = this.modals.open<MiFormularioModal, { id: string }, boolean>(MiFormularioModal, {
-  title: 'Programar publicación',
-  subtitle: 'Selecciona fecha y zona horaria',
-  icon: 'schedule',
-  size: 'md',
-  data: { id: article.id },
-  inputs: { readonly: false },
-  beforeClose: (saved) => saved || this.confirmarDescarte(),
-  tokens: { '--co-modal-radius': '14px' },
-});
+#### Métodos y señales de `CoModalService`
 
-const saved = await ref.afterClosed();
-```
+| Miembro | Firma | Descripción |
+| --- | --- | --- |
+| `open` | `open<TComponent, TData, TResult>(component, config?: CoModalConfig<TData, TResult>): CoModalRef<TResult, TComponent>` | Abre cualquier componente standalone con inyección de `CO_MODAL_DATA`, `CoModalRef`, `inputs`, marco automático opcional, `overflow`, `hideScrollbar`, `color` y `tokens`. |
+| `openTemplate` | `openTemplate<TData, TResult>(templateRef, config?: CoModalConfig<TData, TResult>): CoModalRef<TResult, null>` | Abre un `TemplateRef` inline entregando `{ $implicit, data, modalRef, close }`. |
+| `confirm` | `confirm(data: ConfirmModalData): Promise<boolean>` | Abre `CoConfirmModal` y resuelve `true` si el usuario confirma. |
+| `alert` | `alert(data: AlertModalData): Promise<void>` | Abre `CoAlertModal` semántico (`info \| success \| warning \| error`). |
+| `prompt` | `prompt(data: PromptModalData): Promise<string \| null>` | Abre `CoPromptModal` con campo de texto, validación y retorno de valor o `null`. |
+| `upload` | `upload(data: UploadFileModalData): Promise<File[] \| null>` | Abre `CoUploadFileModal` y devuelve los archivos confirmados o `null`. |
+| `viewDocument` | `viewDocument(data: DocumentViewerModalData): CoModalRef<void, CoDocumentViewer>` | Abre `CoDocumentViewer` con zoom/paneo/tablas/multimedia. |
+| `closeAll` | `closeAll(): void` | Cierra todos los modales abiertos. |
+| `openCount` / `hasOpenModals` | `Signal<number>` / `Signal<boolean>` | Estado reactivo de modales activos. |
+
+#### Opciones completas de `CoModalConfig<TData, TResult>`
+
+| Propiedad | Tipo | Por defecto | Descripción |
+| --- | --- | --- | --- |
+| `data` | `TData` | `undefined` | Payload inyectado vía `CO_MODAL_DATA` (y `MAT_DIALOG_DATA`) o `$implicit` en templates. |
+| `inputs` | `Readonly<Record<string, unknown>>` | `undefined` | Mapa clave/valor enlazado directamente a `@Input()` / `input()` del componente mediante `setInput`. |
+| `size` | `'auto' \| 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'auto'` | Ancho responsivo (`xs: 360px`, `sm: 440px`, `md: 560px`, `lg: 740px`, `xl: 960px`, `full: 96vw`). |
+| `width` / `maxWidth` / `maxHeight` | `string` | `auto` / `'94vw'` / `'92dvh'` | Sobrescrituras explícitas de dimensiones CSS. |
+| `title` / `subtitle` / `icon` | `string` / `string` / `MaterialIcon` | `undefined` | Activan el marco automático `CoModalShell` con título, subtítulo e icono. Si se omite `subtitle`, el título se centra verticalmente. |
+| `chrome` | `boolean` | Automático si hay `title`/`actions` | Fuerza activar o desactivar el marco automático `CoModalShell`. |
+| `showCloseButton` | `boolean` | `true` | Muestra u oculta el botón `X` en la cabecera automática. |
+| `actions` | `readonly CoModalAction<TResult>[]` | `undefined` | Botones declarativos del pie automático (`{ label, variant, icon, result, disabled, handler }`). |
+| `padding` | `'none' \| 'compact' \| 'normal'` | `'normal'` | Relleno interno del cuerpo. |
+| `scrollable` | `'auto' \| 'never'` | `'auto'` | Control básico de scroll vertical. |
+| `overflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | `'auto'` | Control granular de ejes de scroll (sobrescribe `scrollable`). |
+| `hideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | `'none'` | Oculta visualmente las barras de scroll manteniendo el desplazamiento activo. |
+| `position` | `'center' \| 'top'` | `'center'` | Posición vertical en la pantalla. |
+| `closable` / `disableClose` | `boolean` | `true` / `false` | Controla el cierre con clic en el fondo, tecla `Escape` o botón `X`. |
+| `beforeClose` | `(result) => boolean \| Promise<boolean>` | `undefined` | Guard síncrono o asíncrono antes de cerrar; devolver `false` cancela el cierre. |
+| `backdropBlur` | `boolean` | `true` | Desenfoque sutil del fondo detrás del modal. |
+| `color` | `string \| null` | `null` | Color CSS de acento aplicado localmente vía `applyColorVarsToElement`. |
+| `tokens` | `Readonly<Record<string, string>>` | `undefined` | Variables CSS por instancia (`--co-modal-*`, `--co-accent`, etc.). |
+| `ariaLabel` / `role` / `panelClass` | `string` / `'dialog' \| 'alertdialog'` / `string \| string[]` | `'dialog'` | Accesibilidad ARIA y clases adicionales en el panel CDK. |
+| `injector` / `viewContainerRef` / `restoreFocus` / `autoFocus` | Angular DI / Focus | `true` / `'first-tabbable'` | Control de inyección y foco accesible. |
+
+#### `<co-modal-shell>` (`CoModalShell`) — Inputs, Outputs y Slots
+
+| Miembro | Tipo | Por defecto | Descripción |
+| --- | --- | --- | --- |
+| `title` / `subtitle` / `icon` | `input<string \| undefined>()` | `undefined` | Encabezado del modal. Si `subtitle` está vacío, `title` e `icon` se centran verticalmente. |
+| `showCloseButton` | `input<boolean>()` | `true` | Muestra el botón `X` que emite `(closed)`. |
+| `padding` | `input<CoModalPadding>()` | `'normal'` | Espaciado del cuerpo (`'none' \| 'compact' \| 'normal'`). |
+| `overflow` / `hideScrollbar` | `input<CoOverflowMode>` / `input<CoHideScrollbarMode>` | `'auto'` / `'none'` | Ejes de scroll y ocultamiento de barra de scroll. |
+| `busy` | `input<boolean>()` | `false` | Deshabilita el botón de cierre mientras hay una operación en curso. |
+| `color` | `input<string \| null>()` | `null` | Acento CSS local (vía `CoColorDirective`). |
+| `(closed)` | `output<void>()` | — | Emitido al pulsar el botón `X`. |
+| Slots `ng-content` | `[coModalHeader]`, cuerpo por defecto, `[coModalFooter]` | — | Proyecta contenido extra en cabecera, formulario/contenido en cuerpo y botones personalizados en el pie. |
+
+#### `CoModalRef<TResult, TComponent>`
+
+| Miembro | Firma / Tipo | Descripción |
+| --- | --- | --- |
+| `close(result?, options?)` | `(result?: TResult, options?: { force?: boolean }) => void` | Cierra el modal respetando `busy` y `beforeClose` salvo `{ force: true }`. |
+| `afterClosed()` / `afterClosed$` | `Promise<TResult \| undefined>` / `Observable<TResult \| undefined>` | Resuelve con el resultado devuelto al cerrar. |
+| `setBusy(busy)` | `(busy: boolean) => void` | Bloquea cierre por backdrop, Escape y botón `X` mientras guarda. |
+| `updateTitle(title)` / `updateSubtitle(sub)` / `updateSize(size)` | Métodos reactivos | Actualizan cabecera o tamaño dinámicamente con el modal abierto. |
+| `componentInstance` | `TComponent \| null` | Referencia a la instancia del componente abierto. |
 
 #### Tokens CSS (`--co-modal-*`)
 

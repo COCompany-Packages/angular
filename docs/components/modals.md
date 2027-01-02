@@ -54,20 +54,67 @@ Unified, zero-overflow standalone modal suite built on **Angular Material Dialog
 
 ### `CoModalService` (`providedIn: 'root'`)
 
-```ts
-const ref = this.modals.open<MyFormComponent, { id: string }, boolean>(MyFormComponent, {
-  title: 'Schedule publication',
-  subtitle: 'Choose date and timezone',
-  icon: 'schedule',
-  size: 'md',
-  data: { id: article.id },
-  inputs: { readonly: false },
-  beforeClose: (saved) => saved || this.confirmDiscard(),
-  tokens: { '--co-modal-radius': '14px' },
-});
+#### `CoModalService` Methods & Signals
 
-const saved = await ref.afterClosed();
-```
+| Member | Signature | Description |
+| --- | --- | --- |
+| `open` | `open<TComponent, TData, TResult>(component, config?: CoModalConfig<TData, TResult>): CoModalRef<TResult, TComponent>` | Opens any standalone component with `CO_MODAL_DATA`, `CoModalRef`, signal `inputs`, optional automatic chrome, `overflow`, `hideScrollbar`, `color`, and `tokens`. |
+| `openTemplate` | `openTemplate<TData, TResult>(templateRef, config?: CoModalConfig<TData, TResult>): CoModalRef<TResult, null>` | Opens an inline `TemplateRef` providing `{ $implicit, data, modalRef, close }`. |
+| `confirm` | `confirm(data: ConfirmModalData): Promise<boolean>` | Opens `CoConfirmModal` and resolves to `true` when confirmed. |
+| `alert` | `alert(data: AlertModalData): Promise<void>` | Opens semantic `CoAlertModal` (`info \| success \| warning \| error`). |
+| `prompt` | `prompt(data: PromptModalData): Promise<string \| null>` | Opens `CoPromptModal` with text input validation returning the entered value or `null`. |
+| `upload` | `upload(data: UploadFileModalData): Promise<File[] \| null>` | Opens `CoUploadFileModal` and resolves to the confirmed files or `null`. |
+| `viewDocument` | `viewDocument(data: DocumentViewerModalData): CoModalRef<void, CoDocumentViewer>` | Opens `CoDocumentViewer` with zoom/pan/spreadsheet/media preview. |
+| `closeAll` | `closeAll(): void` | Closes all open modals. |
+| `openCount` / `hasOpenModals` | `Signal<number>` / `Signal<boolean>` | Reactive open modal state. |
+
+#### Complete `CoModalConfig<TData, TResult>` Options
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `data` | `TData` | `undefined` | Payload injected via `CO_MODAL_DATA` (and `MAT_DIALOG_DATA`) or `$implicit` for templates. |
+| `inputs` | `Readonly<Record<string, unknown>>` | `undefined` | Key-value map bound directly to `@Input()` / `input()` signals via `setInput`. |
+| `size` | `'auto' \| 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'auto'` | Responsive preset width (`xs: 360px`, `sm: 440px`, `md: 560px`, `lg: 740px`, `xl: 960px`, `full: 96vw`). |
+| `width` / `maxWidth` / `maxHeight` | `string` | `auto` / `'94vw'` / `'92dvh'` | Explicit CSS dimension overrides. |
+| `title` / `subtitle` / `icon` | `string` / `string` / `MaterialIcon` | `undefined` | Enables automatic `CoModalShell` header chrome. Omitting `subtitle` vertically centers the title. |
+| `chrome` | `boolean` | Auto when `title`/`actions` set | Explicitly forces automatic `CoModalShell` chrome on or off. |
+| `showCloseButton` | `boolean` | `true` | Shows or hides the header `X` button in automatic chrome. |
+| `actions` | `readonly CoModalAction<TResult>[]` | `undefined` | Declarative footer buttons (`{ label, variant, icon, result, disabled, handler }`). |
+| `padding` | `'none' \| 'compact' \| 'normal'` | `'normal'` | Inner body padding preset. |
+| `scrollable` | `'auto' \| 'never'` | `'auto'` | Basic vertical scroll toggle. |
+| `overflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | `'auto'` | Granular axis overflow control (overrides `scrollable`). |
+| `hideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | `'none'` | Visually hides scrollbars while keeping scrolling functional. |
+| `position` | `'center' \| 'top'` | `'center'` | Vertical viewport placement. |
+| `closable` / `disableClose` | `boolean` | `true` / `false` | Controls backdrop click, Escape key, and header close button behavior. |
+| `beforeClose` | `(result) => boolean \| Promise<boolean>` | `undefined` | Sync or async close guard; returning `false` prevents closure. |
+| `backdropBlur` | `boolean` | `true` | Applies subtle blur behind the modal backdrop. |
+| `color` | `string \| null` | `null` | Dynamic CSS accent applied locally via `applyColorVarsToElement`. |
+| `tokens` | `Readonly<Record<string, string>>` | `undefined` | Per-instance CSS custom properties (`--co-modal-*`, `--co-accent`, etc.). |
+| `ariaLabel` / `role` / `panelClass` | `string` / `'dialog' \| 'alertdialog'` / `string \| string[]` | `'dialog'` | ARIA accessibility attributes and extra overlay panel classes. |
+| `injector` / `viewContainerRef` / `restoreFocus` / `autoFocus` | Angular DI / Focus | `true` / `'first-tabbable'` | Custom injector and accessible focus handling. |
+
+#### `<co-modal-shell>` (`CoModalShell`) — Inputs, Outputs & Slots
+
+| Member | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` / `subtitle` / `icon` | `input<string \| undefined>()` | `undefined` | Modal header. When `subtitle` is omitted, `title` and `icon` vertically center automatically. |
+| `showCloseButton` | `input<boolean>()` | `true` | Displays the header `X` button emitting `(closed)`. |
+| `padding` | `input<CoModalPadding>()` | `'normal'` | Body padding (`'none' \| 'compact' \| 'normal'`). |
+| `overflow` / `hideScrollbar` | `input<CoOverflowMode>` / `input<CoHideScrollbarMode>` | `'auto'` / `'none'` | Scroll axes and scrollbar visibility control. |
+| `busy` | `input<boolean>()` | `false` | Disables the close button during async operations. |
+| `color` | `input<string \| null>()` | `null` | Local CSS accent color (via `CoColorDirective`). |
+| `(closed)` | `output<void>()` | — | Emitted when the user clicks the header close button. |
+| `ng-content` Slots | `[coModalHeader]`, default body, `[coModalFooter]` | — | Projects custom header extras, main body content, and custom footer buttons. |
+
+#### `CoModalRef<TResult, TComponent>`
+
+| Member | Signature / Type | Description |
+| --- | --- | --- |
+| `close(result?, options?)` | `(result?: TResult, options?: { force?: boolean }) => void` | Closes the modal honoring `busy` and `beforeClose` unless `{ force: true }` is passed. |
+| `afterClosed()` / `afterClosed$` | `Promise<TResult \| undefined>` / `Observable<TResult \| undefined>` | Resolves with the close result. |
+| `setBusy(busy)` | `(busy: boolean) => void` | Prevents backdrop, Escape, and `X` close while an async action runs. |
+| `updateTitle(title)` / `updateSubtitle(sub)` / `updateSize(size)` | Reactive methods | Dynamically updates header text or modal width while open. |
+| `componentInstance` | `TComponent \| null` | Reference to the opened component instance. |
 
 #### CSS Tokens (`--co-modal-*`)
 

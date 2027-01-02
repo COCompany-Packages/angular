@@ -19,7 +19,7 @@ export const appConfig: ApplicationConfig = {
 ```
 
 - **Parámetro `options`:** **Opcional** (por defecto `{}`).
-- **Todas las 16 claves de primer nivel son opcionales.** Solo se registran en el inyector de Angular los tokens correspondientes a las claves que pases explícitamente.
+- **Todas las 18 claves de primer nivel son opcionales.** Solo se registran en el inyector de Angular los tokens correspondientes a las claves que pases explícitamente.
 - **Tree-shaking garantizado:** configurar una clave (por ejemplo `image` o `labels`) **no** importa componentes, librerías de terceros ni código de otros puntos de entrada secundarios.
 - **Prioridad estricta (regla global):**
   1. **Input local del componente** (incluso valores explícitos como `""`, `null` o `false`) → **siempre gana**.
@@ -48,6 +48,8 @@ export const appConfig: ApplicationConfig = {
 | `charts` | `CoChartsConfig` | No | `CO_CHARTS_CONFIG` | Paleta de colores, leyenda, tooltip, downsampling y mensajes de gráficos. |
 | `colorPicker` | `CoColorPickerConfig` | No | `CO_COLOR_PICKER_CONFIG` | Presets, variante visual y controles por defecto de `co-color-picker`. |
 | `media` | `CoMediaConfig` | No | `CO_MEDIA_CONFIG` | Adaptadores de streaming, etiquetas, velocidades y opciones LIVE para reproductores. |
+| `appShell` | `CoAppShellConfig` | No | `CO_APP_SHELL_CONFIG` | Posición del botón de colapso, expansión al hover y comportamiento/ocultamiento de barras de overflow en `co-app-shell`. |
+| `modal` | `CoModalGlobalConfig` | No | `CO_MODAL_CONFIG` | Tamaño, padding, posición, `overflow`, `hideScrollbar`, desenfoque y cierre por defecto en `CoModalService` / `<co-modal-shell>`. |
 
 ---
 
@@ -439,6 +441,44 @@ Configura `CoVideoPlayerComponent`, `CoVideoPlaylistComponent` y `CoAudioPlayerC
 
 ---
 
+### 3.17 `appShell` (`CoAppShellConfig`)
+
+Configura los valores globales por defecto de `co-app-shell` (`CoAppShell`).
+
+| Propiedad | Tipo | Obligatoria | Por defecto | Descripción |
+| --- | --- | --- | --- | --- |
+| `collapseButtonPosition` | `'topbar' \| 'sidebar'` | No | `'topbar'` | Ubicación por defecto del botón de colapsar/expandir la barra lateral. |
+| `expandOnHover` | `boolean` | No | `false` | Expande temporalmente el sidebar colapsado al pasar el cursor en escritorio. |
+| `hoverExpandMode` | `'overlay' \| 'push'` | No | `'overlay'` | Modo de expansión al hover: superpuesto (`'overlay'`) o desplazando el contenido (`'push'`). |
+| `hoverDelayMs` | `number` | No | `60` | Retardo en milisegundos al abrir/cerrar por hover. |
+| `hideFooterWhenCollapsed` | `boolean` | No | `false` | Oculta automáticamente el pie del sidebar cuando está colapsado. |
+| `navOverflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'y'` | Control de ejes de scroll del área de navegación lateral. |
+| `contentOverflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'y'` | Control de ejes de scroll del contenedor principal de contenido. |
+| `navHideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Oculta visualmente las barras de scroll del sidebar manteniendo el desplazamiento activo. |
+| `contentHideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Oculta visualmente las barras de scroll del área de contenido manteniendo el desplazamiento activo. |
+| `stickyTopbar` | `boolean` | No | `true` | Mantiene fija la barra superior al desplazarse. |
+| `persistNavState` | `boolean` | No | `false` | Persiste el estado colapsado/submenús abiertos en `sessionStorage`. |
+
+---
+
+### 3.18 `modal` (`CoModalGlobalConfig`)
+
+Configura los valores globales por defecto de `CoModalService`, `CoModalHost` y `<co-modal-shell>` (`@co-company/angular/components/modals`). Comparte el mismo token (`CO_MODAL_CONFIG`) que `provideCoModal()`.
+
+| Propiedad | Tipo | Obligatoria | Por defecto | Descripción |
+| --- | --- | --- | --- | --- |
+| `defaultSize` | `'auto' \| 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | No | `'auto'` | Ancho responsivo predefinido cuando `open()` no indica `size` ni `width`. |
+| `padding` | `'none' \| 'compact' \| 'normal'` | No | `'normal'` | Espaciado interno del cuerpo del modal. |
+| `position` | `'center' \| 'top'` | No | `'center'` | Alineación vertical en el viewport. |
+| `scrollable` | `'auto' \| 'never'` | No | `'auto'` | `'auto'` habilita scroll solo si supera `maxHeight`; `'never'` desactiva barras. |
+| `overflow` | `'none' \| 'x' \| 'y' \| 'both' \| 'auto'` | No | `'auto'` | Control granular de ejes de scroll (tiene prioridad sobre `scrollable`). |
+| `hideScrollbar` | `'none' \| 'x' \| 'y' \| 'both'` | No | `'none'` | Oculta visualmente las barras de scroll en X, Y o ambos ejes manteniendo el desplazamiento activo. |
+| `backdropBlur` | `boolean` | No | `true` | Aplica desenfoque sutil sobre el fondo detrás del modal. |
+| `closable` | `boolean` | No | `true` | Permite cerrar con clic fuera del modal, tecla `Escape` o botón `X`. |
+| `maxHeight` | `string` | No | `'92dvh'` | Altura máxima CSS del contenedor del modal. |
+
+---
+
 ## 4. Ejemplo completo en `app.config.ts`
 
 ```ts
@@ -523,6 +563,19 @@ export const appConfig: ApplicationConfig = {
           play: 'Reproducir',
           pause: 'Pausar',
         },
+      },
+      appShell: {
+        collapseButtonPosition: 'topbar',
+        navOverflow: 'both',
+        contentOverflow: 'both',
+        navHideScrollbar: 'both',
+        contentHideScrollbar: 'both',
+      },
+      modal: {
+        defaultSize: 'auto',
+        overflow: 'both',
+        hideScrollbar: 'both',
+        backdropBlur: true,
       },
     }),
   ],
