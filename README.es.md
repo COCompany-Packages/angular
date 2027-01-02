@@ -288,3 +288,18 @@ npm test                   # Suite Vitest de componentes y servicios
 npm run test:integration   # Verifica los 21 exports APF, estilos, showcase y tarball
 npm run docs:api           # Genera documentación HTML con TypeDoc en docs/api/
 ```
+
+---
+
+## Agentes de IA (`AGENTS.md` / `CLAUDE.md`)
+
+Este paquete incluye su propia guía oficial [`AGENTS.md`](./AGENTS.md) (y [`CLAUDE.md`](./CLAUDE.md)) dentro del paquete publicado en npm para que los agentes de IA (**Gemini, GPT/Codex, Claude, DeepSeek, Cursor, Copilot**) utilicen siempre los selectores, inputs, outputs, servicios y tokens reales de la versión instalada.
+
+Como la mayoría de las herramientas de IA ignoran `node_modules/` por defecto, agrega esta recomendación en el `AGENTS.md` raíz de tu proyecto (y un `CLAUDE.md` de una línea con `@AGENTS.md` para soporte nativo en Claude Code):
+
+```markdown
+## Librerías Corporativas (`@co-company/*`)
+
+Antes de escribir o modificar código que use `@co-company/angular`, lee SIEMPRE su guía incluida:
+- `node_modules/@co-company/angular/AGENTS.md`
+```

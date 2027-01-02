@@ -288,3 +288,18 @@ npm test                   # Vitest component & service suite
 npm run test:integration   # Verify 21 APF exports, styles, showcase & tarball
 npm run docs:api           # Generate TypeDoc HTML documentation in docs/api/
 ```
+
+---
+
+## AI Agents (`AGENTS.md` / `CLAUDE.md`)
+
+This package ships its own authoritative [`AGENTS.md`](./AGENTS.md) (and [`CLAUDE.md`](./CLAUDE.md)) inside the npm tarball so AI coding assistants (**Gemini, GPT/Codex, Claude, DeepSeek, Cursor, Copilot**) always use the exact verified selectors, inputs, outputs, services, and design tokens of the installed version.
+
+Because most AI tools ignore `node_modules/` by default, add this pointer to your project's root `AGENTS.md` (and create a 1-line `CLAUDE.md` containing `@AGENTS.md` for native Claude Code support):
+
+```markdown
+## Corporate Libraries (`@co-company/*`)
+
+Before writing or modifying code that uses `@co-company/angular`, ALWAYS read its bundled guide first:
+- `node_modules/@co-company/angular/AGENTS.md`
+```

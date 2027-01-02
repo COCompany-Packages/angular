@@ -8,6 +8,8 @@
     "styles/**/*.css",
     "styles/**/*.scss",
     "docs/**/*.md",
+    "AGENTS.md",
+    "CLAUDE.md",
     "README.md",
     "README.es.md",
     "CHANGELOG.md",

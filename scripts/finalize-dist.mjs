@@ -39,6 +39,16 @@ if (!existsSync(rootReadme) || readFileSync(rootReadme, 'utf8').trim().length ==
   throw new Error('dist/README.md is missing or empty after APF build.');
 }
 
+const rootAgents = join(DIST, 'AGENTS.md');
+if (!existsSync(rootAgents) || readFileSync(rootAgents, 'utf8').trim().length === 0) {
+  throw new Error('dist/AGENTS.md is missing or empty after APF build.');
+}
+
+const rootClaude = join(DIST, 'CLAUDE.md');
+if (!existsSync(rootClaude) || readFileSync(rootClaude, 'utf8').trim().length === 0) {
+  throw new Error('dist/CLAUDE.md is missing or empty after APF build.');
+}
+
 if (totalRemoved > 0) {
   console.log(`Finalized dist/: removed ${totalRemoved} nested secondary-entry README(s), preserved root dist/README.md.`);
 }
